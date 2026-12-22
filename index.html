@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TORK</title>
-<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: build a weekly program for beginner, intermediate or advanced lifters, or get an instant random workout when you feel lost. A weekly summary with records, muscle balance and tips, body measurements with a tape guide, supersets, gym mode, a lock-screen rest timer, warm-ups, a 1RM calculator, achievement medals and a recovery map. Every exercise has a muscle map and a 3D demo. TORK: obsidian, chalk and kinetic volt.">
+<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: weekly programs by level with automatic deload weeks, rate how each set felt to steer progression, or get an instant random workout when you feel lost. A weekly summary, body measurements, supersets, gym mode, a lock-screen rest timer, warm-ups, a 1RM calculator, achievement medals and a recovery map. Every exercise has a muscle map and a 3D demo. TORK: obsidian, chalk and kinetic volt.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -49,6 +49,7 @@
   <div class="tring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="ttrack"/><circle cx="100" cy="100" r="88" class="tprog" id="tprog" style="stroke-dasharray:552.9"/></svg>
     <div class="tcenter"><span id="tbl">מנוחה</span><strong id="tbnum" dir="ltr" aria-live="off">1:30</strong></div></div>
   <p class="tnext" id="tnext"></p>
+  <div class="tfeel" id="tfeel"></div>
   <div class="tctl"><button data-act="tMinus" dir="ltr">-15</button><button class="go" id="tbskip" data-act="tSkip">דלג</button><button data-act="tPlus" dir="ltr">+30</button></div>
 </div>
 <div class="toast" id="toast" role="status"><span id="toastm"></span><button id="toastu" data-act="undo">בטל</button></div>

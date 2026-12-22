@@ -92,7 +92,7 @@ function derive(){
   prevMap={};bests={};
   for(const w of hist)for(const e of w.ex){
     const d=doneSets(e).filter(s=>+s.r>0);if(!d.length)continue;
-    if(!prevMap[e.name])prevMap[e.name]=d;
+    if(!prevMap[e.name]&&!w.dl)prevMap[e.name]=d;
     const b=bests[e.name]||(bests[e.name]={w:0,rm:0});
     for(const s of d){b.w=Math.max(b.w,+s.w||0);b.rm=Math.max(b.rm,e1rm(+s.w||0,+s.r))}
   }
@@ -101,9 +101,13 @@ function derive(){
 const LEGS=new Set([...LIB['רגליים'],'דדליפט']);
 function suggest(n){
   const p=prevMap[n];if(!st.prog||!p)return null;const[lo,hi]=st.range;
-  const W=Math.max(...p.map(s=>+s.w||0)),reps=p.filter(s=>(+s.w||0)===W).map(s=>+s.r);
-  if(W<=0)return{w:'',r:String(Math.max(...reps)+1),k:'bw'};
-  if(reps.every(r=>r>=hi))return{w:String(W+(LEGS.has(n)?5:2.5)),r:String(lo),k:'up'};
+  const W=Math.max(...p.map(s=>+s.w||0)),top=p.filter(s=>(+s.w||0)===W),reps=top.map(s=>+s.r),fs=top.map(s=>+s.f||0);
+  const hard=fs.includes(3),easy=fs.every(f=>f===1),inc=EQ(n)==='db'?2:LEGS.has(n)?5:2.5;
+  if(isDeload())return W>0?{w:String(rndW(n,W*.7)),r:String(Math.max(...reps)),k:'deload'}:{w:'',r:String(Math.max(1,Math.ceil(Math.max(...reps)*.6))),k:'deload'};
+  if(W<=0)return hard?{w:'',r:String(Math.max(...reps)),k:'hold'}:{w:'',r:String(Math.max(...reps)+(easy?2:1)),k:easy?'easy':'bw'};
+  if(hard)return{w:String(W),r:String(Math.min(...reps)),k:'hold'};
+  if(easy&&Math.min(...reps)>=lo)return{w:String(W+inc),r:String(Math.min(...reps)>=hi?lo:Math.min(...reps)),k:'easy'};
+  if(reps.every(r=>r>=hi))return{w:String(W+inc),r:String(lo),k:'up'};
   return{w:String(W),r:String(Math.max(lo,Math.min(hi,Math.min(...reps)+1))),k:'reps'};
 }
 const ph=(e,j)=>{const x=e.sets[j];if(x?.wu)return{w:x.w,r:x.r};const ws=e.sets.filter(q=>!q.wu);j=Math.max(0,ws.indexOf(x));
@@ -159,7 +163,7 @@ function viewStart(){
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
   return `<section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p><h2>${T.today}</h2>
-   ${wkBanner()}${rnBtn()}
+   ${wkBanner()}${rnBtn()}${dlCard()}
    ${ringCard(wk,streak(),num(last7.reduce((a,w)=>a+vol(w),0),0))}
    ${last?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:`<p class="sub">${T.firstTime}</p>`}
    ${todayCard()}
@@ -205,7 +209,7 @@ function viewLib(){
   <div class="week">${[0,1,2,3,4,5,6].map(d=>`<button id="pd-${d}" class="day${d===today?' tdy':''}" data-act="planDay" data-d="${d}" aria-pressed="${d===planDay}"><b>${esc(dayName(d))}${d===today?` · ${T.todayIs}`:''}</b><span>${(st.plan[d]||[]).length?st.plan[d].map(g=>esc(nm(g))).join(' + '):T.restDay}</span></button>`).join('')}</div>
   <div class="chips">${G.map((g,i)=>`<button id="pc-${i}" data-act="planTog" data-g="${esc(g)}" aria-pressed="${pd.includes(g)}">${esc(nm(g))}</button>`).join('')}</div>`;
 }
-const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'?' up':''}">${T.sugL} <bdi dir="ltr">${g.w?esc(g.w)+'×':''}${esc(g.r)}</bdi> · ${T['sug_'+g.k]}</span>`:''};
+const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'||g.k==='easy'?' up':g.k==='hold'?' hold':g.k==='deload'?' dl':''}">${T.sugL} <bdi dir="ltr">${g.w?esc(g.w)+'×':''}${esc(g.r)}</bdi> · ${T['sug_'+g.k]}</span>`:''};
 function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
@@ -214,11 +218,11 @@ function exCard(e,i){
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
   <table class="sets"><thead><tr><th>${T.set}</th><th>${T.weight}</th><th>${T.reps}</th><th><span class="vh">${T.done}</span></th><th></th></tr></thead><tbody>
   ${e.sets.map((s,j)=>{const h=ph(e,j),pr=!s.wu&&s.done&&b&&(+s.w>b.w||e1rm(+s.w,+s.r)>b.rm),L=setLab(e,j);
-    return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td class="n">${L}${pr?`<small class="badge">${T.pr}</small>`:''}</td>
+    return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td class="n">${L}${pr?`<small class="badge">${T.pr}</small>`:''}${s.done&&!s.wu?`<button class="fdot${s.f?' f'+s.f:''}" data-act="feelOpen" data-i="${i}" data-j="${j}" aria-label="${T.fQ}${s.f?': '+T.fN[s.f-1]:''}"></button>`:''}</td>
     <td><input inputmode="decimal" enterkeyhint="next" id="w-${i}-${j}" data-in="set" data-f="w" data-i="${i}" data-j="${j}" value="${esc(s.w)}" placeholder="${esc(h.w)}" aria-label="${T.wA(L)}"></td>
     <td><input inputmode="numeric" enterkeyhint="next" id="r-${i}-${j}" data-in="set" data-f="r" data-i="${i}" data-j="${j}" value="${esc(s.r)}" placeholder="${esc(h.r)}" aria-label="${T.rA(L)}"></td>
     <td><button class="chk" id="c-${i}-${j}" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${T.mark(L)}">✓</button></td>
-    <td><button class="x" data-act="rmSet" data-i="${i}" data-j="${j}" aria-label="${T.delSet}">✕</button></td></tr>`}).join('')}
+    <td><button class="x" data-act="rmSet" data-i="${i}" data-j="${j}" aria-label="${T.delSet}">✕</button></td></tr>${fq&&fq[0]===i&&fq[1]===j&&s.done?`<tr class="frow"><td colspan="5">${feelBtns(i,j,s.f,'')}</td></tr>`:''}`}).join('')}
   </tbody></table>
   <div class="exf"><button class="add" data-act="addSet" data-i="${i}">${T.addSet}</button><span class="sp"></span><span class="rest">${T.restL} ${clock(restFor(e.name)*1e3)}</span></div></section>`;
 }
@@ -232,6 +236,7 @@ function viewWorkout(){
   return `<div class="whead"><input class="wname" id="wname" data-in="wname" value="${esc(nm(c.name))}" aria-label="${T.wname}">
   <p class="sub"><b id="wclock" dir="ltr">${clock(Date.now()-c.start)}</b> · ${nSets(c)} ${T.sets} · ${num(vol(c),0)} ${T.kg}</p>
   <p class="legend"><span><i class="lg1"></i>${T.main}</span><span><i class="lg2"></i>${T.helper}</span></p></div>
+  ${isDeload()?`<p class="dlnote"><b>${T.dlOn}</b> ${T.dlW}</p>`:''}
   ${c.ex.length?`<button class="pri gmb" data-act="gm">${T.gmBtn}</button>`:''}
   ${wBody(c)||`<p class="sub empty">${T.noEx}</p>`}
   <div class="wfoot"><button class="ghost" data-act="addEx">${T.addEx}</button><span class="sp"></span><button class="ghost" data-act="cancelW">${T.cancel}</button><button class="pri" data-act="finish">${T.finish}</button></div>`;
@@ -437,14 +442,14 @@ const pgVar=()=>prog?(Math.floor((weekStart(Date.now())-weekStart(prog.created))
 function buildProg(d){const types=SPLITS[d.lvl][d.n],avoid=recentNames(10),days=[];
   d.dows.slice().sort((a,b)=>a-b).forEach((dow,i)=>{const t=types[i%types.length];const A=genSession(t,d.lvl,d.goal,NEX[d.lvl],avoid);A.forEach(x=>avoid.add(x.n));
     const B=genSession(t,d.lvl,d.goal,NEX[d.lvl],new Set([...avoid,...A.map(x=>x.n)]));days.push({dow,t,A,B})});
-  return{lvl:d.lvl,goal:d.goal,split:splitKey(d.lvl,d.n),days,created:Date.now()}}
+  return{lvl:d.lvl,goal:d.goal,split:splitKey(d.lvl,d.n),days,created:Date.now(),dl:d.dl!==false}}
 function exRow(x,act){const L=exLine(x);
   return `<li class="pex">${exFig(x.n,'pf')}<div><b>${esc(nm(x.n))}</b><span><bdi dir="ltr">${L.txt}</bdi>${L.e?` · <bdi>${L.e.own?'':'~'}${num(L.e.w,1)}</bdi> ${T.kg}`:''} · ${T.pgRestL(clock(x.rest*1e3))}</span></div>${act||''}</li>`}
 function pgCard(){
   if(!prog)return `<section class="pgcard pg0"><div><span class="eyebrow2">${T.pgH}</span><h3>${T.pgBuild}</h3><p>${T.pgP}</p></div>
     <div class="lvls">${T.lvls.map((l,i)=>`<button data-act="pgNew" data-l="${i}"><i class="lvd l${i}"></i><b>${l}</b><span>${T.lvlP[i]}</span></button>`).join('')}</div></section>`;
   const v=pgVar(),today=new Date().getDay();
-  return `<section class="pgcard"><div class="pgh"><div><span class="eyebrow2">${T.pgH} · ${T.pgWeek(v)}</span><h3>${T.splitN[prog.split]}</h3><p>${T.lvls[prog.lvl]} · ${T.goals[prog.goal]} · ${T.pgDaysN(prog.days.length)}</p></div>
+  return `<section class="pgcard"><div class="pgh"><div><span class="eyebrow2">${T.pgH} · ${T.pgWk(progWeekN())} · ${T.pgWeek(v)}${isDeload()?` · ${T.dlOn}`:''}</span><h3>${T.splitN[prog.split]}</h3><p>${T.lvls[prog.lvl]} · ${T.goals[prog.goal]} · ${T.pgDaysN(prog.days.length)}</p></div>
    <button class="ghost sm" data-act="pgNew" data-l="${prog.lvl}">${T.pgRebuild}</button></div>
    <div class="pgdays">${prog.days.map((d,i)=>`<button data-act="pgDay" data-i="${i}" class="${d.dow===today?'tdy':''}">${heatFig(loadOf(d[v].map(x=>x.n)),'rf')}<span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b><small>${T.pgEx(d[v].length)}</small></button>`).join('')}</div></section>`}
 function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
@@ -455,17 +460,18 @@ function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
 /* builder sheet */
 function pgOut(){const d=pgDraft,types=SPLITS[d.lvl][d.n];
   return `<div class="pgprev"><b>${T.splitN[splitKey(d.lvl,d.n)]}</b><div class="pgtl">${d.dows.slice().sort((a,b)=>a-b).map((w,i)=>`<span><small>${esc(dayName(w))}</small>${T.split[types[i%types.length]]}</span>`).join('')}</div></div>`}
-function openPgNew(l){pgDraft={lvl:+l||0,goal:prog?.goal??1,n:prog?.days.length||[3,4,5][+l||0]};pgDraft.dows=prog&&prog.days.length===pgDraft.n?prog.days.map(d=>d.dow):DOWS[pgDraft.n].slice();pgSheet()}
+function openPgNew(l){pgDraft={dl:prog?prog.dl!==false:true,lvl:+l||0,goal:prog?.goal??1,n:prog?.days.length||[3,4,5][+l||0]};pgDraft.dows=prog&&prog.days.length===pgDraft.n?prog.days.map(d=>d.dow):DOWS[pgDraft.n].slice();pgSheet()}
 function pgSheet(){const d=pgDraft;openM(`<div class="row"><h2 class="grow">${T.pgBuild}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.pgP}</p>
   <span class="fl">${T.pgLvl}</span><div class="lvls lvsel">${T.lvls.map((l,i)=>`<button id="pl-${i}" data-act="pgSet" data-f="lvl" data-v="${i}" aria-pressed="${d.lvl===i}"><i class="lvd l${i}"></i><b>${l}</b><span>${T.lvlP[i]}</span></button>`).join('')}</div>
   <span class="fl">${T.pgGoal}</span><div class="seg">${T.goals.map((g,i)=>`<button id="pg-${i}" data-act="pgSet" data-f="goal" data-v="${i}" aria-pressed="${d.goal===i}">${g}</button>`).join('')}</div>
   <span class="fl">${T.pgDays}</span><div class="seg">${[2,3,4,5,6].map(n=>`<button id="pn-${n}" data-act="pgSet" data-f="n" data-v="${n}" aria-pressed="${d.n===n}" dir="ltr">${n}</button>`).join('')}</div>
   <span class="fl">${T.pgWhich}</span><div class="chips">${[0,1,2,3,4,5,6].map(w=>`<button id="pw-${w}" data-act="pgSet" data-f="dow" data-v="${w}" aria-pressed="${d.dows.includes(w)}">${esc(dayName(w))}</button>`).join('')}</div>
+  <button class="tgl pgdl" role="switch" id="pgdl" aria-checked="${d.dl!==false}" data-act="pgDlT"><span><b>${T.pgDl}</b><small>${T.pgDlP}</small></span><i aria-hidden="true"></i></button>
   <h3>${T.pgPreview}</h3>${pgOut()}
   <button class="pri" data-act="pgCreate" ${d.dows.length===d.n?'':'disabled'}>${T.pgCreate}</button>`)}
 function startProgDay(i){const d=prog?.days[i];if(!d||busy())return;derive();const L=d[pgVar()];
   cur={id:uid(),name:T.split[d.t],start:Date.now(),ex:L.map(x=>{const g=suggest(x.n),e=g?null:estW(x.n,x.r),lo=String(x.r).split('-')[0];
-    return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':lo,done:false}))}})};
+    return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:isDeload()?Math.max(2,Math.ceil(x.s/2)):x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':lo,done:false}))}})};
   saveCur();closeM();tab='now';render();scrollTo(0,0);wake()}
 
 /* ---------- feeling lost: an instant, sensible random workout ---------- */
@@ -650,6 +656,25 @@ function openReminders(){
   <p class="note">${T.remNote}</p>`:`<p class="sub">${T.remNoPlan}</p><button class="pri" data-act="tab" data-t="lib">${T.editPlan}</button>`}`)}
 const gcalLinks=days=>days.map(d=>`<a class="btn ghost" href="${esc(gcalUrl(d))}" target="_blank" rel="noopener"><b>${esc(dayName(d))}</b> ${esc(st.plan[d].map(nm).join(' + '))}</a>`).join('');
 
+/* ---------- how the set felt (1 easy, 2 good, 3 very hard) ---------- */
+let fq=null;
+const feelBtns=(i,j,f,ctx)=>`<div class="feel ${ctx}" role="group" aria-label="${T.fQ}"><span>${T.fQ}</span><div>${[1,2,3].map(v=>`<button class="f${v}" data-act="feel" data-i="${i}" data-j="${j}" data-v="${v}" aria-pressed="${f===v}"><i></i>${T.fN[v-1]}</button>`).join('')}</div></div>`;
+/* ---------- deload: a lighter week, either every 4th program week or when fatigue builds up ---------- */
+const progWeekN=()=>prog?Math.floor((weekStart(Date.now())-weekStart(prog.created))/(7*DAY))+1:0;
+function isDeload(){const cw=weekStart(Date.now());if(st.dlOff===cw)return false;return st.dlW===cw||!!(prog&&prog.dl!==false&&progWeekN()%4===0)}
+function dlCheck(){const now=Date.now(),cw=weekStart(now),out={rec:false,why:[]};if(isDeload()||hist.length<6)return out;
+  const cnt={},dlw=new Set();for(const w of hist){const k=weekStart(w.start);cnt[k]=(cnt[k]||0)+1;if(w.dl)dlw.add(k)}
+  let wk=cnt[cw]>=2?cw:weekStart(cw-1),run=0;while(cnt[wk]>=2&&!dlw.has(wk)){run++;wk=weekStart(wk-1)}
+  const by={};for(const w of hist.filter(w=>w.start>now-35*DAY&&!w.dl).slice().reverse())for(const e of w.ex){const rm=Math.max(0,...doneSets(e).map(s=>e1rm(+s.w||0,+s.r)));if(rm)(by[e.name]=by[e.name]||[]).push(rm)}
+  const stall=Object.keys(by).filter(n=>by[n].length>=4&&Math.max(...by[n].slice(-2))<=Math.max(...by[n].slice(0,-2))+.01);
+  const fs=hist.filter(w=>w.start>now-14*DAY).flatMap(w=>w.ex.flatMap(e=>doneSets(e).map(s=>+s.f||0))).filter(Boolean),hp=fs.length>=8?Math.round(fs.filter(f=>f===3).length/fs.length*100):0;
+  if(run>=6)out.why.push(T.dlR_weeks(run));if(stall.length>=2)out.why.push(T.dlR_stall(stall.slice(0,3).map(nm).join(', ')));if(hp>=35)out.why.push(T.dlR_hard(hp));
+  out.rec=run>=8||(run>=4&&(stall.length>=2||hp>=35))||(stall.length>=2&&hp>=35);return out}
+function dlCard(){if(isDeload())return `<div class="dlcard on"><i class="dlic" aria-hidden="true"></i><div><b>${T.dlOn}</b><p>${T.dlOnP}</p><button class="ghost sm" data-act="dlEnd">${T.dlEnd}</button></div></div>`;
+  if((st.dlSnz||0)>Date.now())return'';const c=dlCheck();if(!c.rec)return'';
+  return `<div class="dlcard"><i class="dlic" aria-hidden="true"></i><div><b>${T.dlH}</b><ul>${c.why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p>${T.dlP}</p>
+   <div class="row"><button class="pri sm" data-act="dlStart">${T.dlStart}</button><button class="ghost sm" data-act="dlLater">${T.dlLater}</button></div></div></div>`}
+
 /* ---------- weekly summary ---------- */
 const exG=n=>{for(const g in LIB)if(LIB[g].includes(n))return g;const m=MUS[n];if(!m)return null;for(const g in LIB)if(MUS[g]&&MUS[g][0].some(k=>m[0].includes(k)))return g;return null};
 const volF=v=>v>=1e4?num(v/1000,1)+' '+T.ton:num(v,0)+' '+T.kg;
@@ -675,6 +700,7 @@ function weekRep(ws){
     if(miss.length)tips.push(['miss',T.tMissed(miss.map(nm).join(', '))]);
     else{const lo=Object.keys(grp).filter(g=>g!=='בטן'&&grp[g]<10).sort((a,b)=>grp[a]-grp[b])[0];
       if(lo&&n>=2)tips.push(['warn',T.tLow(nm(lo),grp[lo])]);else tips.push(['ok',T.tBalanced])}}
+  if(n&&W.some(w=>w.dl))tips.unshift(['ok',T.tDlDone]);else if(n&&live&&dlCheck().rec)tips.unshift(['warn',T.tDl]);
   return{live,ws,we,W,P,n,pn:P.length,goal,v,pv,sets:wkSets(W),psets:wkSets(P),time:wkTime(W),ptime:wkTime(P),prs,grp,bwN,bwD,ach,meas:ms.filter(x=>x.t>=ws&&x.t<we),tips,miss,load:muscleLoad(W)}}
 const dChip=(a,b,pct=true)=>{if(!b||a===b)return b&&a===b?`<em class="dc eq">=</em>`:'';const d=pct?Math.round((a/b-1)*100):a-b;if(!d)return`<em class="dc eq">=</em>`;
   return `<em class="dc ${d>0?'up':'dn'}"><bdi dir="ltr">${d>0?'+':''}${pct?d+'%':num(d)}</bdi></em>`};
@@ -760,6 +786,7 @@ function cleanSettings(o){const out={};if(!o||typeof o!=='object')return out;
   if(RESTS.includes(o.rest))out.rest=o.rest;if([20,15,10].includes(o.bar))out.bar=o.bar;
   for(const k of['prog','tSound','tVib','tNotif','tLock'])if(typeof o[k]==='boolean')out[k]=o[k];
   if(Array.isArray(o.range)&&RANGES.some(r=>r.join()===o.range.join()))out.range=o.range.slice();
+  for(const k of['dlW','dlOff','dlSnz'])if(isNum(o[k],0,Date.now()+60*DAY))out[k]=o[k];
   if(typeof o.remT==='string'&&/^\d{2}:\d{2}$/.test(o.remT))out.remT=o.remT;
   if(o.restBy&&typeof o.restBy==='object'){out.restBy={};for(const[k,v]of Object.entries(o.restBy).slice(0,200))if(RESTS.includes(v))out.restBy[String(k).slice(0,80)]=v}
   if(o.vid&&typeof o.vid==='object'){out.vid={};for(const[k,v]of Object.entries(o.vid).slice(0,200)){const id=ytId(v);if(id)out.vid[String(k).slice(0,80)]=id}}
@@ -770,7 +797,7 @@ function cleanProg(p){if(!p||typeof p!=='object'||!isNum(p.lvl,0,2)||!isNum(p.go
   const days=p.days.slice(0,7).map(d=>d&&isNum(d.dow,0,6)&&TPL[d.t]&&Array.isArray(d.A)&&Array.isArray(d.B)?{dow:d.dow,t:d.t,A:d.A.slice(0,12).map(item).filter(Boolean),B:d.B.slice(0,12).map(item).filter(Boolean)}:null).filter(d=>d&&d.A.length&&d.B.length);
   return days.length?{lvl:p.lvl,goal:p.goal,split:p.split,days,created:isNum(p.created,0,Date.now()+DAY)?p.created:Date.now()}:null}
 function restoreExtra(o){let n=0;if(Array.isArray(o.meas)){const add=o.meas.slice(0,2000).map(x=>{if(!x||!x.id||!isNum(+x.t,0,Date.now()+DAY)||!x.v||typeof x.v!=='object')return null;const v={};for(const k of MSK){const c=+x.v[k];if(isNum(c,MSR[k][0],MSR[k][1]))v[k]=Math.round(c*10)/10}return Object.keys(v).length?{id:String(x.id).slice(0,40),t:+x.t,v}:null}).filter(x=>x&&!ms.some(m=>m.id===x.id));if(add.length){ms.push(...add);saveMs();n++}}const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
-  const pg=cleanProg(o.program);if(pg){prog=pg;saveProg();n++}
+  const pg=cleanProg(o.program);if(pg&&o.program.dl===false)pg.dl=false;if(pg){prog=pg;saveProg();n++}
   if(LANGS.some(l=>l.k===o.lang)&&o.lang!==lang){lang=o.lang;ls.set('gym.lang',lang);applyLang()}
   return n}
 /* persistent storage: ask the browser not to evict our data */
@@ -797,7 +824,7 @@ function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</
   <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`)}
 const cleanW=w=>({id:String(w.id).slice(0,40),name:String(w.name??'').slice(0,80),start:+w.start,end:+w.end||+w.start,
   ex:(Array.isArray(w.ex)?w.ex:[]).slice(0,60).map(e=>({name:String(e?.name??'').slice(0,80),note:String(e?.note??'').slice(0,500),...(e?.sg?{sg:String(e.sg).slice(0,16)}:{}),
-    sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:String(s?.w??'').slice(0,8),r:String(s?.r??'').slice(0,6),done:!!s?.done,...(s?.wu?{wu:true}:{})}))}))});
+    sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:String(s?.w??'').slice(0,8),r:String(s?.r??'').slice(0,6),done:!!s?.done,...(s?.wu?{wu:true}:{}),...([1,2,3].includes(+s?.f)?{f:+s.f}:{})}))})),...(w.dl?{dl:true}:{})});
 const cleanR=r=>({id:String(r.id).slice(0,40),name:String(r.name??'').slice(0,80),created:+r.created||Date.now(),ex:(Array.isArray(r.ex)?r.ex:[]).slice(0,60).map(n=>String(n).slice(0,80))});
 
 /* ---------- rest timer: in-app pill and full-screen view, lock-screen media controls, background notification ---------- */
@@ -810,7 +837,7 @@ function tone(fr,at,len,g=.22){const a=ac();if(!a)return;try{const o=a.createOsc
 function beep(){if(st.tSound){tone(880,0,.16);tone(880,.2,.16);tone(1318.5,.4,.55)}}
 function nextUp(){if(!cur)return'';const nx=nextSet();if(nx){const[i,j]=nx,e=cur.ex[i],s=e.sets[j];const h=ph(e,j),w=first(s.w,h.w),r=first(s.r,h.r);
   return T.tNext(nm(e.name),setLab(e,j),`\u2066${w?num(w,2)+' × ':''}${r||'–'}\u2069`)}return T.tNextNone}
-function tBig(on){tBigOn=on;const el=$('tbig');el.hidden=!on;document.body.classList.toggle('tbigon',on);if(on){$('tnext').textContent=nextUp();tick();$('tbskip').focus({preventScroll:true})}}
+function tBig(on){tBigOn=on;const el=$('tbig');el.hidden=!on;document.body.classList.toggle('tbigon',on);if(on){$('tnext').textContent=nextUp();$('tfeel').innerHTML=fq&&cur?.ex[fq[0]]?.sets[fq[1]]?.done?feelBtns(fq[0],fq[1],0,'big'):'';tick();$('tbskip').focus({preventScroll:true})}}
 function hideT(){$('timer').classList.remove('on','hot');document.body.classList.remove('timing')}
 function stopT(keepBig){clearInterval(tInt);tm=null;tLast=-1;ls.set('gym.timer',null);lockStop();hideT();if(!keepBig)tBig(false)}
 function tick(){if(!tm)return;const left=tm.end-Date.now();
@@ -874,7 +901,7 @@ function addEx(n){if(!cur)startW(FREE,[]);derive();cur.ex.push({name:n,note:'',s
 const lastW=e=>first(...e.sets.map(s=>s.w).reverse(),prevMap[e.name]?.[0]?.w);
 async function finishNow(){
   derive();const old=bests;
-  const w={id:cur.id,name:cur.name,start:cur.start,end:Date.now(),ex:cur.ex.map(e=>({name:e.name,note:e.note||'',sets:doneSets(e).map(s=>({w:s.w,r:s.r,done:true}))})).filter(e=>e.sets.length)};
+  const w={id:cur.id,name:cur.name,start:cur.start,end:Date.now(),ex:cur.ex.map(e=>({name:e.name,note:e.note||'',sets:doneSets(e).map(s=>({w:s.w,r:s.r,done:true,...(s.f?{f:s.f}:{})}))})).filter(e=>e.sets.length),...(isDeload()?{dl:true}:{})};
   const prs=w.ex.map(e=>{const b=old[e.name];if(!b)return null;const top=Math.max(...e.sets.map(s=>+s.w||0)),rm=Math.max(...e.sets.map(s=>e1rm(+s.w||0,+s.r)));
     return top>b.w?{n:e.name,k:T.prW,a:b.w,v:top}:rm>b.rm?{n:e.name,k:T.prRm,a:b.rm,v:rm}:null}).filter(Boolean);
   cur=null;saveCur();stopT();unwake();await put('w',w);tab='now';render();
@@ -911,10 +938,15 @@ const ACT={
   pick:d=>{closeM();addEx(d.n)},
   pickNew:()=>{const v=$('pq')?.value.trim();if(v){closeM();addEx(REV[v.toLowerCase()]||v)}},
   done:d=>{const e=cur.ex[d.i],s=e.sets[d.j];
-    if(s.done){s.done=false;saveCur();renderKeep();return}
+    if(s.done){s.done=false;delete s.f;if(fq&&fq[0]==d.i&&fq[1]==d.j)fq=null;saveCur();renderKeep();return}
     const h=ph(e,+d.j);if(s.w==='')s.w=h.w;if(s.r==='')s.r=h.r;
     if(!(+s.r>0)){saveCur();renderKeep(`r-${d.i}-${d.j}`);toast(T.needReps);return}
-    s.done=true;saveCur();renderKeep();return afterSet(+d.i,+d.j)},
+    s.done=true;fq=s.wu?fq:[+d.i,+d.j];saveCur();renderKeep();if(!gmOn)requestAnimationFrame(()=>$(`ex-${d.i}`)?.querySelector('.frow')?.scrollIntoView({block:'nearest',behavior:'smooth'}));return afterSet(+d.i,+d.j)},
+  feel:d=>{const s=cur?.ex[d.i]?.sets[d.j];if(!s)return;s.f=+d.v;fq=null;saveCur();vib(10);if(tBigOn)$('tfeel').innerHTML='';if(gmOn)gymRender();renderKeep()},
+  feelOpen:d=>{fq=[+d.i,+d.j];render();$(`ex-${d.i}`)?.querySelector('.frow')?.scrollIntoView({block:'nearest',behavior:'smooth'})},
+  dlStart:()=>{st.dlW=weekStart(Date.now());delete st.dlOff;saveSt();render();toast(T.dlStarted)},
+  dlLater:()=>{st.dlSnz=Date.now()+7*DAY;saveSt();render();toast(T.dlSnoozed)},
+  dlEnd:()=>{const cw=weekStart(Date.now());if(st.dlW===cw)delete st.dlW;else st.dlOff=cw;saveSt();render();toast(T.dlEnded)},
   addSet:d=>{const e=cur.ex[d.i];e.sets.push({w:'',r:'',done:false});saveCur();renderKeep(`w-${d.i}-${e.sets.length-1}`)},
   rmSet:d=>{const i=+d.i,j=+d.j,s=cur.ex[i].sets.splice(j,1)[0];saveCur();render();toast(T.setDeleted,()=>{if(cur?.ex[i]){cur.ex[i].sets.splice(j,0,s);saveCur();render()}})},
   exMenu:d=>{const i=+d.i,e=cur.ex[i];openM(`<h2>${esc(nm(e.name))}</h2>${musTxt(e.name)}
@@ -966,6 +998,7 @@ const ACT={
     pgSheet();$(el.id)?.focus({preventScroll:true})},
   pgCreate:()=>{const x=pgDraft;if(!x||x.dows.length!==x.n)return;prog=buildProg(x);saveProg();
     const plan={};[0,1,2,3,4,5,6].forEach(w=>plan[w]=[]);prog.days.forEach(d=>plan[d.dow]=TGRP[d.t].slice());st.plan=plan;saveSt();closeM();render();toast(T.pgCreated);$('view').querySelector('.pgcard')?.scrollIntoView({block:'start',behavior:'smooth'})},
+  pgDlT:()=>{if(!pgDraft)return;pgDraft.dl=pgDraft.dl===false;$('pgdl').setAttribute('aria-checked',String(pgDraft.dl!==false))},
   pgDay:d=>openPgDay(+d.i),
   pgStart:d=>startProgDay(+d.i),
   pgSwap:d=>{const day=prog?.days[+d.i];if(!day)return;const L=day[pgVar()],x=L[+d.k],used=new Set(L.map(y=>y.n));
@@ -975,7 +1008,7 @@ const ACT={
   rnSet:(d,el)=>{rnD[d.f]=+d.v;openRandom();$(el.id)?.focus({preventScroll:true})},
   rnShuffle:()=>{rnGen();$('rno').innerHTML=rnOut()},
   rnGo:()=>{if(busy())return;derive();const L=rnD.list;if(!L.length)return;
-    cur={id:uid(),name:T.rnName+' · '+T.split[rnD.type],start:Date.now(),ex:L.map(x=>{const g=suggest(x.n),e=g?null:estW(x.n,x.r);return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':String(x.r).split('-')[0],done:false}))}})};
+    cur={id:uid(),name:T.rnName+' · '+T.split[rnD.type],start:Date.now(),ex:L.map(x=>{const g=suggest(x.n),e=g?null:estW(x.n,x.r);return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:isDeload()?Math.max(2,Math.ceil(x.s/2)):x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':String(x.r).split('-')[0],done:false}))}})};
     saveCur();closeM();tab='now';render();scrollTo(0,0);wake()},
   ach:d=>openAch(d.k),
   wk:d=>openWk(+d.w),
