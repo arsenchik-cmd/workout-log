@@ -211,7 +211,7 @@ function dash(S,wk){
     ${S.warn?`<p class="rwarn">${S.warn}</p>`:''}
     <div class="sbody"><div class="obars"><span class="glab">${T.hOut}</span>
       ${bar(T.hVol,est?`<bdi>${num(est,0)}</bdi> ${T.kg}`:'—',est/vmax)}${bar(T.hSets,S.sets||'—',S.sets/30)}${bar(T.hDur,dur?`<bdi>${dur}</bdi> ${T.min}`:'—',dur/90)}</div>
-    <svg class="schart${sp.empty?' empty':''}" viewBox="0 0 150 96" role="img" aria-label="${T.hTrend}"><defs><linearGradient id="sgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FD6EE" stop-opacity=".3"/><stop offset="1" stop-color="#4FD6EE" stop-opacity="0"/></linearGradient></defs>
+    <svg class="schart${sp.empty?' empty':''}" viewBox="0 0 150 96" role="img" aria-label="${T.hTrend}"><defs><linearGradient id="sgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1EA7FF" stop-opacity=".3"/><stop offset="1" stop-color="#1EA7FF" stop-opacity="0"/></linearGradient></defs>
       ${[1,2,3,4,5,6].map(i=>`<line x1="${(i*150/7).toFixed(1)}" y1="4" x2="${(i*150/7).toFixed(1)}" y2="96" class="sgl"/>`).join('')}<path d="${sp.area}" fill="url(#sgf)"/><path d="${sp.d}" class="sln"/></svg></div>
     ${S.ex.length?`<p class="sexl">${S.ex.slice(0,6).map(n=>esc(nm(n))).join(' · ')}${S.ex.length>6?' …':''}</p>`:''}
     ${S.alt?`<button class="slink" ${S.alt}>${S.altL}</button>`:''}</div>
