@@ -105,27 +105,27 @@ function pose3(n,ph){
 
 /* ---------- model setup ---------- */
 const FINGERS=['Index','Middle','Ring','Pinky'];
-function regionOf(bone,p,n){
-  const ax=Math.abs(p.x),side=p.x>0?1:-1,inward=-side*n.x;
-  if(/Foot|Toe/.test(bone))return'';
-  if(/Arm$/.test(bone)&&!/Fore/.test(bone)){if(ax-.15<.08)return n.z>.2?'fd':'sd';return n.z>-.1?'bi':'tr'}
-  if(/Shoulder$/.test(bone))return n.z<-.1?'ub':n.z>.3?'fd':'sd';
+/* Muscle region of a skin vertex in the rest pose, from its dominant bone, position and normal.
+   L holds landmarks of the rest skeleton: H hips height, A shoulder-joint height, K knee height, arm[] shoulder joints. */
+function regionOf(bone,p,n,L){
+  const ax=Math.abs(p.x),side=p.x>0?1:-1,inward=-side*n.x,y=p.y,H=L.H,A=L.A;
+  if(/Foot|Toe|Head/.test(bone))return'';
+  if(/Arm$/.test(bone)&&!/Fore/.test(bone)){const d=p.distanceTo(L.arm[side>0?0:1]);if(d<.1)return n.z>.35?'fd':'sd';return n.z>-.1?'bi':'tr'}
+  if(/Shoulder$/.test(bone)){if(n.y>.5||n.z<-.2)return'ub';return n.z>.35&&ax<.17?'ch':ax>.15?'sd':'ub'}
   if(/ForeArm|Hand/.test(bone))return'fa';
-  if(/UpLeg$/.test(bone)){if(p.y>.86&&n.z<-.15)return'gl';if(inward>.5&&p.y>.6)return'ad';return n.z<-.2?'hm':'qd'}
-  if(/Leg$/.test(bone))return n.z<-.1&&p.y>.2?'cf':'';
-  if(/Head/.test(bone))return'';
-  if(/Neck/.test(bone))return n.z<-.1?'ub':'';
-  if(p.y>1.24){if(n.z>.2&&ax<.18)return'ch';if(n.z<-.15&&ax<.12)return'ub';return ax>.07&&n.z<.2?'lt':n.z>0?'ch':'ub'}
-  if(p.y>=1.0){if(n.z>.25&&ax<.1)return'ab';if(n.z>-.15&&ax>=.07)return'ob';if(n.z<-.25&&ax<.1)return p.y>1.13?'lt':'lb';return n.z<0?'lt':'ob'}
-  if(n.z<-.1)return'gl';
-  return p.y>.93&&n.z>.3?'ab':'';
+  if(/UpLeg$/.test(bone)){if(y>H-.17&&n.z<-.2)return'gl';if(inward>.5&&y>L.K+.2)return'ad';return n.z<-.25?'hm':'qd'}
+  if(/Leg$/.test(bone))return n.z<-.1&&y>L.K-.32?'cf':'';
+  if(/Neck/.test(bone))return n.z<-.2&&y<L.N+.06?'ub':'';
+  if(y>A-.21){if(n.z>.25&&ax<.18&&y<A+.05)return'ch';if(n.z<-.1&&(ax<.13||y>A-.06))return'ub';if(ax>.1&&n.z<.25)return'lt';return n.z>0?'ch':'ub'}
+  if(y>=H-.05){if(n.z>.2&&ax<.12)return'ab';if(n.z<-.25&&ax<.09)return y>H+.15?'lt':'lb';if(n.z>-.15)return'ob';return'lt'}
+  return n.z<-.1?'gl':'';
 }
 function setup3(){
   const T3=THREE,g=load3.gltf,root=new T3.Group(),scene=g.scene;root.add(scene);scene.updateMatrixWorld(true);
   const B={};scene.traverse(o=>{if(o.isBone)B[o.name.replace(/^mixamorig:?/,'')]=o});
   const wp=k=>B[k].getWorldPosition(V(0,0,0));
   const legLen=wp('RightUpLeg').distanceTo(wp('RightLeg'))+wp('RightLeg').distanceTo(wp('RightFoot'));
-  const kM=(RIG3.th+RIG3.sh)*K3/legLen;root.scale.setScalar(kM);
+  const kM=(RIG3.th+RIG3.sh)*K3/legLen;
   const hipC=wp('RightUpLeg').add(wp('LeftUpLeg')).multiplyScalar(.5),shC=wp('RightArm').add(wp('LeftArm')).multiplyScalar(.5);
   const upM=shC.clone().sub(hipC).normalize(),rightM=V(-1,0,0),fwdM=upM.clone().cross(rightM).normalize();rightM.copy(fwdM.clone().cross(upM)).normalize();
   const MmT=new T3.Matrix4().makeBasis(rightM,upM,fwdM).transpose();
@@ -134,17 +134,23 @@ function setup3(){
   const L={ua:len('RightArm','RightForeArm'),fa:len('RightForeArm','RightHand'),th:len('RightUpLeg','RightLeg'),sh:len('RightLeg','RightFoot')};
   const footRest=wp('RightToeBase').sub(wp('RightFoot'));
   /* finger curl axes: the model-space Z axis seen from each finger bone's parent */
+  const LM={H:wp('Hips').y,A:wp('LeftArm').y,K:wp('LeftLeg').y,N:wp('Neck').y,arm:[wp('LeftArm'),wp('RightArm')]};
   const curl=[],thumbs=[];
+  /* finger curl: each joint turns about the axis that swings its finger toward the palm */
   for(const s of['Right','Left']){
-    for(const f of FINGERS)for(const i of[1,2,3]){const b=B[s+'Hand'+f+i];if(!b)continue;const pq=b.parent.getWorldQuaternion(new T3.Quaternion()).invert();
-      curl.push({b,q0:b.quaternion.clone(),axis:V(0,0,1).applyQuaternion(pq).normalize(),sg:s==='Right'?1:-1,i})}
-    for(const i of[1,2]){const b=B[s+'HandThumb'+i];if(!b)continue;const pq=b.parent.getWorldQuaternion(new T3.Quaternion()).invert();
-      thumbs.push({b,q0:b.quaternion.clone(),axis:V(1,0,0).applyQuaternion(pq).normalize(),sg:s==='Right'?-1:1})}
+    const hand=wp(s+'Hand'),d=wp(s+'HandMiddle1').sub(hand).normalize(),acr=wp(s+'HandIndex1').sub(wp(s+'HandPinky1'));
+    const palm=d.clone().cross(acr).normalize();if(palm.x*Math.sign(hand.x)>0)palm.negate();
+    const toLocal=(b,ax)=>ax.clone().applyQuaternion(b.parent.getWorldQuaternion(new T3.Quaternion()).invert()).normalize();
+    for(const f of FINGERS)for(const i of[1,2,3]){const b=B[s+'Hand'+f+i],c=B[s+'Hand'+f+(i+1)];if(!b||!c)continue;
+      const fd=wp(s+'Hand'+f+(i+1)).sub(wp(s+'Hand'+f+i)).normalize();curl.push({b,q0:b.quaternion.clone(),axis:toLocal(b,fd.clone().cross(palm)),sg:1,i})}
+    for(const i of[1,2,3]){const b=B[s+'HandThumb'+i];if(!b)continue;const td=wp(s+'HandThumb'+(i+1)).sub(wp(s+'HandThumb'+i)).normalize();
+      const goal=wp(s+'HandIndex2').add(wp(s+'HandMiddle2')).multiplyScalar(.5).sub(wp(s+'HandThumb'+i)).normalize();
+      thumbs.push({b,q0:b.quaternion.clone(),axis:toLocal(b,td.clone().cross(goal)),sg:1,i})}
   }
   /* skin: muscle region of every vertex, computed once in the bind pose */
   const meshes=[];scene.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
   const surf=meshes.find(m=>/Surface/.test(m.name))||meshes[meshes.length-1],joints=meshes.find(m=>m!==surf);
-  const skins=meshes.map(m=>{const ga=m.geometry,pos=ga.attributes.position,nor=ga.attributes.normal,si=ga.attributes.skinIndex,sw=ga.attributes.skinWeight,reg=new Array(pos.count);
+  const skins=meshes.map(m=>{const ga=m.geometry,pos=ga.attributes.position,nor=ga.attributes.normal,si=ga.attributes.skinIndex,sw=ga.attributes.skinWeight,reg=new Array(pos.count),shorts=new Uint8Array(pos.count);
   const v=V(0,0,0),nv=V(0,0,0),sk=m.skeleton,bm=sk.bones.map((bn,j)=>new T3.Matrix4().multiplyMatrices(bn.matrixWorld,sk.boneInverses[j]));
   const pre=new T3.Matrix4().multiplyMatrices(m.matrixWorld,m.bindMatrixInverse),acc=new T3.Matrix4(),tmp=new T3.Matrix4();
   for(let i=0;i<pos.count;i++){
@@ -153,13 +159,18 @@ function setup3(){
     if(tw>0)for(let q=0;q<16;q++)acc.elements[q]/=tw;
     tmp.multiplyMatrices(pre,acc).multiply(m.bindMatrix);
     v.fromBufferAttribute(pos,i).applyMatrix4(tmp);nv.fromBufferAttribute(nor,i).transformDirection(tmp);
-    reg[i]=regionOf(sk.bones[bi].name.replace(/^mixamorig:?/,''),v,nv);
+    const bn=sk.bones[bi].name.replace(/^mixamorig:?/,'');reg[i]=regionOf(bn,v,nv,LM);
+    shorts[i]=!/Arm|Hand/.test(bn)&&v.y<LM.H+.07&&v.y>LM.H-.3+(LM.H-v.y>.2?0:0)?1:0;
   }
   ga.setAttribute('color',new T3.BufferAttribute(new Float32Array(pos.count*3),3));
-  return{m,reg,base:m===surf?'skin':'joint'}});
-  surf.material=new T3.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.48,metalness:0,clearcoat:.25,clearcoatRoughness:.5,envMapIntensity:.45});
+  /* vertex neighbours, for soft edges between colour zones */
+  const ix=ga.index.array,nb=Array.from({length:pos.count},()=>new Set());
+  for(let k=0;k<ix.length;k+=3){const a=ix[k],b2=ix[k+1],c2=ix[k+2];nb[a].add(b2).add(c2);nb[b2].add(a).add(c2);nb[c2].add(a).add(b2)}
+  return{m,reg,shorts,nb:nb.map(x=>Uint32Array.from(x)),base:m===surf?'skin':'joint'}});
+  surf.material=new T3.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.6,metalness:0,clearcoat:.08,clearcoatRoughness:.6,envMapIntensity:.5});
   if(joints)joints.material=new T3.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.4,metalness:.25,envMapIntensity:.7});
   for(const m of meshes){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false}
+  root.scale.setScalar(kM);root.updateMatrixWorld(true);
   return{root,B,rest,kM,hipC,MmT,L,footRest,curl,thumbs,skins};
 }
 
@@ -180,7 +191,7 @@ function make3(){
   const floorMat=new T3.MeshStandardMaterial({color:0xe2e0dc,roughness:.95,metalness:0,envMapIntensity:.3,transparent:true,alphaMap:new T3.CanvasTexture(fc),depthWrite:false});
   const floor=new T3.Mesh(new T3.CircleGeometry(1.9,72),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;sc.add(floor);
   const M=(c,r,m)=>new T3.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-  const mat={red:new T3.Color(0xd0142f),pink:new T3.Color(0xee8290),skin:new T3.Color(0xc9ccd2),joint:new T3.Color(0x454b57),
+  const mat={red:new T3.Color(0xd0142f),pink:new T3.Color(0xee8290),skin:new T3.Color(0xd2c4b8),joint:new T3.Color(0x454b57),shorts:new T3.Color(0x2c2f36),
     chrome:M(0xd7dbe0,.18,1),knurl:M(0x8c9096,.45,1),plate:M(0x2a2c30,.55,.2),plateRed:M(0xb3202f,.5,.1),
     rubber:M(0x2b2d31,.7,0),pad:M(0x24262a,.6,.05),frame:M(0x7c838d,.32,.85),cable:M(0x15161a,.5,.2)};
   const figure=setup3();sc.add(figure.root);
@@ -190,8 +201,12 @@ function make3(){
 
 function paint3(n){
   const{figure:{skins},mat}=G3,[p,s]=MUS[n]||[[],[]],c=new THREE.Color();
-  for(const{m,reg,base}of skins){const col=m.geometry.attributes.color,b=mat[base];
-    for(let i=0;i<reg.length;i++){const r=reg[i];c.copy(r&&p.includes(r)?mat.red:r&&s.includes(r)?mat.pink:b);col.setXYZ(i,c.r,c.g,c.b)}
+  const soft=(v,nb,it)=>{for(let k=0;k<it;k++){const o=new Float32Array(v.length);for(let i=0;i<v.length;i++){let t=v[i];const q=nb[i];for(let j=0;j<q.length;j++)t+=v[q[j]];o[i]=t/(q.length+1)}v=o}return v};
+  for(const{m,reg,shorts,nb,base}of skins){const col=m.geometry.attributes.color,b=mat[base],n2=reg.length;
+    let R=new Float32Array(n2),S=new Float32Array(n2),D=new Float32Array(n2);
+    for(let i=0;i<n2;i++){const r=reg[i];R[i]=r&&p.includes(r)?1:0;S[i]=r&&s.includes(r)?1:0;D[i]=shorts[i]}
+    R=soft(R,nb,3);S=soft(S,nb,3);D=soft(D,nb,2).map(v=>Math.min(1,Math.max(0,(v-.3)/.4)));
+    for(let i=0;i<n2;i++){c.copy(b).lerp(mat.shorts,D[i]).lerp(mat.pink,Math.min(1,S[i]*1.4)*.85).lerp(mat.red,Math.min(1,R[i]*1.5)*.9);col.setXYZ(i,c.r,c.g,c.b)}
     col.needsUpdate=true}
 }
 function theme3(){
@@ -338,14 +353,14 @@ function apply3(o){
     const fd=o['to'+k].clone().sub(o['an'+k]).normalize(),want=V(F.footRest.z,F.footRest.y,0).normalize().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(1,0,0),fd));
     aimSwing(B[s+'Foot'],B[s+'ToeBase'],bwp(B[s+'Foot']).add(want));
   }
-  const grip=s=>bwp(B[s+'Hand']).add(bwp(B[s+'HandMiddle1'])).multiplyScalar(.5),kn=s=>bwp(B[s+'HandIndex1']).sub(bwp(B[s+'HandPinky1'])).normalize();
+  const grip=s=>bwp(B[s+'HandMiddle1']).add(bwp(B[s+'HandMiddle3'])).add(bwp(B[s+'HandIndex2'])).multiplyScalar(1/3),kn=s=>bwp(B[s+'HandIndex1']).sub(bwp(B[s+'HandPinky1'])).normalize();
   place3eq(o,{gR:grip('Right'),gL:grip('Left'),kR:kn('Right'),kL:kn('Left'),hipC:bwp(B.RightUpLeg).add(bwp(B.LeftUpLeg)).multiplyScalar(.5),
     ankles:bwp(B.RightFoot).add(bwp(B.LeftFoot)).multiplyScalar(.5),soles:bwp(B.RightToeBase).add(bwp(B.LeftToeBase)).multiplyScalar(.5)});
 }
 function fingers3(n){
   const F=G3.figure,x=X3[DEMO[n][0]]||{},c=x.flat!=null?(x.flat===1?.08:.45):1;
   for(const f of F.curl)f.b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(f.axis,c*(f.i===1?1.05:f.i===2?1.2:.8)*f.sg).multiply(f.q0));
-  for(const t of F.thumbs)t.b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(t.axis,c*.6*t.sg).multiply(t.q0));
+  for(const t of F.thumbs)t.b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(t.axis,c*(t.i===1?.35:.6)).multiply(t.q0));
 }
 
 /* Frame the camera on the whole movement. */

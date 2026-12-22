@@ -15,4 +15,4 @@ When you change app files, bump `VERSION` in `sw.js` so installed phones pick up
 ## Third-party
 
 - [three.js](https://threejs.org) r147 (`js/three.min.js`, plus GLTFLoader and RoomEnvironment in `js/three-extras.js`), MIT License, © 2010-2022 three.js authors. Used for the 3D exercise demos.
-- `models/body.glb`: the "X Bot" character from [Mixamo](https://www.mixamo.com) (Adobe), as shipped in the three.js examples, with its animations removed and its mesh simplified. Mixamo characters are royalty free for personal and commercial projects.
+- `models/body.glb`: a human body generated from [MakeHuman](http://www.makehumancommunity.org) data (base mesh, body-shape targets and skeleton weights, as packaged in the `ara3d-data` npm package), released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier. Built here as an athletic adult male with a Mixamo-style skeleton.
