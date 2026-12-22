@@ -165,7 +165,7 @@ function viewStart(){
   return `<h2 class="vh">${T.today}</h2>${dash(S,wk)}
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
-   ${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}
+   ${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}${phBanner()}
    ${last&&!/repeat/.test(S.act)?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:last?'':`<p class="sub">${T.firstTime}</p>`}
    ${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank">${T.blank}</button>`}</div></section>
   <h3>${T.myRoutines}</h3>
@@ -317,7 +317,7 @@ function heatCal(){
 }
 function viewStats(){
   chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}${cdSection()}${stSection()}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}`;
+  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}${cdSection()}${stSection()}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}${phSection()}`;
   const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
   const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
   const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
@@ -342,7 +342,7 @@ function viewStats(){
   ${pts.length>1?`<svg id="chart" class="chart" role="img" aria-label="${T.chartA}"></svg><div class="clg"><span><i></i>${T.legRm}</span><span><i class="w"></i>${T.legW}</span></div>`:`<p class="sub">${T.needMore}</p>`}
   <table class="ptab"><thead><tr><th>${T.date}</th><th>${T.topSet}</th><th>${T.rmL}</th><th>${T.volL}</th></tr></thead>
   <tbody>${pts.slice(-8).reverse().map(p=>`<tr><td>${fmtS(p.t)}</td><td>${sx(p)}</td><td>${num(p.rm)}</td><td>${num(p.vol,0)}</td></tr>`).join('')}</tbody></table>
-  <p class="note">${T.epley}</p>${bwSection()}${msSection()}`;
+  <p class="note">${T.epley}</p>${bwSection()}${msSection()}${phSection()}`;
 }
 /* ---------- body weight ---------- */
 function bwSection(){
@@ -382,7 +382,7 @@ function render(){
   for(const b of document.querySelectorAll('nav [data-t]'))b.setAttribute('aria-selected',String(b.dataset.t===tab));
   $('view').innerHTML=tab==='now'?(cur?viewWorkout():viewStart()):tab==='lib'?viewLib():tab==='hist'?viewHist():viewStats();
   for(const id of ['chart','bwchart']){const c=$(id);if(c)chartRO.observe(c)}
-  cdSync();
+  cdSync();phHydrate();
 }
 function renderKeep(focusId){const a=focusId||document.activeElement?.id;render();if(a&&$(a))$(a).focus({preventScroll:true})}
 
@@ -393,7 +393,7 @@ const NI={now:'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',lib:'M4 4h7v7H4zM13 4h7v7
   random:'M4 4h16v16H4zM8.5 8.5h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01M12 12h.01',prog:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4M8 14h3M8 17h6',wk:'M4 20h16M7 16v-4M12 16V7M17 16v-6',
   rm:'M5 3h14v18H5zM8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8',ach:'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6',
   ms:'M3 12a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 12v3c0 2.2 4 4 9 4s9-1.8 9-4v-3M7 15v2M12 16v2M17 15v2',bw:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8.5 10a4.5 4.5 0 0 1 7 0M12 10l1.5-2',
-  blank:'M12 5v14M5 12h14',settings:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',backup:'M12 3v11m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2',x:'M6 6l12 12M18 6 6 18'};
+  blank:'M12 5v14M5 12h14',ph:'M4 8h3l2-2.5h6L17 8h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 1 0 0-6',settings:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',backup:'M12 3v11m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2',x:'M6 6l12 12M18 6 6 18'};
 const nIco=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NI[k]}"/></svg>`;
 let navOn=false;
 function navHTML(){
@@ -405,7 +405,7 @@ function navHTML(){
   <p class="nvl">${T.nvTools}</p>
   <button class="nvlost" data-act="navGo" data-go="random"><i class="nvic">${nIco('random')}</i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span></button>
   <div class="nvduo"><button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button><button class="nvcd nvst" data-act="navGo" data-go="stretch">${stIco('post')}<span><b>${T.stH}</b><small>${T.stNavSub}</small></span></button></div>
-  <div class="nvgrid">${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}</div>
+  <div class="nvgrid">${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}${tile('ph',T.phH)}</div>
   ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
   <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
 let navAway=false;
@@ -416,7 +416,7 @@ function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove
 function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),hist:()=>ACT.tab({t:'hist'}),stats:()=>ACT.tab({t:'stats'}),
     random:()=>ACT.random(),cardio:()=>openCd(),stretch:()=>openStHub(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
-    ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
+    ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),ph:()=>openPh(),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
 /* ---------- screen transitions ---------- */
@@ -429,10 +429,12 @@ function goTab(t,after){const from=TABS.indexOf(tab),to=TABS.indexOf(t),v=$('vie
     const b=document.querySelector(`nav [data-t="${t}"]`);if(b){b.classList.remove('tpop');void b.offsetWidth;b.classList.add('tpop')}after?.()};
   if(rm){swap();return}
   v.classList.remove('sx-fwd','sx-back');v.classList.add('sx-out','sx-o'+dir);clearTimeout(goTab.t);goTab.t=setTimeout(()=>{v.classList.remove("sx-out","sx-ofwd","sx-oback");swap()},110)}
-function navPush(k){if(!navOK)return;navStack.push(k);history.pushState({tork:k},'')}
-function navPop(k){if(!navOK)return;const i=navStack.lastIndexOf(k);if(i<0)return;navStack.splice(i,1);navSkip++;history.back()}
-addEventListener('popstate',()=>{if(navSkip){navSkip--;return}const k=navStack.pop();
+let navQ=[];
+function navPush(k){if(!navOK)return;navStack.push(k);if(navSkip)navQ.push(k);else history.pushState({tork:k},'')}
+function navPop(k){if(!navOK)return;const i=navStack.lastIndexOf(k);if(i<0)return;navStack.splice(i,1);const qi=navQ.lastIndexOf(k);if(qi>=0){navQ.splice(qi,1);return}navSkip++;history.back()}
+addEventListener('popstate',()=>{if(navSkip){navSkip--;if(!navSkip&&navQ.length){for(const q of navQ)history.pushState({tork:q},'');navQ=[]}return}const k=navStack.pop();
   if(k==='n'&&navOn){navClose(true);return}
+  if(k==='c'&&cam.on){camClose(true);return}
   if(k==='m'&&mOpen){closeM(true);render()}else if(k==='g'&&gmOn){if(tBigOn)tBig(false);gmClose(true)}});
 /* ---------- modal, confirm, toast ---------- */
 let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
@@ -1085,6 +1087,164 @@ const ST_ACT={
   stDel:d=>{const x=stLog.find(y=>y.id===d.id);if(!x)return;stLog=stLog.filter(y=>y!==x);saveSt2();render();toast(T.stDeleted,()=>{stLog.push(x);saveSt2();render()})}};
 function cleanSt(a){return(Array.isArray(a)?a:[]).slice(0,5000).map(x=>x&&x.id&&STR[x.r]&&isNum(+x.t,0,Date.now()+DAY)&&isNum(+x.dur,0,36e5)?{id:String(x.id).slice(0,40),t:+x.t,r:x.r,dur:+x.dur,n:isNum(+x.n,1,40)?+x.n:1}:null).filter(Boolean)}
 
+/* ---------- progress photos: on this device only (IndexedDB), camera with ghost overlay, compare, share ---------- */
+const PDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const r=indexedDB.open('hx-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))},
+  async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>res(q?.result);t.onerror=t.onabort=()=>rej(t.error)})},
+  put(o){return this.tx('readwrite',s=>s.put(o))},get(id){return this.tx('readonly',s=>s.get(id))},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+const PH_ANG=['f','s','b'];
+let phs=(ls.get('gym.photos',[])||[]).filter(x=>x&&x.id&&PH_ANG.includes(x.a)).sort((a,b)=>b.t-a.t);
+const savePh=()=>{phs.sort((a,b)=>b.t-a.t);ls.set('gym.photos',phs)};
+const phU={};let phC={a:'f',b:'',x:'',mode:'side',pos:50},phNew=[];
+async function phUrl(id,q){const k=id+q;if(phU[k])return phU[k];try{const o=await PDB.get(id);if(!o)return'';return phU[k]=URL.createObjectURL(q==='t'?o.th:o.full)}catch{return''}}
+function phHydrate(root=document){root.querySelectorAll('img[data-ph]:not([src])').forEach(async im=>{const u=await phUrl(im.dataset.ph,im.dataset.q||'t');if(u){im.src=u}else im.closest('.phbox')?.classList.add('miss')})}
+const phImg=(id,q='t',cls='')=>`<span class="phbox ${cls}"><img data-ph="${esc(id)}" data-q="${q}" alt="" decoding="async"></span>`;
+const phDays=()=>{const g={};for(const p of phs){const k=dayKey(p.t);(g[k]=g[k]||{k,t:p.t,list:[]}).list.push(p)}return Object.values(g).sort((a,b)=>b.t-a.t)};
+const near=(arr,t,f)=>{let best=null,bd=8*DAY;for(const x of arr){const d=Math.abs(x.t-t);if(d<bd&&f(x)){bd=d;best=x}}return best};
+const phBw=t=>near(bw,t,()=>true)?.kg??null;
+const phWaist=t=>near(ms,t,x=>x.v.waist)?.v.waist??null;
+const wksApart=(a,b)=>Math.max(0,Math.round(Math.abs(b-a)/(7*DAY)));
+const phDue=()=>phs.length&&Date.now()-phs[0].t>28*DAY;
+/* image → jpeg full + thumb */
+function phLoadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src})}
+async function phEncode(srcCanvasOrImg,w,h){const out={};for(const [k,max,q] of [['full',1600,.86],['th',420,.8]]){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(srcCanvasOrImg,0,0,c.width,c.height);out[k]=await new Promise(r=>c.toBlob(r,'image/jpeg',q))}return{...out,w,h}}
+async function phFromFile(f){const u=URL.createObjectURL(f);try{const im=await phLoadImg(u);return await phEncode(im,im.naturalWidth,im.naturalHeight)}finally{URL.revokeObjectURL(u)}}
+async function phStore(enc,a,t){const id=uid();await PDB.put({id,full:enc.full,th:enc.th});phs.push({id,t,a,w:enc.w,h:enc.h});savePh();return id}
+/* ---- hub ---- */
+function phSection(){const head=`<div class="achh"><h3 id="phh">${T.phH}</h3><button class="pri sm" data-act="phAdd">${T.phNew}</button></div>`;
+  if(!phs.length)return head+`<button class="phempty" data-act="phOpen"><i class="phcam" aria-hidden="true"></i><span><b>${T.phEmptyH}</b><small>${T.phPriv}</small></span></button>`;
+  const D=phDays(),first=D.at(-1),last=D[0],fa=PH_ANG.find(a=>first.list.some(p=>p.a===a)&&last.list.some(p=>p.a===a))||last.list[0].a;
+  const pf=first.list.find(p=>p.a===fa)||first.list[0],pl=last.list.find(p=>p.a===fa)||last.list[0];
+  return head+`<button class="phmini" data-act="phOpen">${D.length>1?`<span class="phpair">${phImg(pf.id)}${phImg(pl.id)}</span>`:`<span class="phpair one">${phImg(pl.id)}</span>`}
+   <span class="phmt"><b>${D.length>1?T.phWeeks(wksApart(pf.t,pl.t)):T.phFirst}</b><small>${T.phCount(phs.length)} · ${esc(fmtS(last.t))}</small>${phDue()?`<em>${T.phDue}</em>`:''}</span><i class="nvchev" aria-hidden="true"></i></button>`}
+function phBanner(){return phDue()?`<button class="wide phban" data-act="phAdd"><b>${T.phDueH}</b><span>${T.phDueP(Math.floor((Date.now()-phs[0].t)/(7*DAY)))}</span></button>`:''}
+function phCmpHTML(){const D=phDays();if(D.length<2)return'';
+  const angs=PH_ANG.filter(a=>phs.filter(p=>p.a===a).length>=2);if(!angs.length)return'';if(!angs.includes(phC.a))phC.a=angs[0];
+  const L=phs.filter(p=>p.a===phC.a);if(!L.some(p=>p.id===phC.b))phC.b=L.at(-1).id;if(!L.some(p=>p.id===phC.x)||phC.x===phC.b)phC.x=L[0].id===phC.b?L[1]?.id:L[0].id;
+  const B=phs.find(p=>p.id===phC.b),X=phs.find(p=>p.id===phC.x);const[b0,x0]=B.t<=X.t?[B,X]:[X,B];
+  const wb=phBw(b0.t),wx=phBw(x0.t),sb=phWaist(b0.t),sx=phWaist(x0.t);
+  const opt=sel=>L.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(fmtD(p.t))}</option>`).join('');
+  return `<div class="phcmpw"><div class="row phcmph"><h3 class="mh grow">${T.phCmp}</h3><div class="seg phmode" role="group" aria-label="${T.phCmp}">${['side','slide'].map(m=>`<button data-act="phMode" data-m="${m}" aria-pressed="${phC.mode===m}">${T.phModes[m]}</button>`).join('')}</div></div>
+   ${angs.length>1?`<div class="seg phang" role="group" aria-label="${T.phAng}">${angs.map(a=>`<button data-act="phCA" data-a="${a}" aria-pressed="${a===phC.a}">${T.phAngs[a]}</button>`).join('')}</div>`:''}
+   ${phC.mode==='side'?`<div class="phside"><figure>${phImg(b0.id,'f')}<figcaption><b>${T.phBefore}</b>${esc(fmtS(b0.t))}</figcaption></figure><figure>${phImg(x0.id,'f')}<figcaption><b>${T.phAfter}</b>${esc(fmtS(x0.t))}</figcaption></figure></div>`
+   :`<div class="phslide" style="--p:${phC.pos}%">${phImg(x0.id,'f','x')}${phImg(b0.id,'f','b')}<i class="phhandle" aria-hidden="true"></i><em class="l b">${T.phBefore}</em><em class="l x">${T.phAfter}</em>
+     <input type="range" min="0" max="100" value="${phC.pos}" data-in="phPos" aria-label="${T.phCmp}"></div>`}
+   <div class="phsel"><label><span>${T.phBefore}</span><select data-in="phB">${opt(phC.b)}</select></label><label><span>${T.phAfter}</span><select data-in="phX">${opt(phC.x)}</select></label></div>
+   <div class="phdl"><div><span>${T.phApart}</span><b>${T.phWeeks(wksApart(b0.t,x0.t))}</b></div>
+    ${wb!=null&&wx!=null?`<div><span>${T.bwTitle}</span><b><bdi dir="ltr">${wx-wb>0?'+':''}${num(wx-wb)}</bdi> ${T.kg}</b></div>`:''}
+    ${sb!=null&&sx!=null?`<div><span>${T.msN.waist}</span><b><bdi dir="ltr">${sx-sb>0?'+':''}${num(sx-sb)}</bdi> ${T.msCm}</b></div>`:''}</div>
+   <button class="ghost phshare" data-act="phShare" data-b="${b0.id}" data-x="${x0.id}"><i class="phsh" aria-hidden="true"></i>${T.phShare}</button></div>`}
+function openPh(){const D=phDays();
+  openM(`<div class="row"><h2 class="grow">${T.phH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <p class="phpriv"><i class="phlock" aria-hidden="true"></i>${T.phPriv}</p>
+  <div class="phadd"><button class="pri" data-act="phCam"><i class="phcam" aria-hidden="true"></i>${T.phShoot}</button><button class="ghost" data-act="phPick"><i class="phgal" aria-hidden="true"></i>${T.phGallery}</button></div>
+  <input type="file" id="phfile" accept="image/*" multiple hidden>
+  ${phDue()?`<p class="note phdue">${T.phDueP(Math.floor((Date.now()-phs[0].t)/(7*DAY)))}</p>`:''}
+  <div id="phcmp">${phCmpHTML()}</div>
+  ${D.length?`<h3 class="mh">${T.phTimeline}</h3><ol class="phtl">${D.map(d=>{const w=phBw(d.t),s=phWaist(d.t);
+    return `<li><div class="phtlh"><b>${esc(fmtD(d.t))}</b><span>${w!=null?`<em><bdi dir="ltr">${num(w)}</bdi> ${T.kg}</em>`:''}${s!=null?`<em>${T.msN.waist} <bdi dir="ltr">${num(s)}</bdi></em>`:''}</span></div>
+     <div class="phrow">${d.list.sort((a,b)=>PH_ANG.indexOf(a.a)-PH_ANG.indexOf(b.a)).map(p=>`<button class="phth" data-act="phView" data-id="${p.id}" aria-label="${T.phAngs[p.a]} · ${esc(fmtD(p.t))}">${phImg(p.id)}<small>${T.phAngs[p.a]}</small></button>`).join('')}</div></li>`}).join('')}</ol>`
+   :`<div class="phhow"><b>${T.phHowH}</b><ul>${T.phHow.map(x=>`<li>${x}</li>`).join('')}</ul></div>`}
+  <div class="phfoot">${inClaude?'':`<button class="ghost sm" data-act="phIcs">${T.phRem}</button>`}${phs.length?`<button class="ghost sm" data-act="phExport">${T.phExport}</button>`:''}</div>`);
+  phHydrate($('mp'))}
+function openPhView(id){const p=phs.find(x=>x.id===id);if(!p)return;const w=phBw(p.t);
+  openM(`<div class="row"><h2 class="grow">${T.phAngs[p.a]}</h2><button class="ghost" data-act="phOpen">${T.phBack}</button></div>
+  <p class="sub">${esc(fmtD(p.t))}${w!=null?` · <bdi dir="ltr">${num(w)}</bdi> ${T.kg}`:''}</p>
+  <div class="phbig">${phImg(p.id,'f')}</div>
+  <div class="row phva"><button class="ghost" data-act="phSave" data-id="${p.id}">${T.phSaveDev}</button><span class="sp"></span><button class="x" data-act="phDel" data-id="${p.id}">${T.del}</button></div>`);phHydrate($('mp'))}
+/* after picking files: angle + date per photo */
+function openPhNew(){openM(`<div class="row"><h2 class="grow">${T.phNewH}</h2><button class="ghost" data-act="phOpen">${T.cdCancel}</button></div>
+  <p class="sub">${T.phNewP}</p><div class="phnew">${phNew.map((n,i)=>`<div class="phnc"><span class="phbox"><img src="${n.url}" alt=""></span><div>
+   <div class="seg" role="group" aria-label="${T.phAng}">${PH_ANG.map(a=>`<button data-act="phNA" data-i="${i}" data-a="${a}" aria-pressed="${n.a===a}">${T.phAngs[a]}</button>`).join('')}</div>
+   <input type="date" data-in="phND" data-i="${i}" value="${n.d}" max="${new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}" aria-label="${T.date}"></div></div>`).join('')}</div>
+  <p class="note err" id="phmsg" role="status"></p><button class="pri wide1" data-act="phSaveNew">${T.phSaveN(phNew.length)}</button>`)}
+document.addEventListener('change',async e=>{if(e.target?.id!=='phfile')return;const files=[...e.target.files].slice(0,12);if(!files.length)return;
+  phNew.forEach(n=>URL.revokeObjectURL(n.url));const iso=t=>new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  phNew=files.map((f,i)=>({f,url:URL.createObjectURL(f),a:PH_ANG[i%3],d:iso(Math.min(Date.now(),f.lastModified||Date.now()))}));openPhNew()});
+/* ---- camera ---- */
+let cam={on:false,stream:null,face:'environment',a:'f',ghost:true,timer:0,shot:null,cd:0};
+async function camOpen(){if(!navigator.mediaDevices?.getUserMedia){ACT.phPick();return}
+  if(mOpen)closeM();cam.on=true;cam.shot=null;let el=$('cam');if(!el){el=document.createElement('div');el.id='cam';el.className='cam';document.body.append(el)}
+  camPaint();navPush('c');await camStart()}
+async function camStart(){camStopStream();try{cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:cam.face,width:{ideal:1920},height:{ideal:1440}},audio:false});
+  const v=$('camv');if(v){v.srcObject=cam.stream;await v.play().catch(()=>{})}$('cam')?.classList.remove('err')}
+  catch{$('cam')?.classList.add('err')}}
+function camStopStream(){cam.stream?.getTracks().forEach(t=>t.stop());cam.stream=null}
+function camClose(fromBack){if(!cam.on)return;cam.on=false;clearInterval(cam.cd);camStopStream();$('cam')?.remove();if(!fromBack)navPop('c');render()}
+function camGhost(){const p=phs.find(x=>x.a===cam.a);return p?p.id:''}
+function camPaint(){const el=$('cam');if(!el)return;const g=camGhost();
+  el.classList.toggle('mir',cam.face==='user');el.classList.toggle('shot',!!cam.shot);
+  el.innerHTML=`<div class="camf"><video id="camv" playsinline muted autoplay></video>${g&&cam.ghost?`<img class="camg" data-ph="${g}" data-q="f" alt="">`:''}<div class="camgrid" aria-hidden="true"><i></i><i></i></div>
+   ${cam.shot?`<img class="camshot" src="${cam.shot.url}" alt="">`:''}<b class="camcd" id="camcd" aria-live="assertive"></b>
+   <p class="camerr">${T.phCamErr}<button class="pri sm" data-act="phPick">${T.phGallery}</button></p></div>
+  <div class="camtop"><button class="camx" data-act="camClose" aria-label="${T.close}"></button>
+   <div class="seg camang" role="group" aria-label="${T.phAng}">${PH_ANG.map(a=>`<button data-act="camA" data-a="${a}" aria-pressed="${cam.a===a}">${T.phAngs[a]}</button>`).join('')}</div>
+   <button class="camtg${cam.ghost?' on':''}" data-act="camGhost" aria-pressed="${cam.ghost}" ${g?'':'disabled'} aria-label="${T.phGhost}"><i class="phghost" aria-hidden="true"></i></button></div>
+  ${cam.shot?`<div class="cambot rev"><button class="ghost" data-act="camRetake">${T.phRetake}</button><button class="pri" data-act="camKeep">${T.phKeep}</button></div>`
+   :`<p class="camtip">${g&&cam.ghost?T.phGhostTip:T.phTip}</p><div class="cambot"><button class="camtm" data-act="camTimer" aria-label="${T.phTimer}">${cam.timer?cam.timer+'s':'0s'}</button>
+   <button class="camsh" data-act="camShoot" aria-label="${T.phShoot}"><i></i></button><button class="camfl" data-act="camFlip" aria-label="${T.phFlip}"></button></div>`}`;
+  phHydrate(el);const v=$('camv');if(v&&cam.stream){v.srcObject=cam.stream;v.play().catch(()=>{})}}
+function camCapture(){const v=$('camv');if(!v||!v.videoWidth)return;const vw=v.videoWidth,vh=v.videoHeight,R=3/4;let sw=vw,sh=vh;if(vw/vh>R)sw=vh*R;else sh=vw/R;
+  const c=document.createElement('canvas');c.width=Math.round(sw);c.height=Math.round(sh);const x=c.getContext('2d');if(cam.face==='user'){x.translate(c.width,0);x.scale(-1,1)}
+  x.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,c.width,c.height);c.toBlob(b=>{if(!b)return;cam.shot={c,url:URL.createObjectURL(b)};try{navigator.vibrate?.(25)}catch{}spTone(1200,.06);camPaint()},'image/jpeg',.9)}
+/* ---- share card ---- */
+async function phCard(bId,xId){const [b,x]=[phs.find(p=>p.id===bId),phs.find(p=>p.id===xId)];const [ub,ux]=await Promise.all([phUrl(bId,'f'),phUrl(xId,'f')]);if(!ub||!ux)return null;
+  const [ib,ix,logo]=await Promise.all([phLoadImg(ub),phLoadImg(ux),phLoadImg('icons/mark.png').catch(()=>null)]);await document.fonts?.ready;
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#0A0A0C';g.fillRect(0,0,W,H);
+  const gr=g.createRadialGradient(W,0,0,W,0,900);gr.addColorStop(0,'rgba(255,107,26,.28)');gr.addColorStop(1,'rgba(255,107,26,0)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const gb=g.createRadialGradient(0,H,0,0,H,800);gb.addColorStop(0,'rgba(30,167,255,.18)');gb.addColorStop(1,'rgba(30,167,255,0)');g.fillStyle=gb;g.fillRect(0,0,W,H);
+  const rtl=document.dir==='rtl',fw=486,fh=648,y=230,pad=36,xs=rtl?[W-pad-fw,pad]:[pad,W-pad-fw];
+  const rr=(x0,y0,w,h,r)=>{g.beginPath();g.roundRect?g.roundRect(x0,y0,w,h,r):g.rect(x0,y0,w,h)};
+  [[ib,b,T.phBefore],[ix,x,T.phAfter]].forEach(([im,p,l],i)=>{const X=xs[i];g.save();rr(X,y,fw,fh,34);g.clip();const s=Math.max(fw/im.naturalWidth,fh/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;
+    g.drawImage(im,X+(fw-dw)/2,y+(fh-dh)/2,dw,dh);const sh=g.createLinearGradient(0,y+fh-170,0,y+fh);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=sh;g.fillRect(X,y+fh-170,fw,170);g.restore();
+    g.strokeStyle=i?'rgba(255,107,26,.9)':'rgba(255,255,255,.22)';g.lineWidth=i?4:2;rr(X,y,fw,fh,34);g.stroke();
+    g.direction=rtl?'rtl':'ltr';g.textAlign='center';g.fillStyle=i?'#FF6B1A':'#fff';g.font='800 44px Heebo, Archivo, sans-serif';g.fillText(l,X+fw/2,y+fh-66);
+    g.fillStyle='rgba(255,255,255,.8)';g.font='500 30px Heebo, sans-serif';g.fillText(fmtS(p.t)+'.'+new Date(p.t).getFullYear(),X+fw/2,y+fh-24)});
+  if(logo)g.drawImage(logo,W/2-120-60,74,92,80);g.direction='ltr';g.textAlign='left';g.fillStyle='#fff';g.font='800 56px Archivo, sans-serif';g.fillText('HYPERION',W/2-70,136);const tw=g.measureText('HYPERION').width;g.fillStyle='#FF6B1A';g.fillText('X',W/2-70+tw,136);
+  const wk=wksApart(b.t,x.t),wb=phBw(b.t),wx=phBw(x.t),parts=[T.phWeeks(wk)];if(wb!=null&&wx!=null)parts.push('\u2066'+(wx-wb>0?'+':'')+num(wx-wb)+'\u2069 '+T.kg);
+  g.direction=rtl?'rtl':'ltr';g.textAlign='center';g.fillStyle='#fff';g.font='800 64px Heebo, Archivo, sans-serif';g.fillText(parts[0],W/2,1010);
+  if(parts[1]){g.fillStyle='#1EA7FF';g.font='700 46px Heebo, Archivo, sans-serif';g.fillText(parts[1],W/2,1080)}
+  g.fillStyle='rgba(255,255,255,.45)';g.font='600 26px Archivo, sans-serif';g.direction='ltr';g.fillText('WORKOUT & PERFORMANCE',W/2,1290);
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.92))}
+async function phShareBlob(blob,name){const file=new File([blob],name,{type:blob.type});
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'HYPERIONX'});return}}catch(e){if(e?.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+const PH_ACT={
+  phOpen:()=>openPh(),
+  phAdd:()=>camOpen(),
+  phCam:()=>camOpen(),
+  phPick:()=>{if(cam.on)camClose();if(!mOpen||!$('phfile'))openPh();setTimeout(()=>$('phfile')?.click(),30)},
+  phView:d=>openPhView(d.id),
+  phMode:d=>{phC.mode=d.m;$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},
+  phCA:d=>{phC.a=d.a;phC.b=phC.x='';$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},
+  phNA:d=>{phNew[+d.i].a=d.a;document.querySelectorAll(`[data-act=phNA][data-i="${d.i}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===d.a)))},
+  phSaveNew:async()=>{const btn=document.querySelector('[data-act=phSaveNew]');btn.disabled=true;btn.textContent=T.phSaving;
+    try{for(const n of phNew){const enc=await phFromFile(n.f),today=new Date().toDateString(),d=new Date(n.d+'T12:00');const t=d.toDateString()===today?Date.now():d.getTime();await phStore(enc,n.a,t)}}
+    catch{$('phmsg').textContent=T.phFail;btn.disabled=false;btn.textContent=T.phSaveN(phNew.length);return}
+    phNew.forEach(n=>URL.revokeObjectURL(n.url));phNew=[];toast(T.phSaved);openPh();render()},
+  phSave:async d=>{const o=await PDB.get(d.id).catch(()=>null);if(o)phShareBlob(o.full,`hyperionx-${d.id}.jpg`)},
+  phDel:d=>ask(T.phDelQ,T.phDelP,T.del,async()=>{await PDB.del(d.id).catch(()=>{});phs=phs.filter(p=>p.id!==d.id);savePh();for(const q of['t','f'])if(phU[d.id+q]){URL.revokeObjectURL(phU[d.id+q]);delete phU[d.id+q]}render();openPh()}),
+  phShare:async d=>{const b=await phCard(d.b,d.x);if(b)phShareBlob(b,'hyperionx-before-after.jpg')},
+  phExport:async()=>{const files=[];for(const p of phs){const o=await PDB.get(p.id).catch(()=>null);if(o)files.push(new File([o.full],`hyperionx-${new Date(p.t).toISOString().slice(0,10)}-${p.a}.jpg`,{type:'image/jpeg'}))}
+    try{if(files.length&&navigator.canShare?.({files})){await navigator.share({files,title:'HYPERIONX'});return}}catch(e){if(e?.name==='AbortError')return}
+    for(const f of files)phShareBlob(f,f.name)},
+  phIcs:()=>{const s=new Date(Date.now()+28*DAY);s.setHours(9,0,0,0);const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+    const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//workout-log//photos//EN','BEGIN:VEVENT','UID:progress-photo@workout-log',`DTSTAMP:${now}`,`DTSTART:${icsT(s)}`,'DURATION:PT15M','RRULE:FREQ=WEEKLY;INTERVAL=4',`SUMMARY:${icsEsc(T.phRemTitle)}`,`DESCRIPTION:${icsEsc(T.phRemDesc)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(T.phRemTitle)}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'}));a.download='progress-photo-reminder.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},
+  camClose:()=>camClose(),
+  camA:d=>{cam.a=d.a;camPaint()},
+  camGhost:()=>{cam.ghost=!cam.ghost;camPaint()},
+  camTimer:()=>{cam.timer=cam.timer===0?3:cam.timer===3?10:0;camPaint()},
+  camFlip:async()=>{cam.face=cam.face==='user'?'environment':'user';camPaint();await camStart()},
+  camShoot:()=>{if(!cam.timer){camCapture();return}let n=cam.timer;const o=$('camcd');clearInterval(cam.cd);o.textContent=n;spTone(660,.08);
+    cam.cd=setInterval(()=>{n--;if(!cam.on){clearInterval(cam.cd);return}if(n<=0){clearInterval(cam.cd);o.textContent='';camCapture()}else{o.textContent=n;spTone(n===1?880:660,.08)}},1000)},
+  camRetake:()=>{if(cam.shot)URL.revokeObjectURL(cam.shot.url);cam.shot=null;camPaint()},
+  camKeep:async()=>{const s=cam.shot;if(!s)return;try{const enc=await phEncode(s.c,s.c.width,s.c.height);await phStore(enc,cam.a,Date.now())}catch{toast(T.phFail);return}
+    URL.revokeObjectURL(s.url);cam.shot=null;const i=PH_ANG.indexOf(cam.a);toast(T.phSaved);if(i<2&&!phs.some(p=>p.a===PH_ANG[i+1]&&dayKey(p.t)===dayKey(Date.now()))){cam.a=PH_ANG[i+1];camPaint()}else{camClose();openPh()}}};
+const PH_IN={phPos:el=>{phC.pos=+el.value;el.closest('.phslide').style.setProperty('--p',el.value+'%')},
+  phB:el=>{phC.b=el.value;$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},phX:el=>{phC.x=el.value;$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},
+  phND:el=>{phNew[+el.dataset.i].d=el.value}};
+
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
 const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio,stretch:stLog});
@@ -1226,6 +1386,7 @@ const ACT={
   settings:openSettings,
   ...CD_ACT,
   ...ST_ACT,
+  ...PH_ACT,
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
@@ -1365,6 +1526,7 @@ const ACT={
     const cnt=ws.length+rs.length+bs.length;$('bkmsg').textContent=[cnt||!extra?T.imported(cnt):'',extra?T.impSet:''].filter(Boolean).join(' ');$('bk').value='';render()}
 };
 const IN={
+  ...PH_IN,
   wname:el=>{cur.name=el.value;saveCur()},
   set:el=>{const d=el.dataset;cur.ex[d.i].sets[d.j][d.f]=el.value.replace(',','.').trim();saveCur()},
   exNote:el=>{cur.ex[el.dataset.i].note=el.value.slice(0,500);saveCur()},
@@ -1393,6 +1555,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.target)});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&cam.on){camClose();return}
   if(e.key==='Escape'&&navOn){navClose();$('hmenu').focus();return}
   if(e.key==='Escape'&&tBigOn){tBig(false);return}
   if(e.key==='Escape'&&gmOn&&!mOpen){gmClose();return}
