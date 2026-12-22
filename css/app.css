@@ -1638,3 +1638,6 @@ html:not([data-theme=dark]) .stic{color:color-mix(in srgb,var(--c) 70%,#0A0A0C)}
 .camtr{display:flex;gap:8px}
 .camgal{width:52px;height:52px;min-height:0;padding:0;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:#fff;background:rgb(255 255 255/.14);box-shadow:inset 0 0 0 2px rgb(255 255 255/.7)}
 .camgal img{width:100%;height:100%;object-fit:cover}.camgal .phgal{width:24px;height:24px}
+@media(max-width:560px){html:lang(ru) .xc{flex-wrap:wrap}html:lang(ru) .xc .xb{flex:1;min-width:0}html:lang(ru) .xc .xa{flex:1 0 100%;flex-direction:row}html:lang(ru) .xc .xa button{flex:1}}
+@media(max-width:560px){html:lang(ru) .xc .xa [data-act=addLib]{flex:2.2;white-space:nowrap;font-size:14px;padding-inline:8px}html:lang(ru) .xc .xa [data-act=demo]{flex:1;white-space:nowrap}}
+@media(max-width:360px){html:lang(ru) .xc .xa [data-act=addLib]{font-size:12.5px;padding-inline:4px;letter-spacing:-.01em}html:lang(ru) .xc .xa [data-act=demo]{font-size:13px;padding-inline:6px}}
