@@ -10,10 +10,12 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DAY=864e5,RESTS=[30,45,60,90,120,150,180,240,300],PLATES=[25,20,15,10,5,2.5,1.25];
 const first=(...a)=>a.find(x=>x!==undefined&&x!==null&&x!=='')??'';
 
-let lang=ls.get('gym.lang','he')==='en'?'en':'he',T=TX[lang];
-const loc=()=>lang==='en'?'en-US':'he-IL';
-const nm=n=>lang==='en'?(EX[n]||n):n;
-const mn=k=>MN[k][lang==='en'?1:0];
+let lang=LANGS.some(l=>l.k===ls.get('gym.lang','he'))?ls.get('gym.lang','he'):'he',T=TX[lang];
+const L1=()=>LANGS.find(l=>l.k===lang);
+const loc=()=>L1().loc;
+const nm=n=>lang==='he'?n:lang==='ru'?(EXR[n]||EX[n]||n):(EX[n]||n);
+const mn=k=>MN[k][{he:0,en:1,ru:2}[lang]]||MN[k][1];
+const tipOf=n=>lang==='ru'?TIPR[n]||'':TIP[n]?.[lang==='en'?1:0]||'';
 const num=(n,d=1)=>(+n||0).toLocaleString(loc(),{maximumFractionDigits:d});
 const fmtD=t=>new Date(t).toLocaleDateString(loc(),{weekday:'long',day:'numeric',month:'long'});
 const fmtS=t=>new Date(t).toLocaleDateString(loc(),{day:'numeric',month:'numeric'});
@@ -128,8 +130,8 @@ function viewStart(){
   const now=Date.now(),wk=hist.filter(w=>w.start>=weekStart(now)).length,last7=hist.filter(w=>w.start>now-7*DAY),last=hist[0];
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
   return `<section class="hero"><div>${heatFig(muscleLoad(last7),'big')}<p class="cap">${T.weekMap}</p></div>
-  <div class="hside"><h2>${T.today}</h2>
-   <div class="kpis">${kpi(wk,T.kWeek)}${kpi(streak(),T.kStreak)}${kpi(num(last7.reduce((a,w)=>a+vol(w),0),0),T.kVol7)}</div>
+  <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p><h2>${T.today}</h2>
+   ${ringCard(wk,streak(),num(last7.reduce((a,w)=>a+vol(w),0),0))}
    ${last?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:`<p class="sub">${T.firstTime}</p>`}
    ${todayCard()}
    <button class="${(st.plan[new Date().getDay()]||[]).length?'ghost':'pri'}" data-act="blank">${T.blank}</button></div></section>
@@ -138,6 +140,11 @@ function viewStart(){
   <h3>${T.readyRoutines}</h3>
   <div class="routines">${ROUT.map((r,i)=>card(nm(r.n),r.ex,`data-act="rt" data-i="${i}"`,'')).join('')}</div>`;
 }
+function ringCard(wk,stk,v7){
+  const goal=Object.values(st.plan).filter(a=>a&&a.length).length||3,f=Math.min(1,wk/goal),C=2*Math.PI*40;
+  return `<div class="ringcard"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rtrack"/><circle cx="50" cy="50" r="40" class="rbar" style="--c:${C.toFixed(1)};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C*(1-f)).toFixed(1)}"/></svg>
+  <div class="rtext"><b>${T.ringOf(wk,goal)}</b><span>${T.ringT}</span><small>${T.ringGoal(goal)}</small></div>
+  <div class="rmini">${kpi(stk,T.kStreak)}${kpi(v7,T.kVol7)}</div></div>`}
 function todayCard(){
   const tg=st.plan[new Date().getDay()]||[];
   return tg.length?`<div class="today"><span>${T.todayPlan}</span><b>${tg.map(g=>esc(nm(g))).join(' + ')}</b><div class="row"><button class="pri" data-act="startToday">${T.startToday}</button><button class="ghost" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`
@@ -152,7 +159,7 @@ function viewLib(){
   <div class="gtabs" role="tablist" aria-label="${T.lib}">${G.map((g,i)=>`<button role="tab" id="gt-${i}" data-act="libG" data-g="${esc(g)}" aria-selected="${g===libG}">${exFig(g,'tf')}<span>${esc(nm(g))}</span></button>`).join('')}</div>
   <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}</p>
     <button class="pri" data-act="startGroup" data-g="${esc(libG)}">${T.startGroup(nm(libG))}</button><p class="note">${T.startGroupP}</p></div></section>
-  <div class="exlist">${LIB[libG].map((n,i)=>{const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}${musTxt(n)}<p>${esc(TIP[n]?.[lang==='en'?1:0]||'')}</p></div>
+  <div class="exlist">${LIB[libG].map((n,i)=>{const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}${musTxt(n)}<p>${esc(tipOf(n))}</p></div>
     <div class="xa"><button id="al-${i}" class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(n,'ghost sm')}</div></article>`}).join('')}</div>
   <h3 id="plan">${T.weekPlan}</h3><p class="sub">${T.planHint}</p>
   <div class="week">${[0,1,2,3,4,5,6].map(d=>`<button id="pd-${d}" class="day${d===today?' tdy':''}" data-act="planDay" data-d="${d}" aria-pressed="${d===planDay}"><b>${esc(dayName(d))}${d===today?` · ${T.todayIs}`:''}</b><span>${(st.plan[d]||[]).length?st.plan[d].map(g=>esc(nm(g))).join(' + '):T.restDay}</span></button>`).join('')}</div>
@@ -289,7 +296,7 @@ function openDemo(n){
   ${showVid?`<div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/${esc(vid)}?rel=0&playsinline=1" title="${esc(T.demoA(nm(n)))}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
    :`<div id="demo3" class="demo3" role="img" aria-label="${esc(T.demoA(nm(n)))}"><svg id="demo" class="demo" viewBox="0 -24 200 182" aria-hidden="true"></svg></div>
   <p class="legend"><span><i class="lg1"></i>${T.demoNote}</span><span><i class="lg2"></i>${T.helper}</span><span id="d3hint" hidden>${T.drag3}</span></p>`}
-  ${TIP[n]?`<p class="tipbig">${esc(TIP[n][lang==='en'?1:0])}</p>`:''}
+  ${tipOf(n)?`<p class="tipbig">${esc(tipOf(n))}</p>`:''}
   ${showVid?'':`<div class="row"><button class="pri" id="dplay" data-act="dPlay">${demoPaused?T.play:T.pause}</button><button class="ghost" id="dslow" data-act="dSlow" aria-pressed="false">${T.slow}</button></div>`}
   <h3>${T.vidH}</h3>
   <div class="row"><a class="btn ghost" href="${esc(vid&&inClaude?'https://youtu.be/'+vid:ytSearch(n))}" target="_blank" rel="noopener">${vid&&inClaude?T.vidOpen:T.vidFind}</a></div>
@@ -310,7 +317,7 @@ function drawPick(){
   const q=($('pq')?.value||'').trim().toLowerCase(),all=Object.values(LIB).flat();
   const used=[...new Set(hist.flatMap(w=>w.ex.map(e=>e.name)))],inCur=new Set(cur?.ex.map(e=>e.name)||[]);
   const groups=[...(q?[]:[['recent',used.slice(0,8)]]),...Object.entries(LIB),['mine',used.filter(n=>!all.includes(n))]];
-  const match=n=>!q||n.toLowerCase().includes(q)||(EX[n]||'').toLowerCase().includes(q);
+  const match=n=>!q||n.toLowerCase().includes(q)||(EX[n]||'').toLowerCase().includes(q)||(EXR[n]||'').toLowerCase().includes(q);
   $('plist').innerHTML=groups.map(([g,l])=>{const f=l.filter(match);if(!f.length)return'';
     const title=g==='recent'?T.recent:g==='mine'?T.mine:nm(g);
     return `<div class="grp">${MUS[g]?exFig(g,'gf'):''}<span>${esc(title)}</span></div><div class="pick">${f.map(n=>`<button data-act="pick" data-n="${esc(n)}" ${inCur.has(n)?'class="in"':''}>${exFig(n,'pf')}<span>${esc(nm(n))}</span></button>`).join('')}</div>`}).join('')||`<p class="sub">${T.noMatch}</p>`;
@@ -360,7 +367,7 @@ const gcalLinks=days=>days.map(d=>`<a class="btn ghost" href="${esc(gcalUrl(d))}
 
 /* ---------- settings ---------- */
 function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</h2><button class="ghost" data-act="close">${T.close}</button></div>
-  <span class="fl">${T.language}</span><div class="seg"><button data-act="setLang" data-l="he" aria-pressed="${lang==='he'}" lang="he">עברית</button><button data-act="setLang" data-l="en" aria-pressed="${lang==='en'}" lang="en">English</button></div>
+  <span class="fl">${T.language}</span><div class="seg">${LANGS.map(l=>`<button data-act="setLang" data-l="${l.k}" aria-pressed="${lang===l.k}" lang="${l.k}">${l.n}</button>`).join('')}</div>
   <label class="fl" for="sRest">${T.defRest}</label><select id="sRest" data-in="sRest">${RESTS.map(s=>`<option value="${s}" ${s===st.rest?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
   <label class="fl" for="sBar">${T.bar}</label><select id="sBar" data-in="sBar">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select>
   <h3>${T.progH}</h3><p class="sub">${T.progP}</p>
@@ -414,8 +421,8 @@ async function finishNow(){
 
 const ACT={
   tab:d=>{tab=d.t;render();scrollTo(0,0);const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')},
-  lang:()=>ACT.setLang({l:lang==='en'?'he':'en'}),
-  setLang:d=>{lang=d.l==='en'?'en':'he';ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
+  lang:()=>langMenu($('lmenu').hidden),
+  setLang:d=>{langMenu(false);if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
@@ -510,9 +517,11 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
   if(el&&!el.disabled&&ACT[el.dataset.act]){ACT[el.dataset.act](el.dataset,el);return}
   if(e.target.id==='m'){closeM();render()}
+  if(!$('lmenu').hidden&&!e.target.closest('.lwrap'))langMenu(false);
 });
 document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.target)});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('lmenu').hidden){langMenu(false);$('hlang').focus();return}
   if(e.key==='Escape'&&mOpen){closeM();render();return}
   const t=e.target;
   if(e.key==='Enter'&&t.dataset?.in==='set'){e.preventDefault();const i=t.dataset.i,j=+t.dataset.j;
@@ -521,12 +530,15 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&t.id==='bwv'){e.preventDefault();ACT.bwAdd()}
   if(e.key==='Enter'&&t.id==='vidIn'){e.preventDefault();ACT.vidSave()}
 });
+addEventListener('scroll',()=>document.documentElement.classList.toggle('scrolled',scrollY>6),{passive:true});
 setInterval(()=>{const c=$('wclock');if(c&&cur)c.textContent=clock(Date.now()-cur.start)},1000);
 
+function langMenu(open){const m=$('lmenu'),b=$('hlang');m.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)(m.querySelector('[aria-checked=true]')||m.querySelector('button'))?.focus({preventScroll:true})}
 function applyLang(){
-  T=TX[lang];const r=document.documentElement;r.lang=lang;r.dir=lang==='en'?'ltr':'rtl';document.title=T.title;
+  T=TX[lang];const r=document.documentElement;r.lang=lang;r.dir=L1().dir;document.title=T.title;
   $('h1').textContent=T.title;$('t-now').textContent=T.now;$('t-lib').textContent=T.lib;$('t-hist').textContent=T.hist;$('t-stats').textContent=T.stats;
-  $('hlang').textContent=T.other;$('hlang').lang=lang==='en'?'he':'en';$('hset').textContent=T.settings;
+  $('hlcode').textContent={he:'עב',en:'EN',ru:'RU'}[lang];$('hlang').setAttribute('aria-label',T.language+': '+L1().n);$('hset').textContent=T.settings;
+  $('lmenu').innerHTML=LANGS.map(l=>`<button role="menuitemradio" aria-checked="${l.k===lang}" data-act="setLang" data-l="${l.k}" lang="${l.k}" dir="${l.dir}"><span>${l.n}</span><small>${{he:'Hebrew',en:'English',ru:'Russian'}[l.k]}</small></button>`).join('');
   $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('toastu').textContent=T.undo;
   if(status)status=`<p class="sub">${T.saveFail}</p>`;
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TORK</title>
-<meta name="claude:search" content="A Hebrew or English gym workout tracker: start from a routine or weekly plan, log weight and reps per set with a rest timer, and see a muscle map and an animated 3D demo for every exercise. An exercise library by muscle group, history, a consistency calendar, progress charts, body weight and reminders are built in. TORK: obsidian and chalk surfaces with a kinetic volt accent and an angular T symbol and a bottom tab bar on phones. Also called a lifting log or training journal.">
+<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: start from a routine or weekly plan, log weight and reps per set with a rest timer, and see a muscle map and an animated 3D demo for every exercise. A weekly goal ring, exercise library by muscle group, history, consistency calendar, progress charts, body weight and reminders are built in. TORK: obsidian and chalk surfaces, a kinetic volt accent and a floating glass tab bar. Also called a lifting log or training journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -29,7 +29,7 @@
       <button role="tab" id="t-hist" data-act="tab" data-t="hist">היסטוריה</button>
       <button role="tab" id="t-stats" data-act="tab" data-t="stats">סטטיסטיקה</button>
     </nav>
-    <button class="hbtn" id="hlang" data-act="lang" lang="en">English</button>
+    <div class="lwrap"><button class="hbtn" id="hlang" data-act="lang" aria-haspopup="menu" aria-expanded="false" aria-controls="lmenu"><span id="hlcode">עב</span></button><div class="menu" id="lmenu" role="menu" hidden></div></div>
     <button class="hbtn ic" id="hset" data-act="settings">הגדרות</button>
   </div>
 </header>
@@ -47,6 +47,7 @@
 
 <script src="js/data.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/i18n-ru.js"></script>
 <script src="js/anim.js"></script>
 <script src="js/anim3d.js"></script>
 <script src="js/app.js"></script>
