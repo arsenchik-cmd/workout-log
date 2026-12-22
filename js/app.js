@@ -161,18 +161,66 @@ const musTxt=n=>{const m=MUS[n];return m?`<span class="mus"><i>${esc(m[0].map(mn
 function viewStart(){
   const now=Date.now(),wk=hist.filter(w=>w.start>=weekStart(now)).length,last7=hist.filter(w=>w.start>now-7*DAY),last=hist[0];
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
-  return `<section class="hero"><div>${mapCard(last7)}</div>
-  <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p><h2>${T.today}</h2>
-   ${wkBanner()}${rnBtn()}${dlCard()}
-   ${ringCard(wk,streak(),num(last7.reduce((a,w)=>a+vol(w),0),0))}
-   ${last?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:`<p class="sub">${T.firstTime}</p>`}
-   ${todayCard()}
-   <button class="${(st.plan[new Date().getDay()]||[]).length?'ghost':'pri'}" data-act="blank">${T.blank}</button></div></section>
+  const S=sessInfo();
+  return `<h2 class="vh">${T.today}</h2>${dash(S,wk)}
+  <section class="hero"><div>${mapCard(last7)}</div>
+  <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
+   ${rnBtn()}${wkBanner()}${dlCard()}
+   ${last&&!/repeat/.test(S.act)?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:last?'':`<p class="sub">${T.firstTime}</p>`}
+   ${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank">${T.blank}</button>`}</div></section>
   <h3>${T.myRoutines}</h3>
   ${routines.length?`<div class="routines">${routines.map(r=>card(nm(r.name),r.ex,`data-act="ur" data-id="${esc(r.id)}"`,`<button class="x" data-act="urDel" data-id="${esc(r.id)}" aria-label="${T.del}">✕</button>`)).join('')}</div>`:`<p class="sub">${T.noRoutines}</p>`}
   <h3>${T.readyRoutines}</h3>
   <div class="routines">${ROUT.map((r,i)=>card(nm(r.n),r.ex,`data-act="rt" data-i="${i}"`,'')).join('')}</div>`;
 }
+/* ---------- dashboard (home top) ---------- */
+function sessInfo(){const dow=new Date().getDay(),pd=prog?prog.days.findIndex(d=>d.dow===dow):-1;
+  if(pd>=0){const d=prog.days[pd],L=d[pgVar()];return{t:T.split[d.t],sub:T.pgWeek(pgVar())+(isDeload()?' · '+T.dlOn:''),ex:L.map(x=>x.n),sets:L.reduce((a,x)=>a+(+x.s||3),0),act:`data-act="pgStart" data-i="${pd}"`,alt:`data-act="pgDay" data-i="${pd}"`,altL:T.pgOpen}}
+  const tg=(st.plan[dow]||[]).filter(g=>LIB[g]);
+  if(tg.length){const per=tg.length>1?3:5,ex=tg.flatMap(g=>LIB[g].slice(0,per)),r=recovery().r,tired=tg.filter(g=>MUS[g]).map(g=>[g,grpReady(r,g)]).sort((a,b)=>a[1]-b[1])[0];
+    return{t:tg.map(g=>nm(g)).join(' + '),sub:'',ex,sets:ex.length*3,act:'data-act="startToday"',alt:'data-act="tab" data-t="lib"',altL:T.editPlan,warn:tired&&tired[1]<60?T.recWarn(esc(nm(tired[0])),tired[1]):''}}
+  const last=hist[0];
+  if(last){const ex=last.ex.map(e=>e.name);return{t:nm(last.name),sub:T.repeat,ex,sets:last.ex.reduce((a,e)=>a+doneSets(e).length,0)||ex.length*3,act:`data-act="repeat" data-id="${esc(last.id)}"`,alt:'data-act="tab" data-t="lib"',altL:T.editPlan}}
+  return{t:T.hFree,sub:T.todayRest,ex:[],sets:0,act:'data-act="blank"'}}
+const smooth=pts=>pts.map((p,i)=>{if(!i)return`M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;const a=pts[i-2]||pts[i-1],b=pts[i-1],c=p,d=pts[i+1]||p;
+  return`C${(b[0]+(c[0]-a[0])/6).toFixed(1)} ${(b[1]+(c[1]-a[1])/6).toFixed(1)} ${(c[0]-(d[0]-b[0])/6).toFixed(1)} ${(c[1]-(d[1]-b[1])/6).toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`}).join('');
+function spark(vals,w,h,pad,fill){const n=vals.length;if(n<2)vals=[.35,.35],w=w;const mx=Math.max(...vals),mn0=Math.min(...vals),rg=mx-mn0||1,N=vals.length;
+  const pts=vals.map((v,i)=>[pad+(w-2*pad)*i/(N-1),h-pad-(h-2*pad)*(n<2?.3:.08+.84*(v-mn0)/rg)]),d=smooth(pts),L=pts[N-1];
+  return{d,area:`${d}L${L[0].toFixed(1)} ${h}L${pts[0][0].toFixed(1)} ${h}Z`,L,empty:n<2}}
+function glowRing(f){const C=2*Math.PI*50,c2=2*Math.PI*38;
+  return `<svg class="gring" viewBox="0 0 124 124" aria-hidden="true"><circle cx="62" cy="62" r="50" class="gtr"/><circle cx="62" cy="62" r="50" class="gar" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C*(1-Math.max(.02,f))).toFixed(1)}"/>
+  <circle cx="62" cy="62" r="38" class="gin" style="stroke-dasharray:${(c2*.86).toFixed(1)} ${(c2*.14).toFixed(1)}"/></svg>`}
+function dash(S,wk){
+  const{r}=recovery(),ks=Object.keys(r),avg=Math.round(ks.reduce((a,k)=>a+r[k],0)/ks.length),rd=ks.filter(k=>r[k]>=90).length,lv=avg>=85?0:avg>=60?1:2,last=hist[0];
+  const days=last?Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-new Date(last.start).setHours(0,0,0,0))/DAY)):0;
+  /* session forecast: last volume of each planned exercise, planned sets, typical duration */
+  const est=S.ex.reduce((a,n)=>a+(series(n).at(-1)?.vol||0),0),recent=hist.slice(0,10),vmax=Math.max(est,...recent.map(vol),1);
+  const durs=hist.slice(0,6).map(w=>(w.end||0)-w.start).filter(d=>d>5*6e4&&d<4*36e5),dur=S.sets?Math.round(durs.length?durs.reduce((a,b)=>a+b,0)/durs.length/6e4:S.sets*2.6):0;
+  const bar=(l,v,f)=>`<div class="obar"><span>${l}</span><b>${v}</b><i><em style="width:${Math.round(Math.max(.03,Math.min(1,f))*100)}%"></em></i></div>`;
+  const tv=hist.slice(0,8).reverse().map(vol),sp=spark(tv,150,96,6);
+  /* weekly load and consistency */
+  const goal=Object.values(st.plan).filter(a=>a&&a.length).length||3,ws0=weekStart(Date.now()),wsets=wkSets(hist.filter(w=>w.start>=ws0));
+  const tgt=prog?prog.days.reduce((a,d)=>a+d[pgVar()].reduce((b,x)=>b+(+x.s||3),0),0):goal*16;
+  const wkc=[6,5,4,3,2,1].map(i=>{const a=weekStart(ws0-i*7*DAY+DAY*3);return hist.filter(w=>weekStart(w.start)===a).length});
+  const cons=Math.round(100*wkc.slice(2).reduce((a,c)=>a+Math.min(c,goal),0)/(goal*4)),cs=spark(wkc,110,44,4);
+  return `<section class="dash">
+  <div class="gcard ready"><div class="rdtx"><span class="glab">${T.hReady}</span><b class="rdn" dir="ltr">${avg}</b><span class="rdst">${T.hRdSt[lv]}</span>
+    <small>${last?T.hLast(days):T.hNoLast}</small><small>${T.hMus(rd,ks.length)}</small></div>${glowRing(avg/100)}
+    <p class="rdft">${T.hRdTip[lv]}</p></div>
+  <div class="gcard sess"><span class="glab2">${T.hSess}${S.sub?` · ${esc(S.sub)}`:''}</span><b class="sst">${esc(S.t)}</b>
+    ${S.warn?`<p class="rwarn">${S.warn}</p>`:''}
+    <div class="sbody"><div class="obars"><span class="glab">${T.hOut}</span>
+      ${bar(T.hVol,est?`<bdi>${num(est,0)}</bdi> ${T.kg}`:'—',est/vmax)}${bar(T.hSets,S.sets||'—',S.sets/30)}${bar(T.hDur,dur?`<bdi>${dur}</bdi> ${T.min}`:'—',dur/90)}</div>
+    <svg class="schart${sp.empty?' empty':''}" viewBox="0 0 150 96" role="img" aria-label="${T.hTrend}"><defs><linearGradient id="sgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D4FF00" stop-opacity=".32"/><stop offset="1" stop-color="#D4FF00" stop-opacity="0"/></linearGradient></defs>
+      ${[1,2,3,4,5,6].map(i=>`<line x1="${(i*150/7).toFixed(1)}" y1="4" x2="${(i*150/7).toFixed(1)}" y2="96" class="sgl"/>`).join('')}<path d="${sp.area}" fill="url(#sgf)"/><path d="${sp.d}" class="sln"/></svg></div>
+    ${S.ex.length?`<p class="sexl">${S.ex.slice(0,6).map(n=>esc(nm(n))).join(' · ')}${S.ex.length>6?' …':''}</p>`:''}
+    ${S.alt?`<button class="slink" ${S.alt}>${S.altL}</button>`:''}</div>
+  <div class="mets"><div class="gcard met"><span class="glab2">${T.hLoad}</span><b class="mv"><bdi>${wsets}</bdi><small> / <bdi>${tgt}</bdi></small></b><span class="mu">${T.hSets}</span>
+    <i class="mtrk"><em style="width:${Math.round(Math.min(1,wsets/Math.max(1,tgt))*100)}%"></em></i></div>
+   <div class="gcard met"><span class="glab2">${T.hCons}</span><b class="mv"><bdi>${cons}%</bdi></b><span class="mu">${T.hConsP}</span>
+    <svg class="mcurve" viewBox="0 0 110 44" aria-hidden="true"><path d="${cs.d}"/><circle cx="${cs.L[0].toFixed(1)}" cy="${cs.L[1].toFixed(1)}" r="3.6"/></svg></div></div>
+  <button class="gocta" ${S.act}><i class="tmark" aria-hidden="true"></i>${T.hGo}</button>
+  </section>`}
 function ringCard(wk,stk,v7){
   const goal=Object.values(st.plan).filter(a=>a&&a.length).length||3,f=Math.min(1,wk/goal),C=2*Math.PI*40;
   return `<div class="ringcard"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rtrack"/><circle cx="50" cy="50" r="40" class="rbar" style="--c:${C.toFixed(1)};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C*(1-f)).toFixed(1)}"/></svg>
