@@ -1138,7 +1138,6 @@ function openPh(){const D=phDays();
   openM(`<div class="row"><h2 class="grow">${T.phH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
   <p class="phpriv"><i class="phlock" aria-hidden="true"></i>${T.phPriv}</p>
   <div class="phadd"><button class="pri" data-act="phCam"><i class="phcam" aria-hidden="true"></i>${T.phShoot}</button><button class="ghost" data-act="phPick"><i class="phgal" aria-hidden="true"></i>${T.phGallery}</button></div>
-  <input type="file" id="phfile" accept="image/*" multiple hidden>
   ${phDue()?`<p class="note phdue">${T.phDueP(Math.floor((Date.now()-phs[0].t)/(7*DAY)))}</p>`:''}
   <div id="phcmp">${phCmpHTML()}</div>
   ${D.length?`<h3 class="mh">${T.phTimeline}</h3><ol class="phtl">${D.map(d=>{const w=phBw(d.t),s=phWaist(d.t);
@@ -1162,6 +1161,9 @@ document.addEventListener('change',async e=>{if(e.target?.id!=='phfile')return;c
   phNew.forEach(n=>URL.revokeObjectURL(n.url));const iso=t=>new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,10);
   phNew=files.map((f,i)=>({f,url:URL.createObjectURL(f),a:PH_ANG[i%3],d:iso(Math.min(Date.now(),f.lastModified||Date.now()))}));openPhNew()});
 /* ---- camera ---- */
+function phInput(){let i=$('phfile');if(!i){i=document.createElement('input');i.type='file';i.id='phfile';i.accept='image/*';i.multiple=true;i.hidden=true;document.body.append(i)}i.value='';return i}
+function openPhChoose(){openM(`<div class="row"><h2 class="grow">${T.phNewH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="phpriv"><i class="phlock" aria-hidden="true"></i>${T.phPriv}</p>
+  <div class="phch"><button data-act="phCam"><i class="phcam" aria-hidden="true"></i><b>${T.phShoot}</b><small>${T.phShootSub}</small></button><button data-act="phPick"><i class="phgal" aria-hidden="true"></i><b>${T.phGallery}</b><small>${T.phGallerySub}</small></button></div>`)}
 let cam={on:false,stream:null,face:'environment',a:'f',ghost:true,timer:0,shot:null,cd:0};
 async function camOpen(){if(!navigator.mediaDevices?.getUserMedia){ACT.phPick();return}
   if(mOpen)closeM();cam.on=true;cam.shot=null;let el=$('cam');if(!el){el=document.createElement('div');el.id='cam';el.className='cam';document.body.append(el)}
@@ -1179,9 +1181,9 @@ function camPaint(){const el=$('cam');if(!el)return;const g=camGhost();
    <p class="camerr">${T.phCamErr}<button class="pri sm" data-act="phPick">${T.phGallery}</button></p></div>
   <div class="camtop"><button class="camx" data-act="camClose" aria-label="${T.close}"></button>
    <div class="seg camang" role="group" aria-label="${T.phAng}">${PH_ANG.map(a=>`<button data-act="camA" data-a="${a}" aria-pressed="${cam.a===a}">${T.phAngs[a]}</button>`).join('')}</div>
-   <button class="camtg${cam.ghost?' on':''}" data-act="camGhost" aria-pressed="${cam.ghost}" ${g?'':'disabled'} aria-label="${T.phGhost}"><i class="phghost" aria-hidden="true"></i></button></div>
+   <div class="camtr"><button class="camtm" data-act="camTimer" aria-label="${T.phTimer}">${cam.timer?cam.timer+'s':'0s'}</button><button class="camtg${cam.ghost?' on':''}" data-act="camGhost" aria-pressed="${cam.ghost}" ${g?'':'disabled'} aria-label="${T.phGhost}"><i class="phghost" aria-hidden="true"></i></button></div></div>
   ${cam.shot?`<div class="cambot rev"><button class="ghost" data-act="camRetake">${T.phRetake}</button><button class="pri" data-act="camKeep">${T.phKeep}</button></div>`
-   :`<p class="camtip">${g&&cam.ghost?T.phGhostTip:T.phTip}</p><div class="cambot"><button class="camtm" data-act="camTimer" aria-label="${T.phTimer}">${cam.timer?cam.timer+'s':'0s'}</button>
+   :`<p class="camtip">${g&&cam.ghost?T.phGhostTip:T.phTip}</p><div class="cambot"><button class="camgal" data-act="phPick" aria-label="${T.phGallery}">${phs[0]?`<img data-ph="${phs[0].id}" data-q="t" alt="">`:'<i class="phgal" aria-hidden="true"></i>'}</button>
    <button class="camsh" data-act="camShoot" aria-label="${T.phShoot}"><i></i></button><button class="camfl" data-act="camFlip" aria-label="${T.phFlip}"></button></div>`}`;
   phHydrate(el);const v=$('camv');if(v&&cam.stream){v.srcObject=cam.stream;v.play().catch(()=>{})}}
 function camCapture(){const v=$('camv');if(!v||!v.videoWidth)return;const vw=v.videoWidth,vh=v.videoHeight,R=3/4;let sw=vw,sh=vh;if(vw/vh>R)sw=vh*R;else sh=vw/R;
@@ -1211,9 +1213,9 @@ async function phShareBlob(blob,name){const file=new File([blob],name,{type:blob
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 const PH_ACT={
   phOpen:()=>openPh(),
-  phAdd:()=>camOpen(),
+  phAdd:()=>openPhChoose(),
   phCam:()=>camOpen(),
-  phPick:()=>{if(cam.on)camClose();if(!mOpen||!$('phfile'))openPh();setTimeout(()=>$('phfile')?.click(),30)},
+  phPick:()=>{phInput().click();if(cam.on)camClose()},
   phView:d=>openPhView(d.id),
   phMode:d=>{phC.mode=d.m;$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},
   phCA:d=>{phC.a=d.a;phC.b=phC.x='';$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},

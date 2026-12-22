@@ -1629,3 +1629,12 @@ html:not([data-theme=dark]) .stic{color:color-mix(in srgb,var(--c) 70%,#0A0A0C)}
 .camsh i{width:62px;height:62px;border-radius:50%;background:#fff;transition:transform .15s}.camsh:active i{transform:scale(.88);background:#FF6B1A}
 .cambot.rev{grid-template-columns:1fr 1fr;gap:12px}.cambot.rev button{width:100%;min-height:54px;font-size:16px}
 .cambot.rev .ghost{color:#fff;background:rgb(255 255 255/.14);box-shadow:inset 0 0 0 1px rgb(255 255 255/.25)}
+.phch{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phch button{display:grid;justify-items:center;align-content:center;gap:8px;min-height:150px;padding:18px 12px;border-radius:24px;text-align:center;font-weight:400;
+  background:var(--gbg),var(--gfill);box-shadow:inset 0 0 0 1px var(--gedge),inset 0 1px 0 var(--ghi),var(--gsh)}
+.phch button:first-child{background:radial-gradient(120% 100% at 50% 0%,rgb(255 107 26/.18),transparent 70%),var(--gbg),var(--gfill);box-shadow:inset 0 0 0 1.5px rgb(255 107 26/.55),0 0 22px -10px rgb(255 107 26/.7)}
+.phch .phcam,.phch .phgal{width:34px;height:34px;color:var(--acc-ink)}.phch button:last-child i{color:var(--cyan)}
+.phch b{font-size:17px}.phch small{font-size:12.5px;color:var(--mute);line-height:1.4}
+.camtr{display:flex;gap:8px}
+.camgal{width:52px;height:52px;min-height:0;padding:0;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:#fff;background:rgb(255 255 255/.14);box-shadow:inset 0 0 0 2px rgb(255 255 255/.7)}
+.camgal img{width:100%;height:100%;object-fit:cover}.camgal .phgal{width:24px;height:24px}
