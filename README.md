@@ -1,4 +1,4 @@
-# יומן אימונים · Workout log
+# TORK · יומן אימונים
 
 A gym workout tracker in Hebrew and English that installs on a phone as an app (PWA) and works offline.
 

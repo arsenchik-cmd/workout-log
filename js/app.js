@@ -1,5 +1,5 @@
 'use strict';
-/* Workout log app. Data: LIB, ROUT, MUS, BODY (js/data.js); EX, REV, MN, TX (js/i18n.js).
+/* TORK workout app. Data: LIB, ROUT, MUS, BODY (js/data.js); EX, REV, MN, TX (js/i18n.js).
    Every button carries data-act (handled by ACT) and every field data-in (handled by IN). */
 {
 /* ---------- helpers ---------- */

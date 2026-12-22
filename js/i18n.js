@@ -18,7 +18,7 @@ const MN={ch:['חזה','Chest'],fd:['כתף קדמית','Front delts'],sd:['כת
 lt:['גב רחב','Lats'],ub:['גב עליון','Upper back'],lb:['גב תחתון','Lower back'],gl:['ישבן','Glutes'],qd:['ירך קדמית','Quads'],hm:['ירך אחורית','Hamstrings'],cf:['תאומים','Calves']};
 const TX={
 he:{
- title:'יומן אימונים',now:'אימון',sugL:'יעד להיום:',sug_up:'הגעת לראש הטווח, מעלים משקל',sug_reps:'אותו משקל, חזרה אחת יותר',sug_bw:'חזרה אחת יותר מהפעם הקודמת',
+ title:'TORK',now:'אימון',sugL:'יעד להיום:',sug_up:'הגעת לראש הטווח, מעלים משקל',sug_reps:'אותו משקל, חזרה אחת יותר',sug_bw:'חזרה אחת יותר מהפעם הקודמת',
  progH:'התקדמות אוטומטית',progP:'האפליקציה מציעה לכל תרגיל יעד לפי האימון הקודם: עובדים בטווח חזרות קבוע, וכשכל הסטים מגיעים לראש הטווח היא מעלה משקל (2.5 ק״ג, ברגליים 5 ק״ג). היעד מופיע בתיבות, וסימון ✓ על תיבה ריקה רושם אותו.',on:'פועל',off:'כבוי',range:'טווח חזרות',repsW:'חזרות',
  bwTitle:'משקל גוף',bwP:'שקילה פעם ביום או פעם בשבוע, באותה שעה, מספיקה כדי לראות מגמה.',bwA:'משקל גוף בק״ג',bwSave:'שמור',bwNow:'עכשיו',bw30:'ב-30 יום',bwAll:'מההתחלה',bwChartA:'גרף משקל גוף לאורך זמן',bwBad:'צריך משקל בין 20 ל-400 ק״ג',bwSaved:'המשקל נשמר',bwDeleted:'השקילה נמחקה',
  remH:'תזכורות לאימון',remShort:'תזכורת בטלפון בכל יום אימון לפי התוכנית השבועית, גם כשהאפליקציה סגורה.',remBtn:'הגדר תזכורות',
@@ -55,7 +55,7 @@ he:{
  copied:'הגיבוי הועתק.',copyManual:'לא הצלחתי להעתיק אוטומטית. הגיבוי בתיבה, העתק אותו ידנית.',imported:n=>`שוחזרו ${n} פריטים.`,badBackup:'זה לא נראה כמו גיבוי של האפליקציה.',
  saveFail:'האימונים נשמרים במכשיר הזה בלבד.',cols:['תאריך','אימון','תרגיל','סטים']},
 en:{
- title:'Workout log',now:'Workout',sugL:'Today\'s target:',sug_up:'top of the range reached, add weight',sug_reps:'same weight, one more rep',sug_bw:'one more rep than last time',
+ title:'TORK',now:'Workout',sugL:'Today\'s target:',sug_up:'top of the range reached, add weight',sug_reps:'same weight, one more rep',sug_bw:'one more rep than last time',
  progH:'Auto progression',progP:'The app suggests a target for each exercise from your last session: stay in a fixed rep range, and once every set reaches the top of it, it adds weight (2.5 kg, 5 kg for legs). The target shows in the boxes, and ticking ✓ on an empty box logs it.',on:'On',off:'Off',range:'Rep range',repsW:'reps',
  bwTitle:'Body weight',bwP:'Weighing once a day or once a week, at the same time, is enough to see the trend.',bwA:'Body weight in kg',bwSave:'Save',bwNow:'now',bw30:'in 30 days',bwAll:'since the start',bwChartA:'Body weight over time',bwBad:'Enter a weight between 20 and 400 kg',bwSaved:'Weight saved',bwDeleted:'Weigh-in deleted',
  remH:'Workout reminders',remShort:'A reminder on your phone on every training day of your weekly plan, even when the app is closed.',remBtn:'Set up reminders',
