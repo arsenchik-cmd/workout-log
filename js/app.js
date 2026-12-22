@@ -1532,8 +1532,19 @@ function perBox(ok=perState,failed=false){return ok?`<p class="per ok">${T.perOk
 
 /* ---------- settings ---------- */
 const tgl=(k,label,sub,dis)=>`<button class="tgl" role="switch" id="tg-${k}" aria-checked="${!!st[k]&&!dis}" data-act="setT" data-k="${k}" ${dis?'disabled':''}><span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true"></i></button>`;
+/* ---------- light / dark / follow the phone ---------- */
+const TH_ICO={light:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+  dark:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  auto:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" class="fill"/></svg>'};
+let theme=ls.get('gym.theme','auto');
+function applyTheme(){const r=document.documentElement;if(theme==='light'||theme==='dark')r.dataset.theme=theme;else if(!inClaude)delete r.dataset.theme;
+  const dark=r.dataset.theme==='dark'||(r.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=dark?'#0A0A0C':'#F4F4F6')}
+applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(theme==='auto'){applyTheme();render()}});
+const themeSeg=()=>`<span class="fl">${T.thH}</span><div class="seg thseg">${['light','dark','auto'].map(k=>`<button data-act="setTheme" data-v="${k}" aria-pressed="${theme===k}"><i class="thi">${TH_ICO[k]}</i>${T.th[k]}</button>`).join('')}</div>`;
 function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</h2><button class="ghost" data-act="close">${T.close}</button></div>
   ${syCard()}
+  ${themeSeg()}
   <span class="fl">${T.language}</span><div class="seg">${LANGS.map(l=>`<button data-act="setLang" data-l="${l.k}" aria-pressed="${lang===l.k}" lang="${l.k}">${l.n}</button>`).join('')}</div>
   <label class="fl" for="sRest">${T.defRest}</label><select id="sRest" data-in="sRest">${RESTS.map(s=>`<option value="${s}" ${s===st.rest?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
   <label class="fl" for="sBar">${T.bar}</label><select id="sBar" data-in="sBar">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select>
@@ -1648,6 +1659,7 @@ const ACT={
   ...PH_ACT,
   ...SY_ACT,
   ...CW_ACT,
+  setTheme:d=>{theme=['light','dark'].includes(d.v)?d.v:'auto';ls.set('gym.theme',theme);applyTheme();render();const y=$('mp').scrollTop;openSettings();$('mp').scrollTop=y},
   coach:()=>openCoach(),
   achAll:()=>{achAll=!achAll;const y=scrollY;render();scrollTo(0,y)},
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
