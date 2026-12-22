@@ -1747,3 +1747,22 @@ html:not([data-theme=dark]) .stic{color:color-mix(in srgb,var(--c) 70%,#0A0A0C)}
 .cwwhy{margin:0;padding-inline-start:20px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:var(--mute)}
 @media(prefers-color-scheme:light){.cwopt,.cwdays details{background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.06),inset 0 0 0 1px rgb(0 0 0/.08)}.cwdays .pgdw{color:#5b4bff}}
 .cwbody>h3:first-child{text-transform:none;letter-spacing:-.01em;font-size:22px;font-weight:800;color:var(--ink);line-height:1.25}
+/* ---------- v46 program tab ---------- */
+#t-pg{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5.5' width='16' height='14.5' rx='2.5'/%3E%3Cpath d='M4 10h16M9 3.5v4M15 3.5v4M8 14h3M8 17h6'/%3E%3C/svg%3E")}
+.pgchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.pgchips span{font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgb(255 255 255/.08);color:#d4d4d8}
+.pgwh{margin:22px 0 10px}
+.pgfull{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
+.pgday{padding:14px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--sh1)}
+.pgday.tdy{box-shadow:inset 0 0 0 2px var(--volt),0 0 22px -8px rgb(255 107 26/.6)}
+.pgday header{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.pgday header b{font-size:17px}.pgday header small{margin-inline-start:auto;color:var(--mute);font-size:12.5px}
+.pgday .pgdw{font-size:12px;font-weight:800;padding:4px 9px;border-radius:8px;background:color-mix(in srgb,var(--volt) 16%,transparent);color:var(--volt)}
+.pgtd{font-style:normal;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--volt);color:#140800}
+.pgday .pexl{margin:0 0 10px}
+.pgstart{width:100%}
+.pgdel{margin:14px 0 6px;color:var(--bad,#ef4444)}
+.pgempty{margin-top:12px}
+@media(max-width:760px){.tabs button{font-size:10px!important;padding:0 1px!important}}
+@media(max-width:420px){html[lang=ru] .tabs button{text-transform:none!important;letter-spacing:0!important;font-size:10.5px!important}}
+@media(max-width:350px){html[lang=ru] .tabs button{font-size:9.5px!important}}
