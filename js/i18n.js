@@ -18,6 +18,13 @@ const MN={ch:['חזה','Chest'],fd:['כתף קדמית','Front delts'],sd:['כת
 lt:['גב רחב','Lats'],ub:['גב עליון','Upper back'],lb:['גב תחתון','Lower back'],gl:['ישבן','Glutes'],qd:['ירך קדמית','Quads'],hm:['ירך אחורית','Hamstrings'],cf:['תאומים','Calves']};
 const TX={
 he:{
+ tH:'טיימר מנוחה',tSound:'צליל בסוף המנוחה',tVib:'רטט',tNotif:'התראה כשהאפליקציה ברקע',tNotifP:'הטלפון יקפיץ התראה כשהמנוחה נגמרת והאפליקציה לא מולך. באייפון זה עובד באפליקציה המותקנת.',tNotifNo:'ההתראות חסומות לאתר הזה בהגדרות הדפדפן.',tNotifNA:'הדפדפן הזה לא תומך בהתראות.',
+ tLock:'טיימר במסך הנעילה',tLockP:'הספירה לאחור ופס התקדמות מופיעים במסך הנעילה כמו נגן, עם דילוג ו-+30, והצליל מתנגן בזמן גם כשהטלפון נעול. שים לב: מוזיקה מאפליקציה אחרת עלולה לעצור.',
+ go:'יאללה!',tNext:(n,k,t)=>`הבא: ${n} · סט ${k} · ${t}`,tNextNone:'כל הסטים בוצעו. אפשר לסיים את האימון.',tExpand:'הצג טיימר במסך מלא',tCollapse:'הקטן',
+ wuBtn:'חימום',wuTitle:n=>`חימום: ${n}`,wuP:'כמה סטים קלים ומדורגים לפני משקל העבודה, כדי שסט העבודה הראשון ירגיש חלק. סטי חימום לא נספרים בנפח ובשיאים.',wuWork:'משקל עבודה',wuBar:'מוט ריק',wuAdd:'הוסף סטי חימום',wuAdded:'סטי החימום נוספו',wuShort:'ח',
+ wuNone:'המשקל הזה קל, אפשר להתחיל ישר. אם רוצים, סט אחד עם חצי מהמשקל מספיק.',wuEnter:'הזן משקל עבודה כדי לחשב את החימום.',wuWorkRow:'סטי עבודה',wuRest:'מנוחה קצרה בין סטי חימום: עד דקה.',
+ recT:'התאוששות',weekT:'השבוע',recLeg:['עייף','מתאושש','מוכן'],recP:'הערכה לפי מספר הסטים, כמה זמן עבר וגודל השריר.',recBest:'הכי מוכן לאימון היום',recPct:p=>`${p}% מוכן`,recIn:h=>`מוכן בעוד ~${h} שע׳`,
+ recAll:'כל השרירים מנוחים. יום מצוין לאימון כבד.',recWarn:(g,p)=>`${g}: רק ${p}% התאוששות. אולי עדיף היום אימון קל או קבוצה אחרת.`,
  title:'TORK',ringOf:(a,b)=>`${a} מתוך ${b}`,ringT:'אימונים השבוע',ringGoal:b=>`יעד שבועי לפי התוכנית: ${b}`,now:'אימון',sugL:'יעד להיום:',sug_up:'הגעת לראש הטווח, מעלים משקל',sug_reps:'אותו משקל, חזרה אחת יותר',sug_bw:'חזרה אחת יותר מהפעם הקודמת',
  progH:'התקדמות אוטומטית',progP:'האפליקציה מציעה לכל תרגיל יעד לפי האימון הקודם: עובדים בטווח חזרות קבוע, וכשכל הסטים מגיעים לראש הטווח היא מעלה משקל (2.5 ק״ג, ברגליים 5 ק״ג). היעד מופיע בתיבות, וסימון ✓ על תיבה ריקה רושם אותו.',on:'פועל',off:'כבוי',range:'טווח חזרות',repsW:'חזרות',
  bwTitle:'משקל גוף',bwP:'שקילה פעם ביום או פעם בשבוע, באותה שעה, מספיקה כדי לראות מגמה.',bwA:'משקל גוף בק״ג',bwSave:'שמור',bwNow:'עכשיו',bw30:'ב-30 יום',bwAll:'מההתחלה',bwChartA:'גרף משקל גוף לאורך זמן',bwBad:'צריך משקל בין 20 ל-400 ק״ג',bwSaved:'המשקל נשמר',bwDeleted:'השקילה נמחקה',
@@ -55,6 +62,13 @@ he:{
  copied:'הגיבוי הועתק.',copyManual:'לא הצלחתי להעתיק אוטומטית. הגיבוי בתיבה, העתק אותו ידנית.',imported:n=>`שוחזרו ${n} פריטים.`,badBackup:'זה לא נראה כמו גיבוי של האפליקציה.',
  saveFail:'האימונים נשמרים במכשיר הזה בלבד.',cols:['תאריך','אימון','תרגיל','סטים']},
 en:{
+ tH:'Rest timer',tSound:'Sound at the end of rest',tVib:'Vibration',tNotif:'Notify when the app is in the background',tNotifP:'You get a notification when rest ends while the app is not in front of you. On iPhone this works in the installed app.',tNotifNo:'Notifications are blocked for this site in your browser settings.',tNotifNA:'This browser does not support notifications.',
+ tLock:'Timer on the lock screen',tLockP:'The countdown shows on the lock screen like a media player, with skip and +30, and the sound plays on time even when the phone is locked. Note: music from another app may pause.',
+ go:'Go!',tNext:(n,k,t)=>`Next: ${n} · set ${k} · ${t}`,tNextNone:'All sets done. You can finish the workout.',tExpand:'Show the timer full screen',tCollapse:'Minimize',
+ wuBtn:'Warm-up',wuTitle:n=>`Warm-up: ${n}`,wuP:'A few light, stepped sets before your working weight so the first working set feels smooth. Warm-up sets do not count toward volume or records.',wuWork:'Working weight',wuBar:'Empty bar',wuAdd:'Add warm-up sets',wuAdded:'Warm-up sets added',wuShort:'W',
+ wuNone:'This weight is light, you can start right away. If you like, one set at half the weight is enough.',wuEnter:'Enter a working weight to plan the warm-up.',wuWorkRow:'Working sets',wuRest:'Short rest between warm-up sets: up to a minute.',
+ recT:'Recovery',weekT:'This week',recLeg:['Fatigued','Recovering','Ready'],recP:'Estimated from your sets, how long ago they were and the size of each muscle.',recBest:'Most rested today',recPct:p=>`${p}% ready`,recIn:h=>`ready in ~${h} h`,
+ recAll:'Every muscle is rested. A great day for a heavy session.',recWarn:(g,p)=>`${g}: only ${p}% recovered. A lighter session or another group may be better today.`,
  title:'TORK',ringOf:(a,b)=>`${a} of ${b}`,ringT:'workouts this week',ringGoal:b=>`Weekly goal from your plan: ${b}`,now:'Workout',sugL:'Today\'s target:',sug_up:'top of the range reached, add weight',sug_reps:'same weight, one more rep',sug_bw:'one more rep than last time',
  progH:'Auto progression',progP:'The app suggests a target for each exercise from your last session: stay in a fixed rep range, and once every set reaches the top of it, it adds weight (2.5 kg, 5 kg for legs). The target shows in the boxes, and ticking ✓ on an empty box logs it.',on:'On',off:'Off',range:'Rep range',repsW:'reps',
  bwTitle:'Body weight',bwP:'Weighing once a day or once a week, at the same time, is enough to see the trend.',bwA:'Body weight in kg',bwSave:'Save',bwNow:'now',bw30:'in 30 days',bwAll:'since the start',bwChartA:'Body weight over time',bwBad:'Enter a weight between 20 and 400 kg',bwSaved:'Weight saved',bwDeleted:'Weigh-in deleted',

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TORK</title>
-<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: start from a routine or weekly plan, log weight and reps per set with a rest timer, and see a muscle map and an animated 3D demo for every exercise. A weekly goal ring, exercise library by muscle group, history, consistency calendar, progress charts, body weight and reminders are built in. TORK: obsidian and chalk surfaces, a kinetic volt accent and a floating glass tab bar. Also called a lifting log or training journal.">
+<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: log weight and reps per set with a full-screen rest timer that also runs on the lock screen, add stepped warm-up sets with plates per side, and see a muscle recovery map that says what is ready to train. Every exercise has a muscle map and an animated 3D demo. Weekly goal ring, exercise library by muscle group, history, progress charts, body weight and reminders. TORK: obsidian, chalk and kinetic volt. Also called a lifting log or training journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -40,8 +40,15 @@
 
 <div class="timer" id="timer" aria-live="polite">
   <div class="tb"><i id="tfill"></i></div>
-  <div class="row"><span id="trest">מנוחה</span><strong id="tnum" dir="ltr">1:30</strong>
+  <div class="row"><button class="texp" id="texp" data-act="tBig" aria-label="הצג טיימר במסך מלא"></button><span id="trest">מנוחה</span><strong id="tnum" dir="ltr">1:30</strong>
     <button data-act="tMinus" dir="ltr">-15</button><button data-act="tPlus" dir="ltr">+30</button><button id="tskip" data-act="tSkip">דלג</button></div>
+</div>
+<div class="tbig" id="tbig" role="dialog" aria-modal="true" aria-label="טיימר מנוחה" hidden>
+  <button class="tcol" id="tcol" data-act="tBig">הקטן</button>
+  <div class="tring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="ttrack"/><circle cx="100" cy="100" r="88" class="tprog" id="tprog" style="stroke-dasharray:552.9"/></svg>
+    <div class="tcenter"><span id="tbl">מנוחה</span><strong id="tbnum" dir="ltr" aria-live="off">1:30</strong></div></div>
+  <p class="tnext" id="tnext"></p>
+  <div class="tctl"><button data-act="tMinus" dir="ltr">-15</button><button class="go" id="tbskip" data-act="tSkip">דלג</button><button data-act="tPlus" dir="ltr">+30</button></div>
 </div>
 <div class="toast" id="toast" role="status"><span id="toastm"></span><button id="toastu" data-act="undo">בטל</button></div>
 

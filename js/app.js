@@ -24,7 +24,7 @@ const fmtDur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<60?`${m} ${T.m
 const clock=ms=>{const s=Math.max(0,Math.floor(ms/1e3)),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const e1rm=(w,r)=>w>0&&r>0?Math.round(r===1?w:w*(1+r/30)):0;
 const sx=s=>`<bdi dir="ltr">${esc(first(s.w,'0'))}×${esc(s.r)}</bdi>`;
-const doneSets=e=>e.sets.filter(s=>s.done);
+const doneSets=e=>e.sets.filter(s=>s.done&&!s.wu);
 const vol=w=>w.ex.reduce((a,e)=>a+doneSets(e).reduce((b,s)=>b+(+s.w||0)*(+s.r||0),0),0);
 const nSets=w=>w.ex.reduce((a,e)=>a+doneSets(e).length,0);
 const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());return d.getTime()};
@@ -32,7 +32,7 @@ const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'
 const kpi=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
 
 /* ---------- state ---------- */
-const DEF={rest:90,bar:20,restBy:{},plan:JSON.parse(JSON.stringify(PLAN0)),prog:true,range:[8,12],remT:'18:00',vid:{}};
+const DEF={rest:90,bar:20,restBy:{},plan:JSON.parse(JSON.stringify(PLAN0)),prog:true,range:[8,12],remT:'18:00',vid:{},tSound:true,tVib:true,tNotif:false,tLock:false};
 const RANGES=[[6,10],[8,12],[12,15]];
 const inClaude=!!window.claude?.use;
 const st=Object.assign({},DEF,ls.get('gym.settings',{}));
@@ -106,9 +106,37 @@ function suggest(n){
   if(reps.every(r=>r>=hi))return{w:String(W+(LEGS.has(n)?5:2.5)),r:String(lo),k:'up'};
   return{w:String(W),r:String(Math.max(lo,Math.min(hi,Math.min(...reps)+1))),k:'reps'};
 }
-const ph=(e,j)=>{const g=suggest(e.name);if(g)return{w:first(g.w,prevMap[e.name]?.[j]?.w),r:g.r};const p=prevMap[e.name];return{w:first(p?.[j]?.w,e.sets[j-1]?.w,p?.at(-1)?.w),r:first(p?.[j]?.r,e.sets[j-1]?.r,p?.at(-1)?.r)}};
+const ph=(e,j)=>{const x=e.sets[j];if(x?.wu)return{w:x.w,r:x.r};const ws=e.sets.filter(q=>!q.wu);j=Math.max(0,ws.indexOf(x));
+  const g=suggest(e.name);if(g)return{w:first(g.w,prevMap[e.name]?.[j]?.w),r:g.r};const p=prevMap[e.name];return{w:first(p?.[j]?.w,ws[j-1]?.w,p?.at(-1)?.w),r:first(p?.[j]?.r,ws[j-1]?.r,p?.at(-1)?.r)}};
+const setLab=(e,j)=>{const x=e.sets[j];let k=0;for(let q=0;q<=j;q++)if(!!e.sets[q].wu===!!x.wu)k++;return x.wu?T.wuShort+k:String(k)};
 function muscleLoad(ws){const m={};for(const w of ws)for(const e of w.ex){const mm=MUS[e.name];if(!mm)continue;const n=doneSets(e).length;
   mm[0].forEach(k=>m[k]=(m[k]||0)+n);mm[1].forEach(k=>m[k]=(m[k]||0)+n/2)}return m}
+/* Recovery: every set leaves fatigue on its muscles that fades over a muscle-specific window (big muscles take longer, more sets take longer). */
+const RECH={qd:72,hm:72,gl:72,lb:72,lt:60,ub:60,ch:60,fd:48,sd:48,tr:42,bi:42,fa:36,cf:36,ab:36};
+function fatigue(t,ws){const f={};
+  for(const[w,load]of ws){const h=(t-(w.end||w.start))/36e5;if(h<0||h>110)continue;
+    for(const k in load){if(!RECH[k]||!load[k])continue;const R=RECH[k]*(.6+.4*Math.min(1,load[k]/8)),rem=1-h/R;if(rem>0)f[k]=Math.min(1,(f[k]||0)+Math.min(1,.3+load[k]*.12)*rem)}}
+  return f}
+function recovery(){const t=Date.now(),ws=[...(cur?[cur]:[]),...hist.filter(w=>w.start>t-6*DAY)].map(w=>[w,muscleLoad([w])]),f0=fatigue(t,ws),r={},eta={};
+  for(const k in RECH)r[k]=Math.round(100*(1-(f0[k]||0)));
+  const open=Object.keys(r).filter(k=>r[k]<90);
+  for(let h=1;h<=110&&open.some(k=>!eta[k]);h++){const f=fatigue(t+h*36e5,ws);for(const k of open)if(!eta[k]&&(f[k]||0)<=.1)eta[k]=h}
+  return{r,eta}}
+const grpReady=(r,g)=>Math.round(MUS[g][0].reduce((a,k)=>a+r[k],0)/MUS[g][0].length);
+const recCol=v=>v>=90?'var(--ok)':v>=50?`color-mix(in srgb,var(--ok) ${Math.round((v-50)/40*100)}%,var(--warn))`:`color-mix(in srgb,var(--warn) ${Math.round(v/50*100)}%,var(--hi))`;
+function recFig(r,cls){const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}%`).join(', ');
+  return figSVG(k=>{if(k==='h'||k==='x')return'var(--sil)';const v=r[k==='ob'?'ab':k];return v==null?'var(--mus)':v>=90?'color-mix(in srgb,var(--ok) 62%,var(--mus))':recCol(v)},lab,cls)}
+let mapMode=ls.get('gym.map','rec')==='week'?'week':'rec';
+function mapCard(last7){
+  const seg=`<div class="seg mseg">${[['rec',T.recT],['week',T.weekT]].map(([m,l])=>`<button id="mm-${m}" data-act="mapMode" data-m="${m}" aria-pressed="${mapMode===m}">${l}</button>`).join('')}</div>`;
+  if(mapMode==='week')return `<div class="mapcard">${seg}${heatFig(muscleLoad(last7),'big')}<p class="cap">${T.weekMap}</p></div>`;
+  const{r,eta}=recovery(),low=Object.keys(r).filter(k=>r[k]<90).sort((a,b)=>r[a]-r[b]),groups=Object.keys(LIB).filter(g=>g!=='בטן').map(g=>[g,grpReady(r,g)]).sort((a,b)=>b[1]-a[1]);
+  return `<div class="mapcard">${seg}${recFig(r,'big')}
+   <div class="rleg">${T.recLeg.map((l,i)=>`<span><i class="l${i}"></i>${l}</span>`).join('')}</div>
+   ${low.length?`<ul class="rlist">${low.slice(0,4).map(k=>`<li><span>${esc(mn(k))}</span><span class="trk"><i style="width:${Math.max(4,r[k])}%;background:${recCol(r[k])}"></i></span><em>${T.recIn(eta[k]||'110+')}</em></li>`).join('')}</ul>`:`<p class="cap">${T.recAll}</p>`}
+   <p class="rbest">${T.recBest}</p>
+   <div class="rgroups">${groups.slice(0,3).map(([g,v])=>`<button data-act="libGo" data-g="${esc(g)}">${exFig(g,'rg')}<b>${esc(nm(g))}</b><span style="--rc:${recCol(v)}">${T.recPct(v)}</span></button>`).join('')}</div>
+   <p class="note">${T.recP}</p></div>`}
 const loadOf=names=>{const m={};names.forEach(n=>{const mm=MUS[n];if(mm){mm[0].forEach(k=>m[k]=(m[k]||0)+1);mm[1].forEach(k=>m[k]=(m[k]||0)+.5)}});return m};
 function streak(){const has=new Set(hist.map(h=>weekStart(h.start)));let w=weekStart(Date.now());if(!has.has(w))w=weekStart(w-1);let n=0;while(has.has(w)){n++;w=weekStart(w-1)}return n}
 function series(name){return hist.slice().reverse().map(w=>{const e=w.ex.find(x=>x.name===name);if(!e)return null;const d=doneSets(e).filter(s=>+s.r>0);if(!d.length)return null;
@@ -129,7 +157,7 @@ const musTxt=n=>{const m=MUS[n];return m?`<span class="mus"><i>${esc(m[0].map(mn
 function viewStart(){
   const now=Date.now(),wk=hist.filter(w=>w.start>=weekStart(now)).length,last7=hist.filter(w=>w.start>now-7*DAY),last=hist[0];
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
-  return `<section class="hero"><div>${heatFig(muscleLoad(last7),'big')}<p class="cap">${T.weekMap}</p></div>
+  return `<section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p><h2>${T.today}</h2>
    ${ringCard(wk,streak(),num(last7.reduce((a,w)=>a+vol(w),0),0))}
    ${last?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:`<p class="sub">${T.firstTime}</p>`}
@@ -146,8 +174,8 @@ function ringCard(wk,stk,v7){
   <div class="rtext"><b>${T.ringOf(wk,goal)}</b><span>${T.ringT}</span><small>${T.ringGoal(goal)}</small></div>
   <div class="rmini">${kpi(stk,T.kStreak)}${kpi(v7,T.kVol7)}</div></div>`}
 function todayCard(){
-  const tg=st.plan[new Date().getDay()]||[];
-  return tg.length?`<div class="today"><span>${T.todayPlan}</span><b>${tg.map(g=>esc(nm(g))).join(' + ')}</b><div class="row"><button class="pri" data-act="startToday">${T.startToday}</button><button class="ghost" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`
+  const tg=st.plan[new Date().getDay()]||[],r=tg.length?recovery().r:{},tired=tg.filter(g=>MUS[g]).map(g=>[g,grpReady(r,g)]).sort((a,b)=>a[1]-b[1])[0];
+  return tg.length?`<div class="today"><span>${T.todayPlan}</span><b>${tg.map(g=>esc(nm(g))).join(' + ')}</b>${tired&&tired[1]<60?`<p class="rwarn">${T.recWarn(esc(nm(tired[0])),tired[1])}</p>`:''}<div class="row"><button class="pri" data-act="startToday">${T.startToday}</button><button class="ghost" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`
     :`<div class="today"><span>${T.todayRest}</span><div class="row"><button class="ghost sm" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`;
 }
 const dayName=d=>new Date(2026,0,4+d).toLocaleDateString(loc(),{weekday:'short'});
@@ -157,7 +185,7 @@ function viewLib(){
   const inCur=new Set(cur?.ex.map(e=>e.name)||[]),pd=st.plan[planDay]||[];
   return `<h2>${T.lib}</h2>
   <div class="gtabs" role="tablist" aria-label="${T.lib}">${G.map((g,i)=>`<button role="tab" id="gt-${i}" data-act="libG" data-g="${esc(g)}" aria-selected="${g===libG}">${exFig(g,'tf')}<span>${esc(nm(g))}</span></button>`).join('')}</div>
-  <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}</p>
+  <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}${(v=>` <span class="rchip" style="--rc:${recCol(v)}">${T.recPct(v)}</span>`)(grpReady(recovery().r,libG))}</p>
     <button class="pri" data-act="startGroup" data-g="${esc(libG)}">${T.startGroup(nm(libG))}</button><p class="note">${T.startGroupP}</p></div></section>
   <div class="exlist">${LIB[libG].map((n,i)=>{const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}${musTxt(n)}<p>${esc(tipOf(n))}</p></div>
     <div class="xa"><button id="al-${i}" class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(n,'ghost sm')}</div></article>`}).join('')}</div>
@@ -169,15 +197,15 @@ const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'?' up
 function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
-  <div class="exh">${exFig(e.name,'ex')}<div class="exn"><b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}${sugLine(e.name)}${demoBtn(e.name,'add dlink')}</div>
+  <div class="exh">${exFig(e.name,'ex')}<div class="exn"><b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}${sugLine(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
   <button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button></div>
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
   <table class="sets"><thead><tr><th>${T.set}</th><th>${T.weight}</th><th>${T.reps}</th><th><span class="vh">${T.done}</span></th><th></th></tr></thead><tbody>
-  ${e.sets.map((s,j)=>{const h=ph(e,j),pr=s.done&&b&&(+s.w>b.w||e1rm(+s.w,+s.r)>b.rm);
-    return `<tr class="${s.done?'done':''}"><td class="n">${j+1}${pr?`<small class="badge">${T.pr}</small>`:''}</td>
-    <td><input inputmode="decimal" enterkeyhint="next" id="w-${i}-${j}" data-in="set" data-f="w" data-i="${i}" data-j="${j}" value="${esc(s.w)}" placeholder="${esc(h.w)}" aria-label="${T.wA(j+1)}"></td>
-    <td><input inputmode="numeric" enterkeyhint="next" id="r-${i}-${j}" data-in="set" data-f="r" data-i="${i}" data-j="${j}" value="${esc(s.r)}" placeholder="${esc(h.r)}" aria-label="${T.rA(j+1)}"></td>
-    <td><button class="chk" id="c-${i}-${j}" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${T.mark(j+1)}">✓</button></td>
+  ${e.sets.map((s,j)=>{const h=ph(e,j),pr=!s.wu&&s.done&&b&&(+s.w>b.w||e1rm(+s.w,+s.r)>b.rm),L=setLab(e,j);
+    return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td class="n">${L}${pr?`<small class="badge">${T.pr}</small>`:''}</td>
+    <td><input inputmode="decimal" enterkeyhint="next" id="w-${i}-${j}" data-in="set" data-f="w" data-i="${i}" data-j="${j}" value="${esc(s.w)}" placeholder="${esc(h.w)}" aria-label="${T.wA(L)}"></td>
+    <td><input inputmode="numeric" enterkeyhint="next" id="r-${i}-${j}" data-in="set" data-f="r" data-i="${i}" data-j="${j}" value="${esc(s.r)}" placeholder="${esc(h.r)}" aria-label="${T.rA(L)}"></td>
+    <td><button class="chk" id="c-${i}-${j}" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${T.mark(L)}">✓</button></td>
     <td><button class="x" data-act="rmSet" data-i="${i}" data-j="${j}" aria-label="${T.delSet}">✕</button></td></tr>`}).join('')}
   </tbody></table>
   <div class="exf"><button class="add" data-act="addSet" data-i="${i}">${T.addSet}</button><span class="sp"></span><span class="rest">${T.restL} ${clock(restFor(e.name)*1e3)}</span></div></section>`;
@@ -337,6 +365,32 @@ function openPlates(w){openM(`<h2>${T.plates}</h2><div class="row">
   <label class="grow"><span class="fl">${T.bar}</span><select id="plb" data-in="plb">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select></label></div>
   <div id="plo">${platesOut(w)}</div><button class="pri" data-act="close">${T.close}</button>`)}
 
+/* ---------- warm-up: stepped sets up to the working weight, rounded to loadable weights ---------- */
+const EQ=n=>{const e=EX[n]||'';
+  if(/^(Pull-ups|Chin-ups|Dips|Triceps dips|Push-ups|Plank|Side plank|Hanging leg raise|Ab wheel|Crunches|Bicycle crunch|Mountain climbers|Back extension|Russian twist)$/.test(e))return'bw';
+  if(/^(Barbell|Incline bench|Decline bench|Deadlift|Squat|Romanian|Hip thrust|Overhead press|Upright row|Skull|Close-grip)/.test(e))return'bb';
+  if(/Dumbbell|Hammer|Goblet|Arnold|Bulgarian|Lunges|Front raise|Rear delt|Wrist|Shrugs|Pullover|Overhead triceps|Preacher|^Lateral raise/.test(e))return'db';return'mc'};
+function wuPlan(n,W,bar){W=+String(W).replace(',','.');if(!(W>0))return null;const eq=EQ(n),inc=eq==='db'?2:2.5,out=[],rd=x=>Math.floor(x/inc+1e-9)*inc;
+  const steps=eq==='bb'?[[0,10],[.4,5],[.6,3],[.8,2],...(W>=100?[[.9,1]]:[])]:eq==='db'?[[.5,10],[.75,5]]:[[.5,10],[.7,5],...(W>=40?[[.85,2]]:[])];
+  let prev=0;for(const[p,r]of steps){const w=p?rd(W*p):bar;if(w<=0||(eq==='bb'&&w<bar)||w<=prev||w>W-inc+1e-9)continue;out.push({p,w,r});prev=w}
+  return out}
+function plateChips(w){let side=(w-st.bar)/2;const out=[];for(const p of PLATES)while(side>=p-1e-9){out.push(p);side-=p}
+  return `<span class="pchips"><small>${T.perSide}</small>${out.length?out.map(p=>`<span class="pch${[15,5,1.25].includes(p)?' lt':''}" style="--pc:${PCOL[p]}">${num(p,2)}</span>`).join(''):`<span class="pch bar">${T.barOnly}</span>`}</span>`}
+let wuI=0;
+const wuDefault=e=>{const j=e.sets.findIndex(s=>!s.wu);return first(e.sets[j]?.w,j>=0?ph(e,j).w:'',lastW(e))};
+function wuOut(W){const e=cur?.ex[wuI];if(!e)return'';const eq=EQ(e.name),plan=wuPlan(e.name,W,st.bar),w0=+String(W).replace(',','.');
+  const close=`<button class="ghost" data-act="close">${T.close}</button>`;
+  if(!plan)return `<p class="sub">${T.wuEnter}</p>${close}`;
+  if(!plan.length)return `<p class="sub wunone">${T.wuNone}</p>${close}`;
+  return `<ol class="wul">${plan.map((x,k)=>`<li style="--p:${(x.w/w0).toFixed(3)};--d:${k*70}ms"><span class="wup">${x.p?Math.round(x.p*100)+'%':T.wuBar}</span><b><bdi>${num(x.w,2)}</bdi> ${T.kg} <em>× ${x.r}</em></b>${eq==='bb'?plateChips(x.w):''}</li>`).join('')}
+   <li class="work" style="--p:1;--d:${plan.length*70}ms"><span class="wup">${T.wuWorkRow}</span><b><bdi>${num(w0,2)}</bdi> ${T.kg}</b>${eq==='bb'?plateChips(w0):''}</li></ol>
+   <p class="note">${T.wuRest}</p><div class="row"><button class="pri grow" data-act="wuAdd">${T.wuAdd}</button>${close}</div>`}
+function openWU(i){wuI=i;const e=cur.ex[i],W=wuDefault(e);
+  openM(`<h2>${T.wuTitle(esc(nm(e.name)))}</h2><p class="sub">${T.wuP}</p>
+  <div class="row"><label class="grow"><span class="fl">${T.wuWork}</span><input id="wuw" data-in="wuw" inputmode="decimal" value="${esc(W)}" style="width:100%;height:48px;padding:0 12px"></label>
+  ${EQ(e.name)==='bb'?`<label class="grow"><span class="fl">${T.bar}</span><select id="wub" data-in="wub">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select></label>`:''}</div>
+  <div id="wuo">${wuOut(W)}</div>`)}
+
 /* ---------- workout reminders: weekly calendar events with an alert, one per training day ---------- */
 const BYDAY=['SU','MO','TU','WE','TH','FR','SA'],pad2=n=>String(n).padStart(2,'0');
 const appUrl=()=>/^https?:/.test(location.href)&&!inClaude?location.href.split('#')[0]:'';
@@ -366,10 +420,12 @@ function openReminders(){
 const gcalLinks=days=>days.map(d=>`<a class="btn ghost" href="${esc(gcalUrl(d))}" target="_blank" rel="noopener"><b>${esc(dayName(d))}</b> ${esc(st.plan[d].map(nm).join(' + '))}</a>`).join('');
 
 /* ---------- settings ---------- */
+const tgl=(k,label,sub,dis)=>`<button class="tgl" role="switch" id="tg-${k}" aria-checked="${!!st[k]&&!dis}" data-act="setT" data-k="${k}" ${dis?'disabled':''}><span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true"></i></button>`;
 function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</h2><button class="ghost" data-act="close">${T.close}</button></div>
   <span class="fl">${T.language}</span><div class="seg">${LANGS.map(l=>`<button data-act="setLang" data-l="${l.k}" aria-pressed="${lang===l.k}" lang="${l.k}">${l.n}</button>`).join('')}</div>
   <label class="fl" for="sRest">${T.defRest}</label><select id="sRest" data-in="sRest">${RESTS.map(s=>`<option value="${s}" ${s===st.rest?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
   <label class="fl" for="sBar">${T.bar}</label><select id="sBar" data-in="sBar">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select>
+  <h3>${T.tH}</h3><div class="group">${tgl('tSound',T.tSound)}${tgl('tVib',T.tVib,'',!navigator.vibrate)}${tgl('tNotif',T.tNotif,!('Notification'in window)?T.tNotifNA:Notification.permission==='denied'?T.tNotifNo:T.tNotifP,!('Notification'in window))}${tgl('tLock',T.tLock,T.tLockP,!('mediaSession'in navigator))}</div>
   <h3>${T.progH}</h3><p class="sub">${T.progP}</p>
   <div class="seg"><button data-act="setProg" data-v="1" aria-pressed="${st.prog}">${T.on}</button><button data-act="setProg" data-v="0" aria-pressed="${!st.prog}">${T.off}</button></div>
   <label class="fl" for="sRange">${T.range}</label><select id="sRange" data-in="sRange">${RANGES.map((r,i)=>`<option value="${i}" ${r.join()===st.range.join()?'selected':''}>${r[0]}–${r[1]} ${T.repsW}</option>`).join('')}</select>
@@ -381,24 +437,73 @@ function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</
   <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`)}
 const cleanW=w=>({id:String(w.id).slice(0,40),name:String(w.name??'').slice(0,80),start:+w.start,end:+w.end||+w.start,
   ex:(Array.isArray(w.ex)?w.ex:[]).slice(0,60).map(e=>({name:String(e?.name??'').slice(0,80),note:String(e?.note??'').slice(0,500),
-    sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:String(s?.w??'').slice(0,8),r:String(s?.r??'').slice(0,6),done:!!s?.done}))}))});
+    sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:String(s?.w??'').slice(0,8),r:String(s?.r??'').slice(0,6),done:!!s?.done,...(s?.wu?{wu:true}:{})}))}))});
 const cleanR=r=>({id:String(r.id).slice(0,40),name:String(r.name??'').slice(0,80),created:+r.created||Date.now(),ex:(Array.isArray(r.ex)?r.ex:[]).slice(0,60).map(n=>String(n).slice(0,80))});
 
-/* ---------- rest timer ---------- */
-let tm=ls.get('gym.timer',null),tInt=null,actx=null;
-function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();[0,.22,.44].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);const t=actx.currentTime+d;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.start(t);o.stop(t+.2)})}catch{}}
-function hideT(){$('timer').classList.remove('on');document.body.classList.remove('timing')}
-function stopT(){clearInterval(tInt);tm=null;ls.set('gym.timer',null);hideT()}
-function tick(){if(!tm)return;const left=tm.end-Date.now();if(left<=0){stopT();beep();try{navigator.vibrate?.([200,100,200])}catch{}toast(T.restOver);return}
-  $('tnum').textContent=clock(left+999);$('tfill').style.transform=`scaleX(${Math.min(1,left/(tm.len*1e3))})`}
-function runT(){if(!tm||tm.end<=Date.now()){stopT();return}$('timer').classList.add('on');document.body.classList.add('timing');clearInterval(tInt);tInt=setInterval(tick,250);tick()}
-function startT(sec){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch{}tm={end:Date.now()+sec*1e3,len:sec};ls.set('gym.timer',tm);runT()}
+/* ---------- rest timer: in-app pill and full-screen view, lock-screen media controls, background notification ---------- */
+let tm=ls.get('gym.timer',null),tInt=null,actx=null,tBigOn=false,tLast=-1;
+const TC=2*Math.PI*88;
+const vib=p=>{if(st.tVib)try{navigator.vibrate?.(p)}catch{}};
+function ac(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch{}return actx}
+function tone(fr,at,len,g=.22){const a=ac();if(!a)return;try{const o=a.createOscillator(),v=a.createGain();o.frequency.value=fr;o.connect(v);v.connect(a.destination);const t=a.currentTime+at;
+  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.01);v.gain.exponentialRampToValueAtTime(.001,t+len);o.start(t);o.stop(t+len+.02)}catch{}}
+function beep(){if(st.tSound){tone(880,0,.16);tone(880,.2,.16);tone(1318.5,.4,.55)}}
+function nextUp(){if(!cur)return'';for(const e of cur.ex)for(let j=0;j<e.sets.length;j++){const s=e.sets[j];if(s.done)continue;const h=ph(e,j),w=first(s.w,h.w),r=first(s.r,h.r);
+  return T.tNext(nm(e.name),setLab(e,j),`\u2066${w?num(w,2)+' × ':''}${r||'–'}\u2069`)}return T.tNextNone}
+function tBig(on){tBigOn=on;const el=$('tbig');el.hidden=!on;document.body.classList.toggle('tbigon',on);if(on){$('tnext').textContent=nextUp();tick();$('tbskip').focus({preventScroll:true})}}
+function hideT(){$('timer').classList.remove('on','hot');document.body.classList.remove('timing')}
+function stopT(keepBig){clearInterval(tInt);tm=null;tLast=-1;ls.set('gym.timer',null);lockStop();hideT();if(!keepBig)tBig(false)}
+function tick(){if(!tm)return;const left=tm.end-Date.now();
+  if(left<=0){const late=-left>4e3,big=tBigOn&&!document.hidden,viaLock=lockOn();stopT(big);if(!late&&!viaLock)beep();if(!late)vib([180,90,180,90,320]);restDone(late,big);return}
+  const sec=Math.ceil(left/1e3),f=Math.min(1,left/(tm.len*1e3)),hot=sec<=3;
+  if(sec!==tLast){tLast=sec;const c=clock(left+999);$('tnum').textContent=c;$('tbnum').textContent=c;
+    if(hot&&!document.hidden&&!lockOn()){if(st.tSound)tone(1320,0,.07,.12);vib(25)}}
+  $('tfill').style.transform=`scaleX(${f})`;$('tprog').style.strokeDashoffset=(TC*(1-f)).toFixed(1);
+  $('timer').classList.toggle('hot',hot);$('tbig').classList.toggle('hot',hot)}
+function restDone(late,big){
+  if(document.hidden){notify();return}
+  if(big){const el=$('tbig');el.classList.add('go');$('tbnum').textContent=T.go;$('tprog').style.strokeDashoffset='0';$('tnext').textContent=nextUp();
+    setTimeout(()=>{el.classList.remove('go');if(!tm)tBig(false)},1700);return}
+  toast(T.restOver)}
+function runT(){if(!tm||tm.end<=Date.now()){stopT();return}tm.t0=tm.t0||tm.end-tm.len*1e3;$('timer').classList.add('on');document.body.classList.add('timing');clearInterval(tInt);tInt=setInterval(tick,200);$('tnext').textContent=nextUp();tick()}
+function startT(sec){ac();tm={end:Date.now()+sec*1e3,len:sec,t0:Date.now()};ls.set('gym.timer',tm);tLast=-1;runT();lockStart()}
+function adjT(ms,len){if(!tm)return;tm.end+=ms;tm.len+=len;if(tm.end<=Date.now()+1e3)tm.end=Date.now()+1e3;ls.set('gym.timer',tm);tLast=-1;tick();if(lockOn())lockStart()}
+
+/* Lock screen: a generated audio track as long as the rest (silent, with the countdown ticks and the end chime baked in) drives the system media controls,
+   so the lock screen shows a live progress bar, skip and ±seek, and the chime sounds on time even while the phone is locked. */
+let la=null,laUrl='',artUrl='';
+const lockOn=()=>!!(la&&!la.paused&&la.src);
+function wav(sec){const sr=8000,n=Math.round((sec+.9)*sr),b=new Uint8Array(44+n),v=new DataView(b.buffer),S=(o,x)=>{for(let i=0;i<x.length;i++)b[o+i]=x.charCodeAt(i)};
+  S(0,'RIFF');v.setUint32(4,36+n,true);S(8,'WAVE');S(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);S(36,'data');v.setUint32(40,n,true);
+  b.fill(128,44);
+  const put=(at,fr,len,g)=>{const s0=Math.round(at*sr),L=len*sr;if(s0<0)return;for(let i=0;i<L&&s0+i<n;i++){const env=Math.min(1,i/60)*Math.exp(-5*i/L);b[44+s0+i]=128+Math.round(120*g*env*Math.sin(2*Math.PI*fr*i/sr))}};
+  if(st.tSound){[3,2,1].forEach(d=>put(sec-d,1320,.07,.35));put(sec,880,.16,.8);put(sec+.2,880,.16,.8);put(sec+.4,1318.5,.45,.8)}
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function art(){if(artUrl)return artUrl;try{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#0A0A0C';g.beginPath();g.roundRect?g.roundRect(0,0,512,512,112):g.rect(0,0,512,512);g.fill();
+  const P=new Path2D('M10 21H95L84 36H64L37 88L44 36H22Z');g.setTransform(4.3,0,0,4.3,46,40);g.save();g.translate(4,7);g.fillStyle='#D4FF00';g.fill(P);g.restore();g.fillStyle='#F4F4F6';g.fill(P);artUrl=c.toDataURL('image/png')}catch{}return artUrl}
+function lockMeta(){const ms=navigator.mediaSession;if(!ms||!tm)return;const tot=(tm.end-tm.t0)/1e3;
+  try{ms.metadata=new MediaMetadata({title:`${T.rest} · ${clock(tot*1e3)}`,artist:nextUp(),album:'TORK',artwork:art()?[{src:art(),sizes:'512x512',type:'image/png'}]:[]})}catch{}
+  try{ms.playbackState='playing';ms.setPositionState({duration:tot,playbackRate:1,position:Math.min(tot,Math.max(0,(Date.now()-tm.t0)/1e3))})}catch{}}
+function lockStart(){if(!st.tLock||!tm||!('mediaSession'in navigator))return;const tot=(tm.end-tm.t0)/1e3;
+  la=la||Object.assign(new Audio(),{preload:'auto'});la.setAttribute('playsinline','');const old=laUrl;laUrl=wav(tot);la.src=laUrl;if(old)URL.revokeObjectURL(old);
+  la.addEventListener('loadedmetadata',()=>{try{if(tm)la.currentTime=Math.max(0,(Date.now()-tm.t0)/1e3)}catch{}},{once:true});
+  la.play().then(lockMeta).catch(()=>{});
+  const h={pause:()=>ACT.tSkip(),stop:()=>ACT.tSkip(),nexttrack:()=>ACT.tSkip(),seekforward:()=>ACT.tPlus(),seekbackward:()=>ACT.tMinus(),play:()=>la?.play()};
+  for(const k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch{}}
+function lockStop(){if(la){la.pause();la.removeAttribute('src');try{la.load()}catch{}}if(laUrl){URL.revokeObjectURL(laUrl);laUrl=''}
+  try{navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none'}catch{}}
+
+/* Background notification when rest ends while the app is not in front */
+async function notify(){if(!st.tNotif||!('Notification'in window)||Notification.permission!=='granted')return;
+  const o={body:nextUp(),tag:'tork-rest',renotify:true,icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:st.tVib?[200,100,200]:[],silent:!st.tSound};
+  try{const r=await navigator.serviceWorker?.getRegistration?.();if(r){await r.showNotification(T.restOver,o);return}}catch{}try{new Notification(T.restOver,o)}catch{}}
+async function unnotify(){try{const r=await navigator.serviceWorker?.getRegistration?.();(await r?.getNotifications?.({tag:'tork-rest'}))?.forEach(n=>n.close())}catch{}}
 
 /* ---------- keep the screen on while training ---------- */
 let wl=null;
 async function wake(){try{if(cur&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch{}}
 function unwake(){try{wl?.release()}catch{}wl=null}
-document.addEventListener('visibilitychange',()=>{wake();if(tm)tick()});
+document.addEventListener('visibilitychange',()=>{wake();if(tm)tick();if(!document.hidden)unnotify()});
 
 /* ---------- workout actions ---------- */
 const FREE='אימון חופשי';
@@ -447,13 +552,13 @@ const ACT={
     if(s.done){s.done=false;saveCur();renderKeep();return}
     const h=ph(e,+d.j);if(s.w==='')s.w=h.w;if(s.r==='')s.r=h.r;
     if(!(+s.r>0)){saveCur();renderKeep(`r-${d.i}-${d.j}`);toast(T.needReps);return}
-    s.done=true;saveCur();renderKeep();startT(restFor(e.name))},
+    s.done=true;saveCur();renderKeep();startT(s.wu?Math.min(60,restFor(e.name)):restFor(e.name))},
   addSet:d=>{const e=cur.ex[d.i];e.sets.push({w:'',r:'',done:false});saveCur();renderKeep(`w-${d.i}-${e.sets.length-1}`)},
   rmSet:d=>{const i=+d.i,j=+d.j,s=cur.ex[i].sets.splice(j,1)[0];saveCur();render();toast(T.setDeleted,()=>{if(cur?.ex[i]){cur.ex[i].sets.splice(j,0,s);saveCur();render()}})},
   exMenu:d=>{const i=+d.i,e=cur.ex[i];openM(`<h2>${esc(nm(e.name))}</h2>${musTxt(e.name)}
     <label class="fl" for="exNote">${T.note}</label><textarea id="exNote" data-in="exNote" data-i="${i}" rows="2">${esc(e.note||'')}</textarea>
     <label class="fl" for="exRest">${T.restTime}</label><select id="exRest" data-in="exRest" data-i="${i}">${RESTS.map(s=>`<option value="${s}" ${s===restFor(e.name)?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
-    <div class="mlist"><button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
+    <div class="mlist">${EQ(e.name)!=='bw'?`<button data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}<button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
     <button class="pri" data-act="close">${T.doneBtn}</button>`)},
   mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
   rmEx:d=>{const i=+d.i,e=cur.ex.splice(i,1)[0];saveCur();closeM();render();toast(T.exDeleted,()=>{if(cur){cur.ex.splice(i,0,e);saveCur();render()}})},
@@ -483,9 +588,20 @@ const ACT={
     if(!same)put('r',{id:uid(),name:w.name,ex:names,created:Date.now()}).then(()=>{if(!mOpen)render()});
     el.disabled=true;el.textContent=T.rtSaved;if(!mOpen)toast(T.rtSaved)},
   delW:d=>{const w=hist.find(x=>x.id===d.id);if(!w)return;del('w',w.id).then(render);toast(T.wDeleted,()=>put('w',w).then(render))},
-  tPlus:()=>{if(tm){tm.end+=30e3;tm.len+=30;ls.set('gym.timer',tm);tick()}},
-  tMinus:()=>{if(tm){tm.end-=15e3;ls.set('gym.timer',tm);tick()}},
-  tSkip:stopT,
+  tPlus:()=>adjT(30e3,30),
+  tMinus:()=>adjT(-15e3,0),
+  tSkip:()=>stopT(),
+  tBig:()=>tBig(!tBigOn),
+  setT:async(d)=>{const k=d.k;if(!['tSound','tVib','tNotif','tLock'].includes(k))return;
+    if(k==='tNotif'&&!st.tNotif){if(!('Notification'in window))return;let p=Notification.permission;if(p==='default')try{p=await Notification.requestPermission()}catch{}if(p!=='granted'){openSettings();$('tg-'+k)?.focus();return}}
+    st[k]=!st[k];saveSt();if(k==='tLock'&&!st.tLock)lockStop();if(k==='tSound'&&st.tSound)beep();openSettings();$('tg-'+k)?.focus({preventScroll:true})},
+  wu:d=>openWU(+d.i),
+  wuAdd:()=>{const e=cur?.ex[wuI];if(!e)return;const W=$('wuw')?.value||'',plan=wuPlan(e.name,W,st.bar);if(!plan?.length)return;
+    e.sets=e.sets.filter(s=>!(s.wu&&!s.done));const j=e.sets.findIndex(s=>!s.wu&&!s.done);if(j>=0&&e.sets[j].w==='')e.sets.forEach(s=>{if(!s.wu&&!s.done&&s.w==='')s.w=String(+String(W).replace(',','.'))});
+    const k=e.sets.filter(s=>s.wu).length;e.sets.splice(k,0,...plan.map(x=>({w:String(x.w),r:String(x.r),done:false,wu:true})));
+    saveCur();closeM();render();toast(T.wuAdded);$('ex-'+wuI)?.scrollIntoView({block:'start',behavior:'smooth'})},
+  mapMode:(d,el)=>{mapMode=d.m==='week'?'week':'rec';ls.set('gym.map',mapMode);renderKeep(el.id)},
+  libGo:d=>{if(LIB[d.g])libG=d.g;ACT.tab({t:'lib'})},
   copyB:()=>{const data=JSON.stringify({app:'gym-log',v:1,hist,routines,bw});const done=m=>{$('bkmsg').textContent=m};
     try{navigator.clipboard.writeText(data).then(()=>done(T.copied),()=>{$('bk').value=data;$('bk').select();done(T.copyManual)})}catch{$('bk').value=data;$('bk').select();done(T.copyManual)}},
   importB:async()=>{let o;try{o=JSON.parse($('bk').value)}catch{}
@@ -505,6 +621,8 @@ const IN={
   hq:el=>{hq=el.value;$('hlist').innerHTML=histList()},
   pex:el=>{progEx=el.value;render()},
   plw:el=>{$('plo').innerHTML=platesOut(el.value)},
+  wuw:el=>{$('wuo').innerHTML=wuOut(el.value)},
+  wub:el=>{st.bar=+el.value;saveSt();$('wuo').innerHTML=wuOut($('wuw').value)},
   plb:el=>{st.bar=+el.value;saveSt();$('plo').innerHTML=platesOut($('plw').value)},
   sRest:el=>{st.rest=+el.value;saveSt()},
   sBar:el=>{st.bar=+el.value;saveSt()},
@@ -522,6 +640,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.target)});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('lmenu').hidden){langMenu(false);$('hlang').focus();return}
+  if(e.key==='Escape'&&tBigOn){tBig(false);return}
   if(e.key==='Escape'&&mOpen){closeM();render();return}
   const t=e.target;
   if(e.key==='Enter'&&t.dataset?.in==='set'){e.preventDefault();const i=t.dataset.i,j=+t.dataset.j;
@@ -539,7 +658,7 @@ function applyLang(){
   $('h1').textContent=T.title;$('t-now').textContent=T.now;$('t-lib').textContent=T.lib;$('t-hist').textContent=T.hist;$('t-stats').textContent=T.stats;
   $('hlcode').textContent={he:'עב',en:'EN',ru:'RU'}[lang];$('hlang').setAttribute('aria-label',T.language+': '+L1().n);$('hset').textContent=T.settings;
   $('lmenu').innerHTML=LANGS.map(l=>`<button role="menuitemradio" aria-checked="${l.k===lang}" data-act="setLang" data-l="${l.k}" lang="${l.k}" dir="${l.dir}"><span>${l.n}</span><small>${{he:'Hebrew',en:'English',ru:'Russian'}[l.k]}</small></button>`).join('');
-  $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('toastu').textContent=T.undo;
+  $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('tbl').textContent=T.rest;$('tbskip').textContent=T.skip;$('tcol').textContent=T.tCollapse;$('texp').setAttribute('aria-label',T.tExpand);$('tbig').setAttribute('aria-label',T.tH);$('toastu').textContent=T.undo;
   if(status)status=`<p class="sub">${T.saveFail}</p>`;
 }
 

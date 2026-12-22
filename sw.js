@@ -1,5 +1,5 @@
 /* Offline support: app files are cached on install; bump VERSION on every release so phones pick up the update. */
-const VERSION='gym-v12';
+const VERSION='gym-v13';
 const SHELL=['./','index.html','css/app.css','js/data.js','js/i18n.js','js/i18n-ru.js','js/anim.js','js/anim3d.js','js/three.min.js','js/three-extras.js','models/body.glb','js/app.js','js/pwa.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -14,3 +14,6 @@ self.addEventListener('fetch',e=>{
   e.respondWith(fetch(req).then(res=>{if(res.ok){const copy=res.clone();caches.open(VERSION).then(c=>c.put(req,copy))}return res})
     .catch(()=>caches.match(req,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
 });
+
+/* Tapping the rest notification brings the app to the front. */
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs[0];return c?c.focus():self.clients.openWindow('./')}))});
