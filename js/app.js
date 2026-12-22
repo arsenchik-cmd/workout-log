@@ -165,7 +165,7 @@ function viewStart(){
   return `<h2 class="vh">${T.today}</h2>${dash(S,wk)}
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
-   ${rnBtn()}${wkBanner()}${dlCard()}
+   ${rnBtn()}${cdBtn()}${wkBanner()}${dlCard()}
    ${last&&!/repeat/.test(S.act)?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:last?'':`<p class="sub">${T.firstTime}</p>`}
    ${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank">${T.blank}</button>`}</div></section>
   <h3>${T.myRoutines}</h3>
@@ -292,28 +292,30 @@ function viewWorkout(){
 }
 function histList(){
   const q=hq.trim().toLowerCase();
-  const list=hist.filter(w=>!q||[w.name,nm(w.name),...w.ex.flatMap(e=>[e.name,nm(e.name)])].some(s=>String(s).toLowerCase().includes(q)));
+  const list=[...hist.filter(w=>!q||[w.name,nm(w.name),...w.ex.flatMap(e=>[e.name,nm(e.name)])].some(s=>String(s).toLowerCase().includes(q))),
+    ...cardio.filter(x=>!q||[T.cdH,T.cdN[x.k],x.k,'cardio'].some(s=>String(s).toLowerCase().includes(q))).map(x=>({...x,start:x.t,cd:1}))].sort((a,b)=>b.start-a.start);
   let lastM='';
   return list.map(w=>{const m=fmtM(w.start),head=m!==lastM?`<li class="mh">${esc(m)}</li>`:'';lastM=m;
+    if(w.cd)return head+cdItem(w);
     return head+`<li class="hw">${heatFig(muscleLoad([w]),'hf')}<div class="hb"><div class="hd"><b>${esc(nm(w.name))}</b><small>${esc(fmtD(w.start))} · ${fmtDur((w.end||w.start)-w.start)} · ${nSets(w)} ${T.sets} · ${num(vol(w),0)} ${T.kg}</small></div>
     ${w.ex.map(e=>`<div class="he">${esc(nm(e.name))} <small>${doneSets(e).map(sx).join(', ')}</small></div>`).join('')}
     <div class="row ha"><button class="ghost sm" data-act="repeat" data-id="${esc(w.id)}">${T.repeatBtn}</button><button class="ghost sm" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="x" data-act="delW" data-id="${esc(w.id)}">${T.del}</button></div></div></li>`}).join('')||`<li class="sub">${T.noMatch}</li>`;
 }
 function viewHist(){
-  if(!hist.length)return `<h2>${T.hist}</h2><p class="sub es es-h">${T.histEmpty}</p>${status}`;
-  return `<h2>${T.hist}</h2><p class="sub">${T.histSub(hist.length)}</p>${status}
+  if(!hist.length&&!cardio.length)return `<h2>${T.hist}</h2><p class="sub es es-h">${T.histEmpty}</p>${status}`;
+  return `<h2>${T.hist}</h2><p class="sub">${T.histSub(hist.length)}${cardio.length?' · '+T.cdCount(cardio.length):''}</p>${status}
   <input type="search" id="hq" data-in="hq" value="${esc(hq)}" placeholder="${T.hSearch}" aria-label="${T.hSearch}">
   <ul class="hist" id="hlist">${histList()}</ul>`;
 }
 function heatCal(){
-  const counts={};hist.forEach(w=>{const k=dayKey(w.start);counts[k]=(counts[k]||0)+1});
+  const counts={};hist.forEach(w=>{const k=dayKey(w.start);counts[k]=(counts[k]||0)+1});cardio.forEach(x=>{const k=dayKey(x.t);counts[k]=(counts[k]||0)+1});
   const d=new Date(weekStart(Date.now()));d.setDate(d.getDate()-77);const now=Date.now();let out='';
   for(let i=0;i<84;i++){const t=d.getTime(),c=counts[dayKey(t)]||0;out+=`<i class="${t>now?'f':c>1?'c2':c?'c1':''}" title="${esc(fmtS(t))}${c?' · '+c:''}"></i>`;d.setDate(d.getDate()+1)}
   return `<div class="cal" aria-hidden="true">${out}</div><p class="note">${T.calNote}</p>`;
 }
 function viewStats(){
   chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}`;
+  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}${cdSection()}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}`;
   const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
   const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
   const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
@@ -324,6 +326,7 @@ function viewStats(){
   ${wkCard()}
   <div class="kpis">${kpi(hist.length,T.kTotal)}${kpi(hist.filter(w=>w.start>now-30*DAY).length,T.k30)}${kpi(streak(),T.kStreak)}</div>
   ${achSection(achState())}
+  ${cdSection()}
   <div class="achh"><h3>${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
   <div class="rml">${top.map(([n,v])=>`<button data-act="rm" data-n="${esc(n)}">${exFig(n,'rmf')}<span>${esc(nm(n))}</span><b><bdi>${num(v,0)}</bdi> ${T.kg}</b></button>`).join('')}</div>
   <h3>${T.consistency}</h3>${heatCal()}
@@ -376,6 +379,7 @@ function render(){
   for(const b of document.querySelectorAll('nav [data-t]'))b.setAttribute('aria-selected',String(b.dataset.t===tab));
   $('view').innerHTML=tab==='now'?(cur?viewWorkout():viewStart()):tab==='lib'?viewLib():tab==='hist'?viewHist():viewStats();
   for(const id of ['chart','bwchart']){const c=$(id);if(c)chartRO.observe(c)}
+  cdSync();
 }
 function renderKeep(focusId){const a=focusId||document.activeElement?.id;render();if(a&&$(a))$(a).focus({preventScroll:true})}
 
@@ -397,6 +401,7 @@ function navHTML(){
   <div class="nvs"><p class="nvl">${T.nvMain}</p><div class="nvgrp">${row('now',T.now,T.nvSub.now)}${row('lib',T.lib,T.nvSub.lib)}${row('hist',T.hist,T.nvSub.hist)}${row('stats',T.stats,T.nvSub.stats)}</div>
   <p class="nvl">${T.nvTools}</p>
   <button class="nvlost" data-act="navGo" data-go="random"><i class="nvic">${nIco('random')}</i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span></button>
+  <button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button>
   <div class="nvgrid">${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}</div>
   ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
   <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
@@ -407,7 +412,7 @@ function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove
   setTimeout(()=>{if(!navOn){n.hidden=true;n.innerHTML=''}},320);if(!fromBack)navPop('n')}
 function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),hist:()=>ACT.tab({t:'hist'}),stats:()=>ACT.tab({t:'stats'}),
-    random:()=>ACT.random(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
+    random:()=>ACT.random(),cardio:()=>openCd(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
     ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
@@ -429,7 +434,7 @@ addEventListener('popstate',()=>{if(navSkip){navSkip--;return}const k=navStack.p
 /* ---------- modal, confirm, toast ---------- */
 let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
 function openM(html){cancelAnimationFrame(demoRaf);$('toast').classList.remove('on');if(!mOpen){lastFocus=document.activeElement;navPush('m')}$('mp').innerHTML=html;$('m').classList.add('on');mOpen=true;$('mp').scrollTop=0;$('mp').focus()}
-function closeM(fromBack){if(mOpen&&!fromBack)navPop('m');cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';try{lastFocus?.focus?.({preventScroll:true})}catch{}}
+function closeM(fromBack){if(mOpen&&!fromBack)navPop('m');cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';setTimeout(cdSync);try{lastFocus?.focus?.({preventScroll:true})}catch{}}
 function ask(title,text,yes,fn){askFn=fn;openM(`<h2>${esc(title)}</h2><p class="sub">${esc(text)}</p><div class="row"><button class="pri" data-act="askY">${esc(yes)}</button><button class="ghost" data-act="close">${T.no}</button></div>`)}
 function toast(msg,undo){$('toastm').textContent=msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
 
@@ -797,7 +802,8 @@ function weekRep(ws){
     else{const lo=Object.keys(grp).filter(g=>g!=='בטן'&&grp[g]<10).sort((a,b)=>grp[a]-grp[b])[0];
       if(lo&&n>=2)tips.push(['warn',T.tLow(nm(lo),grp[lo])]);else tips.push(['ok',T.tBalanced])}}
   if(n&&W.some(w=>w.dl))tips.unshift(['ok',T.tDlDone]);else if(n&&live&&dlCheck().rec)tips.unshift(['warn',T.tDl]);
-  return{live,ws,we,W,P,n,pn:P.length,goal,v,pv,sets:wkSets(W),psets:wkSets(P),time:wkTime(W),ptime:wkTime(P),prs,grp,bwN,bwD,ach,meas:ms.filter(x=>x.t>=ws&&x.t<we),tips,miss,load:muscleLoad(W)}}
+  const cdW=cardio.filter(x=>x.t>=ws&&x.t<we);
+  return{cd:cdW,cdm:cdW.reduce((a,x)=>a+cdMin(x.dur),0),live,ws,we,W,P,n,pn:P.length,goal,v,pv,sets:wkSets(W),psets:wkSets(P),time:wkTime(W),ptime:wkTime(P),prs,grp,bwN,bwD,ach,meas:ms.filter(x=>x.t>=ws&&x.t<we),tips,miss,load:muscleLoad(W)}}
 const dChip=(a,b,pct=true)=>{if(!b||a===b)return b&&a===b?`<em class="dc eq">=</em>`:'';const d=pct?Math.round((a/b-1)*100):a-b;if(!d)return`<em class="dc eq">=</em>`;
   return `<em class="dc ${d>0?'up':'dn'}"><bdi dir="ltr">${d>0?'+':''}${pct?d+'%':num(d)}</bdi></em>`};
 let wkWs=0;
@@ -820,7 +826,7 @@ function openWk(ws){const now=Date.now(),cw=weekStart(now);wkWs=Math.min(ws,cw);
   ${R.prs.length>1?`<h3>${T.wkPRs}</h3><ul class="wkpr">${R.prs.slice(1,6).map(p=>`<li><span>${esc(nm(p.n))}</span><bdi dir="ltr">${num(+p.s.w||0)} × ${+p.s.r}</bdi><em><bdi dir="ltr">+${num(p.d)}</bdi> ${T.kg}</em></li>`).join('')}</ul>`:''}
   <h3>${T.wkMus}</h3>
   <div class="wkmus">${heatFig(R.load,'wkf')}<div class="wkbars">${Object.keys(R.grp).map(g=>`<div class="${R.grp[g]?R.grp[g]>=10?'ok':'':'zero'}"><span>${esc(nm(g))}</span><span class="trk"><i style="width:${(R.grp[g]/maxS*100).toFixed(1)}%"></i><u style="inset-inline-start:${(10/maxS*100).toFixed(1)}%"></u></span><em>${R.grp[g]}</em></div>`).join('')}</div></div>
-  ${R.bwN!=null||R.meas.length?`<div class="wkbody">${R.bwN!=null?`<div><span>${T.wkBw}</span><b><bdi dir="ltr">${num(R.bwN)}</bdi> ${T.kg}</b>${R.bwD!=null?`<em class="dc ${R.bwD>0?'up':R.bwD<0?'dn':'eq'} nt"><bdi dir="ltr">${R.bwD>0?'+':''}${num(R.bwD)}</bdi></em>`:''}</div>`:''}
+  ${R.bwN!=null||R.meas.length||R.cd.length?`<div class="wkbody">${R.cd.length?`<div><span>${T.cdH}</span><b>${R.cdm} ${T.cdMin} · ${R.cd.length}×</b></div>`:''}${R.bwN!=null?`<div><span>${T.wkBw}</span><b><bdi dir="ltr">${num(R.bwN)}</bdi> ${T.kg}</b>${R.bwD!=null?`<em class="dc ${R.bwD>0?'up':R.bwD<0?'dn':'eq'} nt"><bdi dir="ltr">${R.bwD>0?'+':''}${num(R.bwD)}</bdi></em>`:''}</div>`:''}
    ${R.meas.length?`<div><span>${T.wkMs}</span><b>${Object.keys(R.meas[0].v).length} · <bdi dir="ltr">${MSK.filter(k=>R.meas[0].v[k]).slice(0,2).map(k=>T.msN[k]+' '+num(R.meas[0].v[k])).join(' · ')}</bdi></b></div>`:''}</div>`:''}
   ${R.ach.length?`<h3>${T.wkAch}</h3><div class="wkach">${R.ach.map(({a,lv})=>`<button data-act="ach" data-k="${a.k}">${medal(a,lv,'wm')}<span>${T.achN[a.k]}</span><small style="color:${TIER[lv-1]}">${T.achTiers[lv-1]}</small></button>`).join('')}</div>`:''}
   <h3>${T.wkTips}</h3><ul class="tips">${R.tips.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')}</ul>
@@ -874,9 +880,113 @@ function openMs(){const last=ms[0];
   <p class="note err" id="msmsg" role="status"></p><button class="pri wide1" data-act="msSave">${T.msSave}</button>`)}
 document.addEventListener('focusin',e=>{const k=e.target?.dataset?.k;if(!k||!e.target.id?.startsWith('ms-'))return;document.querySelectorAll('.msform .tape').forEach(t=>t.classList.toggle('on',t.dataset.k===k));document.querySelectorAll('.msrow').forEach(r=>r.classList.toggle('on',r.dataset.k===k))});
 
+/* ---------- cardio: live timer or after-the-fact log, calories from MET ---------- */
+const CDK={run:{m:[7,9.8,11.5],d:1,p:1,i:'M13.5 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M8 21l2.5-5 3 2.5V22M10.5 16l1.5-6.5 3.5 2 2.5 2.5M12 9.5 8.5 10.5l-2 3'},
+  walk:{m:[3,3.8,5],d:1,p:1,i:'M12 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M10 21.5l2-6.5 2.5 3v3.5M12 15l.8-5.5-3 2v3M12.8 9.5l2.7 3H18'},
+  bike:{m:[5.8,7.5,10],d:1,i:'M2.5 17a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0M14.5 17a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0M6 17l3.5-7h5.5l3 7M9.5 10 8 7H6.5M14.5 6.5h2l-1.5 3.5'},
+  ellip:{m:[4.6,5,6.5],i:'M4 20h16M7 20l3.5-11M17 20l-3.5-11M10.5 9h3M12 9V4M9 4h6'},
+  row:{m:[4.8,7,8.5],d:1,i:'M3 19h18M5 19l4-5h6M15 14l4-7M10 10.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M12 12l1.5 2'},
+  stairs:{m:[4,8.8,9],i:'M3 20h5v-4h5v-4h5V8h3M14.5 3.5a1.5 1.5 0 1 0 3 0'},
+  rope:{m:[8.8,11.8,12.3],i:'M10.5 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M12 7v6l-2 6M12 13l2 6M8 9l4-1 4 1M5 10c-1 9 15 9 14 0'},
+  swim:{m:[5.8,8,9.8],d:1,i:'M3 17c2 0 2-1.5 4.5-1.5S10 17 12 17s2-1.5 4.5-1.5S19 17 21 17M3 21c2 0 2-1.5 4.5-1.5S10 21 12 21s2-1.5 4.5-1.5S19 21 21 21M15 6.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M5 13l4.5-4 3 2.5L15 13'},
+  hiit:{m:[6,8,10],i:'M13 3 5 14h6l-1 7 8-11h-6z'}};
+const CD_HEART='M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20zM2 12.5h5l1.5-2.5 3 5 2-3H22';
+const cdIco=(k,cls='')=>`<i class="cdic ${cls}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k==='heart'?CD_HEART:CDK[k].i}"/></svg></i>`;
+let cardio=(ls.get('gym.cardio',[])||[]).filter(x=>x&&x.id&&CDK[x.k]).sort((a,b)=>b.t-a.t);
+const saveCd=()=>{cardio.sort((a,b)=>b.t-a.t);ls.set('gym.cardio',cardio)};
+let cc=ls.get('gym.cc',null);if(cc&&!CDK[cc.k])cc=null;
+const saveCc=()=>ls.set('gym.cc',cc);
+let cdD={k:ls.get('gym.cdK','run'),int:1},cdTick=0;if(!CDK[cdD.k])cdD.k='run';
+const cdKg=()=>bw[0]?.kg||75;
+const cdKcal=(k,int,ms)=>Math.round(CDK[k].m[int]*cdKg()*ms/36e5);
+const cdEl=()=>cc?cc.acc+(cc.run?Date.now()-cc.t0:0):0;
+const clk=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const cdMin=ms=>Math.round(ms/6e4);
+const cdWeekMin=ws=>cardio.filter(x=>weekStart(x.t)===ws).reduce((a,x)=>a+cdMin(x.dur),0);
+const cdPaceTxt=x=>{if(!x.dist||!CDK[x.k].d)return '';const h=x.dur/36e5;
+  if(CDK[x.k].p){const s=Math.round(x.dur/1000/x.dist);return `${T.cdPace} <bdi dir="ltr">${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</bdi> ${T.cdPerKm}`}
+  return `${T.cdSpeed} <bdi dir="ltr">${num(x.dist/h)}</bdi> ${T.cdKmh}`};
+function cdBtn(){const ws=weekStart(Date.now()),m=cdWeekMin(ws),f=Math.min(1,m/150);
+  if(cc)return `<button class="cdcta live" data-act="cdOpen">${cdIco(cc.k)}<span><b>${T.cdLive} · ${T.cdN[cc.k]}</b><small class="cdclk" dir="ltr">${clk(cdEl())}</small></span><i class="cddot" aria-hidden="true"></i></button>`;
+  return `<button class="cdcta" data-act="cdOpen">${cdIco('heart')}<span><b>${T.cdH}</b><small>${T.cdWk(m)}</small></span><span class="cdmini" style="--f:${f.toFixed(3)}" aria-hidden="true"></span></button>`}
+function openCd(){if(cc){openCdLive();return}
+  openM(`<div class="row"><h2 class="grow">${T.cdH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <p class="sub">${T.cdP}</p><h3 class="mh">${T.cdPick}</h3>
+  <div class="cdgrid" role="radiogroup" aria-label="${T.cdPick}">${Object.keys(CDK).map(k=>`<button role="radio" aria-checked="${k===cdD.k}" data-act="cdK" data-k="${k}">${cdIco(k)}<b>${T.cdN[k]}</b></button>`).join('')}</div>
+  <h3 class="mh">${T.cdInt}</h3>
+  <div class="seg cdint" role="group" aria-label="${T.cdInt}">${T.cdInts.map((l,i)=>`<button data-act="cdInt" data-i="${i}" aria-pressed="${i===cdD.int}">${l}</button>`).join('')}</div>
+  <p class="note cdhint" id="cdhint">${T.cdIntTip[cdD.int]}</p>
+  <div class="cdgo"><button class="pri" data-act="cdStart"><i class="cdplay" aria-hidden="true"></i>${T.cdStart}</button><button class="ghost" data-act="cdLog">${T.cdLog}</button></div>`)}
+function openCdLive(){const k=cc.k;
+  openM(`<div class="row"><h2 class="grow">${T.cdN[k]}</h2><button class="ghost" data-act="close">${T.cdMinimize}</button></div>
+  <div class="cdlive${cc.run?'':' paused'}" id="cdlive">
+   <div class="cdorb">${cdIco(k,'big')}<svg class="cdsec" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="t"/><circle cx="60" cy="60" r="54" class="b" id="cdarc" pathLength="60" style="stroke-dasharray:60;stroke-dashoffset:${60-(Math.floor(cdEl()/1000)%60)}"/></svg></div>
+   <b class="cdbig" id="cdclock" dir="ltr">${clk(cdEl())}</b>
+   <p class="cdst" id="cdst">${cc.run?T.cdInts[cc.int]+' · '+T.cdInt:T.cdPaused}</p>
+   <div class="cdlk"><div><span>${T.cdKcal}</span><b id="cdkc">${cdKcal(k,cc.int,cdEl())}</b></div><div><span>${T.cdInt}</span><b>${T.cdInts[cc.int]}</b></div></div>
+   <div class="cdctl"><button class="ghost cdx" data-act="cdCancel" aria-label="${T.cdCancel}">${T.cdCancel}</button>
+    <button class="pri cdpp" data-act="cdPP" aria-label="${cc.run?T.cdPause:T.cdResume}"><i class="${cc.run?'cdpause':'cdplay'}" aria-hidden="true"></i></button>
+    <button class="ghost cdfin" data-act="cdFin">${T.cdFinish}</button></div></div>`)}
+function openCdLog(pre){const k=pre?.k||cdD.k,int=pre?.int??cdD.int,d=CDK[k].d,today=new Date();today.setMinutes(today.getMinutes()-today.getTimezoneOffset());
+  openM(`<div class="row"><h2 class="grow">${pre?T.cdDone:T.cdLog}</h2><button class="ghost" data-act="close">${pre?T.cdBack:T.close}</button></div>
+  <div class="cdsum">${cdIco(k)}<div><b>${T.cdN[k]}</b><span>${T.cdInts[int]} · ${T.cdInt}</span></div></div>
+  <div class="cdform" data-k="${k}" data-int="${int}" ${pre?`data-t0="${pre.t0}"`:''}>
+   <label class="msrow"><span><b>${T.cdDur}</b></span><input id="cdm" inputmode="decimal" enterkeyhint="next" value="${pre?Math.max(1,cdMin(pre.dur)):''}" placeholder="30"><i>${T.cdMin}</i></label>
+   ${d?`<label class="msrow"><span><b>${T.cdDist}</b><small>${T.cdOpt}</small></span><input id="cdd" inputmode="decimal" enterkeyhint="next" placeholder="—"><i>${T.cdKm}</i></label>`:''}
+   <label class="msrow"><span><b>${T.cdHr}</b><small>${T.cdOpt}</small></span><input id="cdh" inputmode="numeric" enterkeyhint="done" placeholder="—"><i>bpm</i></label>
+   ${pre?'':`<label class="msrow"><span><b>${T.date}</b></span><input id="cddt" type="date" value="${today.toISOString().slice(0,10)}" max="${today.toISOString().slice(0,10)}"><i></i></label>`}
+  </div>
+  <p class="note cdkn" id="cdkn">${T.cdKcal}: <b id="cdkv">${pre?cdKcal(k,int,pre.dur):'—'}</b> · ${T.cdKcalNote}</p>
+  <p class="note err" id="cdmsg" role="status"></p><button class="pri wide1" data-act="cdSave">${T.cdSave}</button>`);
+  if(pre)cc=null,saveCc()}
+document.addEventListener('input',e=>{if(e.target?.id!=='cdm')return;const f=e.target.closest('.cdform'),m=+e.target.value.replace(',','.');const o=$('cdkv');if(o)o.textContent=m>0&&m<=600?cdKcal(f.dataset.k,+f.dataset.int,m*6e4):'—'});
+function cdSync(){const live=mOpen&&$('cdclock');
+  if(cc&&live){const e=cdEl();$('cdclock').textContent=clk(e);const a=$('cdarc');if(a)a.style.strokeDashoffset=60-(Math.floor(e/1000)%60);const kc=$('cdkc');if(kc)kc.textContent=cdKcal(cc.k,cc.int,e)}
+  document.querySelectorAll('.cdclk').forEach(x=>x.textContent=clk(cdEl()));
+  let p=$('cdpill');const want=cc&&!live&&!navOn;
+  if(want&&!p){p=document.createElement('button');p.id='cdpill';p.dataset.act='cdOpen';document.body.append(p)}
+  if(p&&!want){p.remove();p=null}
+  if(p)p.innerHTML=`<i class="cddot"></i>${cdIco(cc.k)}<b dir="ltr">${clk(cdEl())}</b>`;
+  clearInterval(cdTick);if(cc&&cc.run)cdTick=setInterval(cdSync,1000)}
+function cdItem(x){return `<li class="hw cdw">${cdIco(x.k,'hic')}<div class="hb"><div class="hd"><b>${T.cdH} · ${T.cdN[x.k]}</b><small>${esc(fmtD(x.t))} · ${fmtDur(x.dur)}${x.dist?` · <bdi dir="ltr">${num(x.dist,2)}</bdi> ${T.cdKm}`:''} · ${x.kcal} ${T.cdKc}</small></div>
+  <div class="cdtags"><span>${T.cdInts[x.int]}</span>${x.hr?`<span>♥ <bdi dir="ltr">${x.hr}</bdi> bpm</span>`:''}${cdPaceTxt(x)?`<span>${cdPaceTxt(x)}</span>`:''}</div>
+  <div class="row ha"><button class="ghost sm" data-act="cdAgain" data-k="${x.k}" data-i="${x.int}">${T.cdAgain}</button><span class="sp"></span><button class="x" data-act="cdDel" data-id="${esc(x.id)}">${T.del}</button></div></div></li>`}
+function cdSection(){const now=Date.now(),cw=weekStart(now),m=cdWeekMin(cw),f=Math.min(1,m/150),L=cardio.filter(x=>x.t>now-30*DAY);
+  const head=`<div class="achh"><h3 id="cdh">${T.cdH}</h3><button class="pri sm" data-act="cdOpen">${T.cdNew}</button></div>`;
+  if(!cardio.length)return head+`<button class="cdempty" data-act="cdOpen">${cdIco('heart')}<span>${T.cdNone}</span></button>`;
+  const wk=[];for(let i=7;i>=0;i--){const ws=weekStart(cw-i*7*DAY+DAY);wk.push({ws,m:cdWeekMin(ws)})}const mx=Math.max(150,...wk.map(w=>w.m));
+  const by={};for(const x of L){by[x.k]=by[x.k]||{n:0,m:0};by[x.k].n++;by[x.k].m+=cdMin(x.dur)}const bk=Object.keys(by).sort((a,b)=>by[b].m-by[a].m),bm=Math.max(1,...bk.map(k=>by[k].m));
+  return head+`<div class="cdstat"><div class="cdring">${ringSVG(f)}<div><b>${m}</b><span>/150 ${T.cdMin}</span></div></div>
+   <div><p class="eyebrow">${T.cdThis}</p><p class="cdgl">${m>=150?T.cdGoalOk:T.cdGoalLeft(150-m)}</p>
+   <div class="cdk">${kpi(L.length,T.cdSess)}${kpi(L.reduce((a,x)=>a+cdMin(x.dur),0),T.cdMin)}${kpi(num(L.reduce((a,x)=>a+(x.dist||0),0)),T.cdKm)}${kpi(num(L.reduce((a,x)=>a+x.kcal,0),0),T.cdKc)}</div><p class="note">${T.cd30}</p></div></div>
+  <div class="cdbars" role="img" aria-label="${T.cdWeeks}">${wk.map((w,i)=>`<div class="${i===7?'now':''}${w.m>=150?' ok':''}"><em>${w.m||''}</em><i style="height:${(w.m/mx*100).toFixed(1)}%"></i><span>${fmtS(w.ws)}</span></div>`).join('')}</div>
+  <p class="note">${T.cdWeeks} · ${T.cdGoal}</p>
+  ${bk.length?`<ul class="cdby">${bk.map(k=>`<li>${cdIco(k)}<span>${T.cdN[k]}</span><span class="trk"><i style="width:${(by[k].m/bm*100).toFixed(1)}%"></i></span><em>${by[k].m} ${T.cdMin} · ${by[k].n}×</em></li>`).join('')}</ul>`:''}`}
+const CD_ACT={
+  cdOpen:()=>openCd(),
+  cdK:d=>{cdD.k=d.k;ls.set('gym.cdK',d.k);document.querySelectorAll('.cdgrid [data-k]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.k===d.k)))},
+  cdInt:d=>{cdD.int=+d.i;document.querySelectorAll('.cdint button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.i===d.i)));$('cdhint').textContent=T.cdIntTip[cdD.int]},
+  cdStart:()=>{cc={k:cdD.k,int:cdD.int,t0:Date.now(),start:Date.now(),acc:0,run:true};saveCc();openCdLive();cdSync();try{navigator.vibrate?.(20)}catch{}},
+  cdPP:()=>{if(!cc)return;if(cc.run){cc.acc+=Date.now()-cc.t0;cc.run=false}else{cc.t0=Date.now();cc.run=true}saveCc();openCdLive();cdSync()},
+  cdFin:()=>{if(!cc)return;const dur=cdEl();if(dur<60e3){ask(T.cdShort,T.cdShortP,T.discard,()=>{cc=null;saveCc();render();cdSync()});return}openCdLog({k:cc.k,int:cc.int,dur,t0:cc.start});cdSync()},
+  cdCancel:()=>ask(T.cdDiscard,T.cdDiscardP,T.discard,()=>{cc=null;saveCc();render();cdSync()}),
+  cdLog:()=>openCdLog(),
+  cdAgain:d=>{cdD.k=d.k;cdD.int=+d.i;openCd()},
+  cdSave:()=>{const f=document.querySelector('.cdform'),k=f.dataset.k,int=+f.dataset.int,msg=$('cdmsg');
+    const m=+$('cdm').value.replace(',','.'),dist=$('cdd')?.value.trim()?+$('cdd').value.replace(',','.'):null,hr=$('cdh').value.trim()?+$('cdh').value:null;
+    if(!(m>=1&&m<=600)){msg.textContent=T.cdBadDur;$('cdm').focus();return}
+    if(dist!=null&&!(dist>0&&dist<=300)){msg.textContent=T.cdBadDist;$('cdd').focus();return}
+    if(hr!=null&&!(hr>=40&&hr<=230)){msg.textContent=T.cdBadHr;$('cdh').focus();return}
+    let t=f.dataset.t0?+f.dataset.t0:Date.now()-m*6e4;const dv=$('cddt')?.value;
+    if(dv){const d=new Date(dv+'T12:00');const td=new Date();if(d.toDateString()!==td.toDateString())t=d.getTime()}
+    const dur=Math.round(m*6e4);cardio.push({id:uid(),t,k,int,dur,dist:dist?Math.round(dist*100)/100:null,hr:hr?Math.round(hr):null,kcal:cdKcal(k,int,dur)});saveCd();
+    closeM();render();cdSync();toast(T.cdSaved);try{navigator.vibrate?.([15,40,15])}catch{}},
+  cdDel:d=>{const x=cardio.find(y=>y.id===d.id);if(!x)return;cardio=cardio.filter(y=>y!==x);saveCd();render();toast(T.cdDeleted,()=>{cardio.push(x);saveCd();render()})}};
+function cleanCd(a){return(Array.isArray(a)?a:[]).slice(0,5000).map(x=>x&&x.id&&CDK[x.k]&&isNum(+x.t,0,Date.now()+DAY)&&isNum(+x.dur,6e4,36e6)&&[0,1,2].includes(+x.int)?{id:String(x.id).slice(0,40),t:+x.t,k:x.k,int:+x.int,dur:+x.dur,dist:isNum(+x.dist,.01,300)?+x.dist:null,hr:isNum(+x.hr,40,230)?Math.round(+x.hr):null,kcal:isNum(+x.kcal,0,1e4)?Math.round(+x.kcal):cdKcal(x.k,+x.int,+x.dur)}:null).filter(Boolean)}
+
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
-const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms});
+const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio});
 const isNum=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b;
 function cleanSettings(o){const out={};if(!o||typeof o!=='object')return out;
   if(RESTS.includes(o.rest))out.rest=o.rest;if([20,15,10].includes(o.bar))out.bar=o.bar;
@@ -892,7 +1002,7 @@ function cleanProg(p){if(!p||typeof p!=='object'||!isNum(p.lvl,0,2)||!isNum(p.go
   const ex=new Set(ALL_EX()),item=x=>x&&ex.has(x.n)&&RECH[x.k]&&isNum(x.s,1,10)&&/^\d{1,2}(-\d{1,2})?$/.test(String(x.r))&&isNum(x.rest,15,600)?{n:x.n,k:x.k,c:x.c?1:0,s:x.s,r:String(x.r),rest:x.rest}:null;
   const days=p.days.slice(0,7).map(d=>d&&isNum(d.dow,0,6)&&TPL[d.t]&&Array.isArray(d.A)&&Array.isArray(d.B)?{dow:d.dow,t:d.t,A:d.A.slice(0,12).map(item).filter(Boolean),B:d.B.slice(0,12).map(item).filter(Boolean)}:null).filter(d=>d&&d.A.length&&d.B.length);
   return days.length?{lvl:p.lvl,goal:p.goal,split:p.split,days,created:isNum(p.created,0,Date.now()+DAY)?p.created:Date.now()}:null}
-function restoreExtra(o){let n=0;if(Array.isArray(o.meas)){const add=o.meas.slice(0,2000).map(x=>{if(!x||!x.id||!isNum(+x.t,0,Date.now()+DAY)||!x.v||typeof x.v!=='object')return null;const v={};for(const k of MSK){const c=+x.v[k];if(isNum(c,MSR[k][0],MSR[k][1]))v[k]=Math.round(c*10)/10}return Object.keys(v).length?{id:String(x.id).slice(0,40),t:+x.t,v}:null}).filter(x=>x&&!ms.some(m=>m.id===x.id));if(add.length){ms.push(...add);saveMs();n++}}const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
+function restoreExtra(o){let n=0;{const add=cleanCd(o.cardio).filter(x=>!cardio.some(y=>y.id===x.id));if(add.length){cardio.push(...add);saveCd();n++}}if(Array.isArray(o.meas)){const add=o.meas.slice(0,2000).map(x=>{if(!x||!x.id||!isNum(+x.t,0,Date.now()+DAY)||!x.v||typeof x.v!=='object')return null;const v={};for(const k of MSK){const c=+x.v[k];if(isNum(c,MSR[k][0],MSR[k][1]))v[k]=Math.round(c*10)/10}return Object.keys(v).length?{id:String(x.id).slice(0,40),t:+x.t,v}:null}).filter(x=>x&&!ms.some(m=>m.id===x.id));if(add.length){ms.push(...add);saveMs();n++}}const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
   const pg=cleanProg(o.program);if(pg&&o.program.dl===false)pg.dl=false;if(pg){prog=pg;saveProg();n++}
   if(LANGS.some(l=>l.k===o.lang)&&o.lang!==lang){lang=o.lang;ls.set('gym.lang',lang);applyLang()}
   return n}
@@ -1012,6 +1122,7 @@ const ACT={
   tab:d=>goTab(d.t),
   setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
+  ...CD_ACT,
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
