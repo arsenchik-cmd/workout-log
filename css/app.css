@@ -1716,3 +1716,34 @@ html:not([data-theme=dark]) .stic{color:color-mix(in srgb,var(--c) 70%,#0A0A0C)}
 .coafter{display:flex;gap:10px;align-items:center;margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:rgb(124 108 255/.12);font-size:14px;line-height:1.45}
 .coplan em.k-new{font-size:12.5px;color:#9d90ff;background:rgb(124 108 255/.14)}
 @media(prefers-color-scheme:light){.coins li,.cofaq details,.coplan{background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.06),inset 0 0 0 1px rgb(0 0 0/.07)}}
+/* ---------- v45 coach-built program ---------- */
+.cwcta{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin:12px 0 4px;padding:13px 14px;text-align:start;border-radius:18px;color:var(--ink);
+ background:linear-gradient(135deg,rgb(124 108 255/.22),rgb(124 108 255/.07));box-shadow:inset 0 0 0 1px rgb(124 108 255/.45)}
+.cwcta span{display:grid;gap:2px;min-width:0}.cwcta b{font-size:15.5px;font-weight:800}.cwcta small{font-size:12.5px;color:var(--mute);line-height:1.35}
+.cwic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(150deg,#8b7bff,#5b4bff);box-shadow:0 6px 16px -6px rgb(91 75 255/.6)}
+.cwic svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.cwor{margin:10px 0 0;font-size:12.5px;color:var(--mute)}
+.pgbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.cwprog{display:flex;gap:6px;margin:4px 0 16px}.cwprog i{flex:1;height:5px;border-radius:3px;background:rgb(127 127 127/.22);transition:background .3s}
+.cwprog i.done{background:#7c6cff}.cwprog i.on{background:linear-gradient(90deg,#7c6cff,#a79bff);box-shadow:0 0 10px rgb(124 108 255/.6)}
+.cwbody h3{margin:0 0 10px;font-size:21px}
+.cwtip{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border-radius:14px;background:rgb(124 108 255/.12);font-size:13.5px;line-height:1.5}
+.cwopts{display:grid;gap:8px}.cwopts.c4{grid-template-columns:1fr 1fr}
+.cwopt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 16px;min-height:64px;text-align:start;border-radius:18px;background:var(--gbg,var(--surface));box-shadow:inset 0 0 0 1px var(--gedge,rgb(255 255 255/.1));color:var(--ink)}
+.cwopt b{font-size:16px}.cwopt small{font-size:13px;color:var(--mute);font-weight:500}
+.cwopt[aria-pressed=true]{background:linear-gradient(135deg,rgb(124 108 255/.3),rgb(124 108 255/.1));box-shadow:inset 0 0 0 2px #7c6cff,0 0 18px -6px rgb(124 108 255/.7)}
+.cwn{margin-bottom:14px}.cwfoc button{min-height:44px}
+.cwnav{margin-top:18px;align-items:center;gap:8px}.cwnav .pri{min-width:120px}
+.cwlvl{display:grid;gap:6px;margin-bottom:14px}.cwlvl>span{font-size:13px;font-weight:700;color:var(--mute)}.cwlvl small{font-size:12.5px;color:var(--mute)}
+.cwsum{display:grid;gap:2px;padding:14px 16px;border-radius:18px;background:linear-gradient(160deg,rgb(124 108 255/.18),rgb(124 108 255/.05));box-shadow:inset 0 0 0 1px rgb(124 108 255/.35);margin-bottom:10px}
+.cwsum b{font-size:19px}.cwsum span{font-size:13.5px;color:var(--mute)}
+.cwdays{display:grid;gap:8px}
+.cwdays details{border-radius:16px;background:var(--gbg,var(--surface));box-shadow:inset 0 0 0 1px var(--gedge,rgb(255 255 255/.08));overflow:hidden}
+.cwdays summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px}
+.cwdays summary::-webkit-details-marker{display:none}.cwdays summary b{font-size:15.5px}.cwdays summary small{color:var(--mute);font-size:12.5px}
+.cwdays .pgdw{font-size:12px;font-weight:800;padding:4px 8px;border-radius:8px;background:rgb(124 108 255/.18);color:#a79bff}
+.cwdays .pexl{margin:0;padding:0 10px 10px}
+.cwfav{color:#f5b041;font-size:15px;padding-inline:6px}
+.cwwhy{margin:0;padding-inline-start:20px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:var(--mute)}
+@media(prefers-color-scheme:light){.cwopt,.cwdays details{background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.06),inset 0 0 0 1px rgb(0 0 0/.08)}.cwdays .pgdw{color:#5b4bff}}
+.cwbody>h3:first-child{text-transform:none;letter-spacing:-.01em;font-size:22px;font-weight:800;color:var(--ink);line-height:1.25}

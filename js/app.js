@@ -556,10 +556,11 @@ function exRow(x,act){const L=exLine(x);
   return `<li class="pex">${exFig(x.n,'pf')}<div><b>${esc(nm(x.n))}</b><span><bdi dir="ltr">${L.txt}</bdi>${L.e?` · <bdi>${L.e.own?'':'~'}${num(L.e.w,1)}</bdi> ${T.kg}`:''} · ${T.pgRestL(clock(x.rest*1e3))}</span></div>${act||''}</li>`}
 function pgCard(){
   if(!prog)return `<section class="pgcard pg0"><div><span class="eyebrow2">${T.pgH}</span><h3>${T.pgBuild}</h3><p>${T.pgP}</p></div>
+    <button class="cwcta" data-act="coachPlan">${coAv('sm')}<span><b>${T.cwBtn}</b><small>${T.cwBtnSub}</small></span><i class="lchev" aria-hidden="true"></i></button><p class="cwor">${T.cwOr}</p>
     <div class="lvls">${T.lvls.map((l,i)=>`<button data-act="pgNew" data-l="${i}"><i class="lvd l${i}"></i><b>${l}</b><span>${T.lvlP[i]}</span></button>`).join('')}</div></section>`;
   const v=pgVar(),today=new Date().getDay();
   return `<section class="pgcard"><div class="pgh"><div><span class="eyebrow2">${T.pgH} · ${T.pgWk(progWeekN())} · ${T.pgWeek(v)}${isDeload()?` · ${T.dlOn}`:''}</span><h3>${T.splitN[prog.split]}</h3><p>${T.lvls[prog.lvl]} · ${T.goals[prog.goal]} · ${T.pgDaysN(prog.days.length)}</p></div>
-   <button class="ghost sm" data-act="pgNew" data-l="${prog.lvl}">${T.pgRebuild}</button></div>
+   <div class="pgbtns"><button class="ghost sm" data-act="coachPlan">${T.cwBtnShort}</button><button class="ghost sm" data-act="pgNew" data-l="${prog.lvl}">${T.pgRebuild}</button></div></div>
    <div class="pgdays">${prog.days.map((d,i)=>`<button data-act="pgDay" data-i="${i}" class="${d.dow===today?'tdy':''}">${heatFig(loadOf(d[v].map(x=>x.n)),'rf')}<span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b><small>${T.pgEx(d[v].length)}</small></button>`).join('')}</div></section>`}
 function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
   openM(`<div class="row"><h2 class="grow">${T.split[d.t]} <span class="vtag">${v}</span></h2><button class="ghost" data-act="close">${T.close}</button></div>
@@ -1414,6 +1415,7 @@ function coCard(){const b=coBrief();return `<button class="cocta" data-act="coac
 function openCoach(){const b=coBrief(),ins=coInsights(),c=coCtx(),hr=new Date().getHours();
   openM(`<div class="row"><h2 class="grow">${T.coH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
   <div class="cobrief k-${b.k}">${coAv('lg')}<div><small>${T.coHi[hr<12?0:hr<18?1:2]}</small><b>${b.h}</b><p>${b.p}</p><div class="row coact">${b.a}</div></div></div>
+  <button class="cwcta" data-act="coachPlan"><i class="cwic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6"/></svg></i><span><b>${prog?.coach?T.cwBtnRe:T.cwBtn}</b><small>${T.cwBtnSub}</small></span><i class="lchev" aria-hidden="true"></i></button>
   ${coPlan()}
   <h3 class="coh3">${T.coInsH}</h3>${ins.length?`<ul class="coins">${ins.map(x=>`<li class="${x.k}">${coIco(x.k)}<div><b>${x.t}</b><p>${x.p}</p>${x.a||''}</div></li>`).join('')}</ul>`:`<p class="sub">${T.coI_none}</p>`}
   <h3 class="coh3">${T.coAskH}</h3><div class="cofaq">${T.coQ.map(([q,f],i)=>`<details><summary>${q}</summary><p>${f(c)}</p></details>`).join('')}</div>
@@ -1421,6 +1423,78 @@ function openCoach(){const b=coBrief(),ins=coInsights(),c=coCtx(),hr=new Date().
 function coAfter(w){const prev=hist.find(x=>x.id!==w.id&&x.name===w.name&&!x.dl);if(!prev||w.dl)return'';const a=vol(w),b=vol(prev);if(!a||!b)return'';
   const d=Math.round((a/b-1)*100),best=w.ex.map(e=>{const p=prev.ex.find(x=>x.name===e.name);return p?[e.name,coRm(e)-coRm(p)]:null}).filter(x=>x&&x[1]>0).sort((x,y)=>y[1]-x[1])[0];
   const t=d>=3?T.coA_up(d):d<=-40?'':d<=-10?T.coA_down(-d):T.coA_same;if(!t&&!best)return'';return `<p class="coafter">${coAv('sm')}<span>${t}${best?(t?' ':'')+T.coA_best(esc(nm(best[0]))):''}</span></p>`}
+
+/* ---------- coach-built program: a short interview with defaults read from the user's own data ---------- */
+const CW_FOC=[['ch'],['lt','ub'],['sd','fd'],['bi','tr'],['qd'],['hm','gl'],['ab']];
+const CW_LEN={30:4,45:5,60:6,75:7};
+let cw=null;
+function cwFacts(){const now=Date.now(),wk4=[1,2,3,4].map(i=>hist.filter(w=>weekStart(w.start)===weekStart(now-i*7*DAY)).length),act=wk4.filter(Boolean).length;
+  const avg=act?wk4.reduce((a,b)=>a+b,0)/4:0,dc=[0,0,0,0,0,0,0];hist.filter(w=>w.start>now-56*DAY).forEach(w=>dc[new Date(w.start).getDay()]++);
+  const durs=hist.slice(0,8).map(w=>(w.end||0)-w.start).filter(d=>d>10*6e4&&d<3*36e5),dur=durs.length?Math.round(durs.reduce((a,b)=>a+b,0)/durs.length/6e4):0;
+  const uses={};hist.slice(0,30).forEach(w=>w.ex.forEach(e=>{if(doneSets(e).length)uses[e.name]=(uses[e.name]||0)+1}));
+  const fav=Object.keys(uses).filter(n=>MUS[n]&&uses[n]>=2).sort((a,b)=>uses[b]-uses[a]);
+  const rm=n=>Math.max(0,...hist.flatMap(w=>w.ex.filter(e=>e.name===n).map(coRm))),kg=bw[0]?.kg||0;
+  const bench=rm('לחיצת חזה במוט'),sq=rm('סקוואט');
+  let lvl=hist.length<24?0:hist.length<100?1:2;if(kg&&lvl<1&&(bench>=kg||sq>=kg*1.4))lvl=1;if(kg&&lvl<2&&(bench>=kg*1.4||sq>=kg*1.9))lvl=2;
+  const s=coSets(14),seen=coSets(28),low=CW_FOC.map((ks,i)=>[i,ks.reduce((a,k)=>a+(s[k]||0),0)/ks.length,ks.some(k=>seen[k]>=2)]).filter(x=>x[2]&&x[1]<8&&x[0]!==6).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+  return{avg,days:avg?Math.max(2,Math.min(6,Math.round(avg))):0,dc,dur,fav,lvl,low,n:hist.length}}
+function cwDows(n,dc){const best=[0,1,2,3,4,5,6].filter(d=>dc[d]>0).sort((a,b)=>dc[b]-dc[a]).slice(0,n);
+  if(best.length===n)return best.sort((a,b)=>a-b);const base=DOWS[n].filter(d=>!best.includes(d));return [...best,...base].slice(0,n).sort((a,b)=>a-b)}
+function openCw(){const F=cwFacts(),len=F.dur?[30,45,60,75].reduce((a,m)=>Math.abs(m-F.dur)<Math.abs(a-F.dur)?m:a):60,n=F.days||3;
+  cw={s:0,F,goal:prog?.goal??1,n,dows:cwDows(n,F.dc),len,foc:F.low.slice(0,1),ex:F.fav.length>=4?0:1,lvl:F.lvl};cwSheet()}
+const CW_STEPS=['goal','days','len','focus','ex','sum'];
+function cwBody(){const F=cw.F,k=CW_STEPS[cw.s],tip=t=>t?`<p class="cwtip">${coAv('sm')}<span>${t}</span></p>`:'';
+  const opt=(f,v,b,sm,on)=>`<button class="cwopt" data-act="cwSet" data-f="${f}" data-v="${v}" aria-pressed="${on}"><b>${b}</b>${sm?`<small>${sm}</small>`:''}</button>`;
+  if(k==='goal')return `<h3>${T.cwQ.goal}</h3>${tip(T.cwTipGoal)}<div class="cwopts">${T.goals.map((g,i)=>opt('goal',i,g,T.cwGoalP[i],cw.goal===i)).join('')}</div>`;
+  if(k==='days')return `<h3>${T.cwQ.days}</h3>${tip(F.avg?T.cwTipDays(num(F.avg,1)):T.cwTipDays0)}
+    <div class="seg cwn">${[2,3,4,5,6].map(n=>`<button data-act="cwSet" data-f="n" data-v="${n}" aria-pressed="${cw.n===n}" dir="ltr">${n}</button>`).join('')}</div>
+    <span class="fl">${T.pgWhich}</span><div class="chips">${[0,1,2,3,4,5,6].map(w=>`<button data-act="cwSet" data-f="dow" data-v="${w}" aria-pressed="${cw.dows.includes(w)}">${esc(dayName(w))}</button>`).join('')}</div>
+    <p class="note ${cw.dows.length===cw.n?'':'err'}">${cw.dows.length===cw.n?(F.dc.some(Boolean)?T.cwTipDows:T.cwTipDows0):T.cwPick(cw.n)}</p>`;
+  if(k==='len')return `<h3>${T.cwQ.len}</h3>${tip(F.dur?T.cwTipLen(F.dur):'')}<div class="cwopts c4">${[30,45,60,75].map(m=>opt('len',m,T.rnMin(m),T.cwLenP(CW_LEN[m]),cw.len===m)).join('')}</div>`;
+  if(k==='focus')return `<h3>${T.cwQ.focus}</h3>${tip(F.low.length?T.cwTipFocus(F.low.slice(0,2).map(i=>T.cwFoc[i]).join(', ')):'')}<p class="note">${T.cwFocusP}</p>
+    <div class="chips cwfoc">${T.cwFoc.map((f,i)=>`<button data-act="cwSet" data-f="foc" data-v="${i}" aria-pressed="${cw.foc.includes(i)}">${f}</button>`).join('')}</div>`;
+  if(k==='ex')return `<h3>${T.cwQ.ex}</h3>${tip(F.fav.length?T.cwTipEx(F.fav.length,F.fav.slice(0,3).map(nm).join(', ')):T.cwTipEx0)}<div class="cwopts">${T.cwEx.map((e,i)=>opt('ex',i,e,T.cwExP[i],cw.ex===i)).join('')}</div>`;
+  /* summary */
+  cw.p=cwBuild();const P=cw.p,v='A',fav=new Set(F.fav),kept=[...new Set(P.days.flatMap(d=>d.A.map(x=>x.n)))].filter(n=>fav.has(n));
+  const why=[T.cwW.split(T.splitN[P.split],cw.n),cw.foc.length?T.cwW.focus(cw.foc.map(i=>T.cwFoc[i]).join(', ')):'',kept.length?T.cwW.fav(kept.slice(0,4).map(nm).join(', ')):'',T.cwW.len(cw.len,CW_LEN[cw.len]),T.cwW.ab,T.cwW.dl].filter(Boolean);
+  return `<h3>${T.cwQ.sum}</h3>
+   <div class="cwlvl"><span>${T.pgLvl}</span><div class="seg">${T.lvls.map((l,i)=>`<button data-act="cwSet" data-f="lvl" data-v="${i}" aria-pressed="${cw.lvl===i}">${l}</button>`).join('')}</div><small>${F.n?T.cwLvlWhy(F.n):T.cwLvlNew}</small></div>
+   <div class="cwsum"><b>${T.splitN[P.split]}</b><span>${T.goals[P.goal]} · ${T.pgDaysN(P.days.length)} · ${T.rnMin(cw.len)}</span></div>
+   <div class="cwdays">${P.days.map(d=>`<details><summary><span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b><small>${T.pgEx(d[v].length)}</small></summary><ol class="pexl">${d[v].map(x=>exRow(x,fav.has(x.n)?`<span class="cwfav" title="${T.cwKnown}">★</span>`:'')).join('')}</ol></details>`).join('')}</div>
+   <h3 class="coh3">${T.cwWhyH}</h3><ul class="cwwhy">${why.map(x=>`<li>${x}</li>`).join('')}</ul>
+   ${prog?`<p class="note">${T.cwReplace}</p>`:''}`}
+function cwSheet(){const last=cw.s===CW_STEPS.length-1,ok=CW_STEPS[cw.s]!=='days'||cw.dows.length===cw.n;
+  openM(`<div class="row"><h2 class="grow">${T.cwH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <div class="cwprog" aria-label="${T.cwStep(cw.s+1,CW_STEPS.length)}">${CW_STEPS.map((_,i)=>`<i class="${i<cw.s?'done':i===cw.s?'on':''}"></i>`).join('')}</div>
+  <div class="cwbody" id="cwb">${cwBody()}</div>
+  <div class="row cwnav">${cw.s?`<button class="ghost" data-act="cwBack">${T.cwBack}</button>`:'<span></span>'}<span class="sp"></span>
+   ${last?`<button class="ghost" data-act="cwRe" title="${T.rnShuffle}">${T.cwShuffle}</button><button class="pri" data-act="cwMake">${T.cwCreate}</button>`:`<button class="pri" data-act="cwNext" ${ok?'':'disabled'}>${T.cwNext}</button>`}</div>`);
+  $('mp')?.scrollTo(0,0)}
+function cwSession(type,count,avoid,fav,foc,lvl,goal){const tpl=TPL[type].slice(),fk=foc.flatMap(i=>CW_FOC[i]);
+  /* a focus muscle that this session already trains gets one more slot, right after the big lifts */
+  for(const i of foc){const k=CW_FOC[i][0];if(tpl.some(([m])=>CW_FOC[i].includes(m)))tpl.splice(Math.min(3,tpl.length),0,[k,0])}
+  const used=new Set(),out=[],n=Math.min(count+(foc.length?1:0),tpl.length);
+  for(const[k,c]of tpl){if(out.length>=n)break;const pool=ALL_EX().filter(x=>MUS[x]&&!used.has(x)&&LVL(x)<=lvl+1);
+    let cand=pool.filter(x=>MUS[x][0].includes(k)&&CMP(x)===!!c);if(!cand.length)cand=pool.filter(x=>MUS[x][0].includes(k));if(!cand.length)continue;
+    const sc=x=>Math.random()*(cw.ex===2?2:.8)+(fav.has(x)?(cw.ex===0?3:cw.ex===1?1.2:0):0)+(avoid.has(x)?-2.5:0)+(LVL(x)===lvl+1?.2:0)-(MUS[x][0].length>2&&!c?.3:0);
+    const pick=cand.map(x=>[x,sc(x)]).sort((a,b)=>b[1]-a[1])[0][0];used.add(pick);const d=dose(c&&CMP(pick),lvl,goal);
+    out.push({n:pick,k,c,...d,s:d.s+(MUS[pick][0].some(m=>fk.includes(m))?1:0)})}
+  return out}
+function cwBuild(){const types=SPLITS[cw.lvl][cw.n],fav=new Set(cw.F.fav),cnt=CW_LEN[cw.len],days=[];let avoid=new Set();
+  cw.dows.slice().sort((a,b)=>a-b).forEach((dow,i)=>{const t=types[i%types.length];
+    const A=cwSession(t,cnt,cw.ex===2?avoid:new Set(),fav,cw.foc,cw.lvl,cw.goal);A.forEach(x=>avoid.add(x.n));
+    const B=cwSession(t,cnt,new Set(A.map(x=>x.n).filter(n=>!fav.has(n)||cw.ex!==0)),fav,cw.foc,cw.lvl,cw.goal);days.push({dow,t,A,B})});
+  return{lvl:cw.lvl,goal:cw.goal,split:splitKey(cw.lvl,cw.n),days,created:Date.now(),dl:true,coach:{len:cw.len,foc:cw.foc,ex:cw.ex}}}
+const CW_ACT={
+  coachPlan:()=>openCw(),
+  cwNext:()=>{if(CW_STEPS[cw.s]==='days'&&cw.dows.length!==cw.n)return;cw.s=Math.min(CW_STEPS.length-1,cw.s+1);cwSheet()},
+  cwBack:()=>{cw.s=Math.max(0,cw.s-1);cwSheet()},
+  cwRe:()=>{const y=$('mp')?.scrollTop||0;$('cwb').innerHTML=cwBody();$('mp')?.scrollTo(0,y)},
+  cwSet:d=>{const v=+d.v;if(d.f==='n'){cw.n=v;cw.dows=cwDows(v,cw.F.dc)}else if(d.f==='dow'){const s=new Set(cw.dows);s.has(v)?s.delete(v):s.size<cw.n&&s.add(v);cw.dows=[...s].sort((a,b)=>a-b)}
+    else if(d.f==='foc'){const s=new Set(cw.foc);s.has(v)?s.delete(v):s.add(v);cw.foc=[...s].slice(-2)}else cw[d.f]=v;
+    const y=$('mp')?.scrollTop||0;cwSheet();$('mp')?.scrollTo(0,y)},
+  cwMake:()=>{if(!cw?.p)return;prog=cw.p;saveProg();const plan={};[0,1,2,3,4,5,6].forEach(w=>plan[w]=[]);prog.days.forEach(d=>plan[d.dow]=TGRP[d.t].slice());st.plan=plan;saveSt();
+    closeM();tab='lib';render();toast(T.cwDone);setTimeout(()=>$('view').querySelector('.pgcard')?.scrollIntoView({block:'start',behavior:'smooth'}),120)}};
 
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
@@ -1566,6 +1640,7 @@ const ACT={
   ...ST_ACT,
   ...PH_ACT,
   ...SY_ACT,
+  ...CW_ACT,
   coach:()=>openCoach(),
   achAll:()=>{achAll=!achAll;const y=scrollY;render();scrollTo(0,y)},
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
