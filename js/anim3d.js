@@ -17,6 +17,11 @@ function load3(){
 }
 
 /* Per-pattern 3D facts: cam [azimuth°, elevation°], v3 custom build, dep (front arms reach forward), flat (open hands). */
+/* gw: hand distance from the midline (m), ew: how far out the elbows point. Behind-the-body cameras for back work. */
+const GRIP={bench:{gw:.34,ew:.5},incline:{gw:.32,ew:.48},decline:{gw:.34,ew:.5},pullup:{gw:.42,ew:.62,cam:[-115,8]},pulldown:{gw:.42,ew:.62,cam:[-112,12]},
+  row:{gw:.27,ew:.4},deadlift:{gw:.24,ew:.3},rdl:{gw:.24,ew:.3},squat:{gw:.4,ew:.55},hack:{gw:.3},ohp:{gw:.27,ew:.42},mpress:{gw:.3,ew:.5},
+  curl:{gw:.2,ew:.22},skull:{gw:.13,ew:.2},crow:{gw:.07,ew:.25},pushdown:{gw:.1,ew:.22},cablecurl:{gw:.17,ew:.22},preacher:{gw:.17,ew:.24},
+  facepull:{gw:[.12,.3],ew:.55},pushup:{gw:.3,ew:.45},hipthrust:{gw:.36,ew:.45},dips:{gw:.27,ew:.3},tdips:{gw:.27,ew:.3},legraise:{gw:.36,ew:.5},abwheel:{gw:.18,ew:.25}};
 const X3={
   goblet:{one:'up'},pushup:{flat:1},crow:{cam:[22,12]},pullover:{one:'lat'},backext:{flat:1,cam:[20,12]},
   facepull:{cam:[20,10]},curl:{pr:.13},cablecurl:{cam:[20,10]},preacher:{pr:.11},pushdown:{cam:[20,10]},ohext:{one:'up'},skull:{pr:.11},
@@ -25,6 +30,7 @@ const X3={
   lateral:{cam:[60,8]},cablelat:{cam:[60,8]},reardelt:{v3:'bend',cam:[55,14]},dbpress:{cam:[58,8]},arnold:{cam:[58,8]}
 };
 
+for(const k in GRIP)X3[k]={...GRIP[k],...X3[k],cam:X3[k]?.cam??GRIP[k].cam};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const sideP=(p,z)=>V((p[0]-100)*K3,(151-p[1])*K3,z);
 const frontP=(p,d=0)=>V(d,(151-p[1])*K3,(p[0]-100)*K3);
@@ -41,7 +47,8 @@ function ik3(S,W,l1,l2,pole){
 const SHIFT=9,RIG3={t:RIG.t-SHIFT,th:38.5,sh:36.5};
 function withRig3(f){const keep={t:RIG.t,th:RIG.th,sh:RIG.sh};Object.assign(RIG,RIG3);try{return f()}finally{Object.assign(RIG,keep)}}
 function shiftHip(s){
-  if(!s.hip)return s;const H=s.hip;let t=s.t??0;
+  if(!s.hip||s.th>45)return s; /* seated: the hips stay on the seat */
+  const H=s.hip;let t=s.t??0;
   if(s.shAt)t=Math.atan2(s.shAt[0]-H[0],-(s.shAt[1]-H[1]))*180/Math.PI;
   const r=t*Math.PI/180;return{...s,hip:[H[0]+Math.sin(r)*SHIFT,H[1]-Math.cos(r)*SHIFT]};
 }
@@ -76,7 +83,9 @@ function pose3(n,ph){
     return o;
   }
   if(pat.v!=='front'){
-    const j=withRig3(()=>sidePose(shiftHip(s))),zh=.2,ze=.27,zl=.1;
+    /* hands sit x.gw from the midline (grip width, may change A->B); elbows point out by x.ew */
+    const gw=Array.isArray(x.gw)?x.gw[0]+(x.gw[1]-x.gw[0])*ph:x.gw,zh=gw??.2,ze=x.ew??Math.max(.27,zh+.1),zl=.1;
+    const j=withRig3(()=>sidePose(shiftHip(s)));
     o.two=j.two;o.pel=sideP(j.H,0);o.neckB=sideP(j.S,0);
     o.elR=sideP(j.E,ze);o.wrR=sideP(j.W,zh);o.elL=sideP(j.E2,-ze);o.wrL=sideP(j.W2,-zh);
     o.knR=sideP(j.K,zl);o.anR=sideP(j.A,zl);o.toR=sideP(j.T,zl);
@@ -117,7 +126,7 @@ function regionOf(bone,p,n,L){
   if(/Leg$/.test(bone))return n.z<-.1&&y>L.K-.32?'cf':'';
   if(/Neck/.test(bone))return n.z<-.2&&y<L.N+.06?'ub':'';
   if(y>A-.21){if(n.z>.25&&ax<.18&&y<A+.05)return'ch';if(n.z<-.1&&(ax<.13||y>A-.06))return'ub';if(ax>.1&&n.z<.25)return'lt';return n.z>0?'ch':'ub'}
-  if(y>=H-.05){if(n.z>.2&&ax<.12)return'ab';if(n.z<-.25&&ax<.09)return y>H+.15?'lt':'lb';if(n.z>-.15)return'ob';return'lt'}
+  if(y>=H-.05){if(n.z>.2&&ax<.12)return'ab';if(n.z>-.15)return'ob';if(y<H+.12)return ax<.11?'lb':'';if(ax<.09)return y>H+.17?'lt':'lb';return'lt'}
   return n.z<-.1?'gl':'';
 }
 function setup3(){
@@ -280,7 +289,7 @@ function build3props(pk){
     incline:()=>{L(66,114,114,80,9,.3);R(56,112,40,7,.3);R(70,119,5,31,.06,mat.frame);R(54,147,70,3,.3,mat.frame)},
     decline:()=>{L(72,96,134,122,9,.3);R(96,112,5,38,.06,mat.frame);rod(58,114,5*K3,.36,mat.pad)},
     mpress:()=>{seat();L(66,116,58,66,8,.34);R(128,40,6,110,.04,mat.frame,.36);R(128,40,6,110,.04,mat.frame,-.36)},
-    pulldown:()=>{seat();R(114,100,18,8,.3);R(97,-22,6,24,.08,mat.frame)},
+    pulldown:()=>{seat();R(114,100,18,8,.3);stack(150,-30);R(94,-30,60,6,.1,mat.frame);R(96,-26,6,6,.12,mat.chrome)},
     wrist:seat,legext:()=>{seat();L(66,116,58,66,8,.34)},
     crow:()=>{R(52,133,40,7,.34);R(124,118,6,32,.4,mat.frame);stack(188,96)},
     dips:()=>{for(const z of[-.27,.27]){rod(117,52,.02,38*K3,mat.frame,'x',z);R(128,52,5,98,.045,mat.frame,z)}},

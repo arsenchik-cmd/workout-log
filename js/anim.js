@@ -90,7 +90,7 @@ const PAT={
   tdips:{pr:PR.bars,A:{hip:[100,49],t:4,hand:[110,51],th:-12,sn:-75,ft:-10,eb:-1},B:{hip:[100,70],t:6,hand:[110,51],th:-12,sn:-75,ft:-10,eb:-1}},
   pushup:{A:{hip:[92,118],t:62,hand:[130,146],foot:[26,140],ft:125,eb:-1},B:{hip:[90,132],t:76,hand:[132,146],foot:[26,140],ft:125,eb:-1}},
   pullup:{pr:PR.pullbar,A:{hip:[96,84],t:-4,hand:[100,-10],th:-10,sn:-60,ft:30,eb:-1},B:{hip:[97,53],t:-2,hand:[100,-10],th:-10,sn:-60,ft:30,eb:-1}},
-  pulldown:{pr:PR.seat+'<rect x="114" y="100" width="18" height="7" rx="3"/>',eq:'cable',an:[[100,-22]],A:{hip:[88,112],t:-4,hand:[93,20],th:90,sn:0},B:{hip:[88,112],t:-14,hand:[96,60],th:90,sn:0}},
+  pulldown:{pr:PR.seat+'<rect x="114" y="100" width="18" height="7" rx="3"/>',eq:'cable',an:[[100,-22]],A:{hip:[88,112],t:-4,hand:[93,20],th:90,sn:0},B:{hip:[88,112],t:-14,hand:[95,68],th:90,sn:0}},
   crow:{pr:PR.lowSeat,eq:'cable',an:[[184,132]],A:{hip:[70,128],t:24,hand:[136,90],foot:[122,138],kb:1,ft:170},B:{hip:[70,128],t:-6,hand:[96,108],foot:[122,138],kb:1,ft:170,eb:1}},
   pullover:{pr:PR.flat,eq:'db',A:{hip:[78,103],t:90,hand:[168,114],foot:[50,146],kb:1,eb:-1},B:{hip:[78,103],t:90,hand:[124,58],foot:[50,146],kb:1,eb:-1}},
   shrug:{v:'front',eq:'db',A:{sy:0,h:[4,46]},B:{sy:-8,h:[4,46]}},
