@@ -159,6 +159,7 @@ function viewStart(){
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
   return `<section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p><h2>${T.today}</h2>
+   ${rnBtn()}
    ${ringCard(wk,streak(),num(last7.reduce((a,w)=>a+vol(w),0),0))}
    ${last?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:`<p class="sub">${T.firstTime}</p>`}
    ${todayCard()}
@@ -176,9 +177,9 @@ function ringCard(wk,stk,v7){
 function todayCard(){
   const pd=prog?.days.findIndex(d=>d.dow===new Date().getDay());
   if(prog&&pd>=0){const d=prog.days[pd],L=d[pgVar()];return `<div class="today"><span>${T.pgToday} · ${T.pgWeek(pgVar())}</span><b>${T.split[d.t]}</b><p class="tdl">${L.map(x=>esc(nm(x.n))).join(' · ')}</p>
-    <div class="row"><button class="pri" data-act="pgStart" data-i="${pd}">${T.startToday}</button><button class="ghost" data-act="pgDay" data-i="${pd}">${T.pgOpen}</button></div></div>`+rnBtn()}
-  return todayCard0()+rnBtn()}
-const rnBtn=()=>`<button class="wide lost" data-act="random"><b>${T.rnBtn}</b></button>`;
+    <div class="row"><button class="pri" data-act="pgStart" data-i="${pd}">${T.startToday}</button><button class="ghost" data-act="pgDay" data-i="${pd}">${T.pgOpen}</button></div></div>`}
+  return todayCard0()}
+const rnBtn=()=>`<button class="lostcta" data-act="random"><i class="ldice" aria-hidden="true"></i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span><i class="lchev" aria-hidden="true"></i></button>`;
 function todayCard0(){
   const tg=st.plan[new Date().getDay()]||[],r=tg.length?recovery().r:{},tired=tg.filter(g=>MUS[g]).map(g=>[g,grpReady(r,g)]).sort((a,b)=>a[1]-b[1])[0];
   return tg.length?`<div class="today"><span>${T.todayPlan}</span><b>${tg.map(g=>esc(nm(g))).join(' + ')}</b>${tired&&tired[1]<60?`<p class="rwarn">${T.recWarn(esc(nm(tired[0])),tired[1])}</p>`:''}<div class="row"><button class="pri" data-act="startToday">${T.startToday}</button><button class="ghost" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`
