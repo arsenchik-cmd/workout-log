@@ -1207,3 +1207,13 @@ main>h2{font-weight:800;letter-spacing:-.035em}
 .mcurve circle{stroke:var(--cyan)!important}
 .gin{stroke:light-dark(#7cc8ff,#1EA7FF);opacity:.75;filter:drop-shadow(0 0 4px rgb(30 167 255/.55))}
 .tmark{width:32px;height:30px;border-radius:9px;background:#0A0A0C url(../icons/mark.png) center/84% no-repeat!important;-webkit-mask:none!important;mask:none!important}
+/* the wordmark never shrinks under the logo */
+.brand{flex:none;min-width:max-content;margin-inline-start:2px}
+.brand h1,.tagl{min-width:max-content}
+.top>.mark{flex:none}
+@media(max-width:380px){h1{font-size:18px}.tagl{font-size:7.5px;letter-spacing:.12em}.mark{width:34px;height:30px}}
+@media(max-width:759px){#hset{font-size:0;gap:0;padding:0;width:44px;justify-content:center}.top{gap:8px}}
+@media(max-width:350px){.lwrap .hbtn{padding:0 8px}.top{gap:5px}h1{font-size:16.5px}.tagl{font-size:6.8px}}
+@media(min-width:760px) and (max-width:1199px){#hset{font-size:0;gap:0;padding:0;width:44px;justify-content:center}.tabs button{padding:0 10px;font-size:12px;letter-spacing:.02em}}
+@media(min-width:760px) and (max-width:979px){.tabs button{font-size:0;gap:0;width:50px;padding:0;justify-content:center}.tagl{display:block}}
+@media(max-width:340px){.mark{width:30px;height:27px}.top{gap:4px}h1{font-size:16px}.tagl{font-size:6.6px;letter-spacing:.1em}}
