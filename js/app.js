@@ -193,7 +193,7 @@ function histList(){
     <div class="row ha"><button class="ghost sm" data-act="repeat" data-id="${esc(w.id)}">${T.repeatBtn}</button><button class="ghost sm" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="x" data-act="delW" data-id="${esc(w.id)}">${T.del}</button></div></div></li>`}).join('')||`<li class="sub">${T.noMatch}</li>`;
 }
 function viewHist(){
-  if(!hist.length)return `<h2>${T.hist}</h2><p class="sub">${T.histEmpty}</p>${status}`;
+  if(!hist.length)return `<h2>${T.hist}</h2><p class="sub es es-h">${T.histEmpty}</p>${status}`;
   return `<h2>${T.hist}</h2><p class="sub">${T.histSub(hist.length)}</p>${status}
   <input type="search" id="hq" data-in="hq" value="${esc(hq)}" placeholder="${T.hSearch}" aria-label="${T.hSearch}">
   <ul class="hist" id="hlist">${histList()}</ul>`;
@@ -206,7 +206,7 @@ function heatCal(){
 }
 function viewStats(){
   chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub">${T.statsEmpty}</p>${bwSection()}`;
+  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${bwSection()}`;
   const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
   const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
   const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
@@ -413,7 +413,7 @@ async function finishNow(){
 }
 
 const ACT={
-  tab:d=>{tab=d.t;render();scrollTo(0,0)},
+  tab:d=>{tab=d.t;render();scrollTo(0,0);const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')},
   lang:()=>ACT.setLang({l:lang==='en'?'he':'en'}),
   setLang:d=>{lang=d.l==='en'?'en':'he';ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
