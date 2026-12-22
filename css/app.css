@@ -2,7 +2,7 @@
   --bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);
   --line:light-dark(#e3e3e3,#2c2c2c);--card:light-dark(#f4f4f2,#1d1d1d);
   --red:#d7263d;--redd:light-dark(#d7263d,#a81c2f);--blue:light-dark(#1e4fd8,#7c9cff);--ok:light-dark(#0f7b3f,#4cc98a);
-  --sil:light-dark(#d6d6d2,#3a3a3a);--mus:light-dark(#bdbdb7,#555555);--hi:#d7263d;--hi2:light-dark(#f4a9b3,#83303c)}
+  --sil:light-dark(#d6d6d2,#3a3a3a);--eq:light-dark(#2b2b2b,#d9d9d4);--pr:light-dark(#a9a9a4,#5f5f5a);--mus:light-dark(#bdbdb7,#555555);--hi:#d7263d;--hi2:light-dark(#f4a9b3,#83303c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -199,3 +199,10 @@ table{width:100%;border-collapse:collapse}
 .install[hidden]{display:none}
 .install span{flex:1;font-size:15px}
 @media(min-width:1060px){.install{margin-inline:auto}}
+
+/* animated demo */
+.demo{width:100%;max-width:440px;aspect-ratio:200/182;display:block;margin:8px auto 4px;background:var(--card);border-radius:14px}
+.tipbig{font-size:17px;margin:6px 0 14px}
+.demo+.legend{justify-content:center}
+.xa{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.add.dlink{display:inline-block;margin-top:2px;min-height:36px;padding:0;font-size:15px}

@@ -139,7 +139,7 @@ function viewLib(){
   <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}</p>
     <button class="pri" data-act="startGroup" data-g="${esc(libG)}">${T.startGroup(nm(libG))}</button><p class="note">${T.startGroupP}</p></div></section>
   <div class="exlist">${LIB[libG].map((n,i)=>{const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}${musTxt(n)}<p>${esc(TIP[n]?.[lang==='en'?1:0]||'')}</p></div>
-    <button id="al-${i}" class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button></article>`}).join('')}</div>
+    <div class="xa"><button id="al-${i}" class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(n,'ghost sm')}</div></article>`}).join('')}</div>
   <h3 id="plan">${T.weekPlan}</h3><p class="sub">${T.planHint}</p>
   <div class="week">${[0,1,2,3,4,5,6].map(d=>`<button id="pd-${d}" class="day${d===today?' tdy':''}" data-act="planDay" data-d="${d}" aria-pressed="${d===planDay}"><b>${esc(dayName(d))}${d===today?` · ${T.todayIs}`:''}</b><span>${(st.plan[d]||[]).length?st.plan[d].map(g=>esc(nm(g))).join(' + '):T.restDay}</span></button>`).join('')}</div>
   <div class="chips">${G.map((g,i)=>`<button id="pc-${i}" data-act="planTog" data-g="${esc(g)}" aria-pressed="${pd.includes(g)}">${esc(nm(g))}</button>`).join('')}</div>`;
@@ -147,7 +147,7 @@ function viewLib(){
 function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
-  <div class="exh">${exFig(e.name,'ex')}<div class="exn"><b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}</div>
+  <div class="exh">${exFig(e.name,'ex')}<div class="exn"><b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}${demoBtn(e.name,'add dlink')}</div>
   <button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button></div>
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
   <table class="sets"><thead><tr><th>${T.set}</th><th>${T.weight}</th><th>${T.reps}</th><th><span class="vh">${T.done}</span></th><th></th></tr></thead><tbody>
@@ -234,10 +234,26 @@ function renderKeep(focusId){const a=focusId||document.activeElement?.id;render(
 
 /* ---------- modal, confirm, toast ---------- */
 let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
-function openM(html){$('toast').classList.remove('on');if(!mOpen)lastFocus=document.activeElement;$('mp').innerHTML=html;$('m').classList.add('on');mOpen=true;$('mp').scrollTop=0;$('mp').focus()}
-function closeM(){$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';try{lastFocus?.focus?.({preventScroll:true})}catch{}}
+function openM(html){cancelAnimationFrame(demoRaf);$('toast').classList.remove('on');if(!mOpen)lastFocus=document.activeElement;$('mp').innerHTML=html;$('m').classList.add('on');mOpen=true;$('mp').scrollTop=0;$('mp').focus()}
+function closeM(){cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';try{lastFocus?.focus?.({preventScroll:true})}catch{}}
 function ask(title,text,yes,fn){askFn=fn;openM(`<h2>${esc(title)}</h2><p class="sub">${esc(text)}</p><div class="row"><button class="pri" data-act="askY">${esc(yes)}</button><button class="ghost" data-act="close">${T.no}</button></div>`)}
 function toast(msg,undo){$('toastm').textContent=msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
+
+/* ---------- animated exercise demo (js/anim.js) ---------- */
+let demoRaf=0,demoName='',demoT0=0,demoPaused=false,demoSlow=false,demoPhase=0;
+const demoLen=()=>demoDur(demoName)*(demoSlow?2.2:1);
+function demoPaint(){const svg=$('demo');if(!svg)return false;svg.innerHTML=demoFrame(demoName,(1-Math.cos(demoPhase*2*Math.PI))/2);return true}
+function demoLoop(){if(!mOpen||demoPaused)return;demoPhase=((performance.now()-demoT0)/demoLen())%1;if(demoPaint())demoRaf=requestAnimationFrame(demoLoop)}
+function openDemo(n){
+  demoName=n;demoSlow=false;demoPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;demoPhase=demoPaused?.5:0;
+  openM(`<div class="row"><h2 class="grow">${esc(nm(n))}</h2><button class="ghost" data-act="close">${T.close}</button></div>${musTxt(n)}
+  <svg id="demo" class="demo" viewBox="0 -24 200 182" role="img" aria-label="${esc(T.demoA(nm(n)))}"></svg>
+  <p class="legend"><span><i class="lg1"></i>${T.demoNote}</span></p>
+  ${TIP[n]?`<p class="tipbig">${esc(TIP[n][lang==='en'?1:0])}</p>`:''}
+  <div class="row"><button class="pri" id="dplay" data-act="dPlay">${demoPaused?T.play:T.pause}</button><button class="ghost" id="dslow" data-act="dSlow" aria-pressed="false">${T.slow}</button></div>`);
+  demoPaint();demoT0=performance.now()-demoPhase*demoLen();demoLoop();
+}
+const demoBtn=(n,cls)=>DEMO[n]?`<button class="${cls}" data-act="demo" data-n="${esc(n)}">${T.demo}</button>`:'';
 
 /* ---------- exercise picker ---------- */
 function openPicker(){openM(`<div class="row"><h2 class="grow">${T.addTitle}</h2><button class="ghost" data-act="close">${T.close}</button></div>
@@ -356,6 +372,9 @@ const ACT={
   mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
   rmEx:d=>{const i=+d.i,e=cur.ex.splice(i,1)[0];saveCur();closeM();render();toast(T.exDeleted,()=>{if(cur){cur.ex.splice(i,0,e);saveCur();render()}})},
   plates:d=>openPlates(d.w||''),
+  demo:d=>openDemo(d.n),
+  dPlay:(d,el)=>{demoPaused=!demoPaused;el.textContent=demoPaused?T.play:T.pause;if(!demoPaused){demoT0=performance.now()-demoPhase*demoLen();demoLoop()}else cancelAnimationFrame(demoRaf)},
+  dSlow:(d,el)=>{demoSlow=!demoSlow;el.setAttribute('aria-pressed',String(demoSlow));demoT0=performance.now()-demoPhase*demoLen()},
   cancelW:()=>ask(T.qCancel,T.qCancelP,T.yesCancel,()=>{const old=cur;cur=null;saveCur();stopT();unwake();render();toast(T.wCancelled,()=>{if(!cur){cur=old;saveCur();render();wake()}})}),
   finish:()=>{
     const filled=cur.ex.some(e=>e.sets.some(s=>!s.done&&s.r!==''));
