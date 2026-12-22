@@ -971,11 +971,11 @@ label.btn:focus-within{outline:2px solid var(--acc-ink);outline-offset:2px}
   --glow-fill:0 0 16px 1px rgb(255 107 26/.55),0 0 38px 6px rgb(255 107 26/.24);
 }
 @media (prefers-color-scheme:light){:root{
-  --glow:0 0 0 2px #0A0A0C,0 0 14px 2px rgb(184 228 0/.85),0 0 30px 6px rgb(184 228 0/.35);
-  --glow-sm:0 0 0 2px #0A0A0C,0 0 10px 1px rgb(184 228 0/.75);
-  --glow-fill:0 0 0 1.5px rgb(10 10 12/.9),0 0 16px 2px rgb(184 228 0/.8),0 0 34px 6px rgb(184 228 0/.32);
+  --glow:0 0 0 2px rgb(255 107 26),0 0 14px 2px rgb(255 107 26/.85),0 0 30px 6px rgb(255 107 26/.35);
+  --glow-sm:0 0 0 2px rgb(255 107 26),0 0 10px 1px rgb(255 107 26/.75);
+  --glow-fill:0 0 0 1.5px rgb(10 10 12/.9),0 0 16px 2px rgb(255 107 26/.8),0 0 34px 6px rgb(255 107 26/.32);
 }}
-:root[data-theme=light]{--glow:0 0 0 2px #0A0A0C,0 0 14px 2px rgb(184 228 0/.85),0 0 30px 6px rgb(184 228 0/.35);--glow-sm:0 0 0 2px #0A0A0C,0 0 10px 1px rgb(184 228 0/.75);--glow-fill:0 0 0 1.5px rgb(10 10 12/.9),0 0 16px 2px rgb(184 228 0/.8),0 0 34px 6px rgb(184 228 0/.32)}
+:root[data-theme=light]{--glow:0 0 0 2px rgb(255 107 26),0 0 14px 2px rgb(255 107 26/.85),0 0 30px 6px rgb(255 107 26/.35);--glow-sm:0 0 0 2px rgb(255 107 26),0 0 10px 1px rgb(255 107 26/.75);--glow-fill:0 0 0 1.5px rgb(10 10 12/.9),0 0 16px 2px rgb(255 107 26/.8),0 0 34px 6px rgb(255 107 26/.32)}
 :root[data-theme=dark]{--glow:0 0 0 1.5px rgb(255 107 26/.95),0 0 14px 1px rgb(255 107 26/.5),0 0 34px 4px rgb(255 107 26/.22);--glow-sm:0 0 0 1.5px rgb(255 107 26/.9),0 0 10px rgb(255 107 26/.45);--glow-fill:0 0 16px 1px rgb(255 107 26/.55),0 0 38px 6px rgb(255 107 26/.24)}
 
 /* selected options: segments, chips, day pickers, levels, muscle tabs */
@@ -1223,3 +1223,54 @@ main>h2{font-weight:800;letter-spacing:-.035em}
   box-shadow:inset 0 0 0 1px var(--gedge);background:var(--gbg),var(--gfill)}
 #hset::before{width:19px;height:19px}
 @media(max-width:360px){#hset{font-size:12.5px!important;padding:0 9px 0 8px!important;gap:5px!important}#hset::before{width:16px;height:16px}}
+
+/* ==========================================================================
+   v31 — Apple glossy ("liquid glass"): translucent fill, specular sheen,
+   bright top rim, heavy backdrop blur, ambient colour behind for it to bend.
+   Plain gradients over light-dark() colours, so every browser reads them.
+   ========================================================================== */
+:root{
+  --gs1:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.11));
+  --gs2:light-dark(rgb(255 255 255/.5),rgb(255 255 255/.045));
+  --gs3:light-dark(rgb(255 255 255/.35),rgb(255 255 255/.04));
+  --gbg:radial-gradient(140% 100% at 0% 0%,var(--gs1),transparent 52%),linear-gradient(165deg,var(--gs2),transparent 42%,transparent 70%,var(--gs3));
+  --gfill:light-dark(rgb(255 255 255/.58),rgb(34 34 40/.42));
+  --gedge:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.13));
+  --ghi:light-dark(#fff,rgb(255 255 255/.32));
+  --glo:light-dark(rgb(10 10 12/.05),rgb(255 255 255/.06));
+  --gshc:light-dark(rgb(30 30 40/.16),rgb(0 0 0/.7));
+  --gsh:inset 0 -1px 0 var(--glo),0 14px 36px -14px var(--gshc),0 2px 6px -2px var(--gshc);
+}
+/* ambient light for the glass to pick up */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 40% at 100% 8%,rgb(255 107 26/.16),transparent 70%),radial-gradient(55% 38% at 0% 55%,rgb(30 167 255/.12),transparent 70%),radial-gradient(50% 30% at 80% 100%,rgb(255 107 26/.08),transparent 70%)}
+@media(prefers-color-scheme:light){body::before{opacity:.75}}
+
+.gcard,.hero>div:first-child,.rt,.wide,.ex,.wfoot,.hw,.mgrid,.chart,.ptab,.ringcard,.group,.mscard,.xc,.es,.bwl,.today,.pgcard,.wkcard,.dlcard,.kpis div,.wstat div,
+.ach,.rml button,.ghero,.gtabs button,.day,.pgtl span,.wkban,.cal,.sumgrid,.rgroups button,.lvls button,.pgdays button,.empty,.lostcta{
+  -webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8)}
+.lvls button,.pgdays button,.rgroups button,.gtabs button{border-radius:22px}
+.gcard,.pgcard,.today,.mapcard,.hero>div:first-child{border-radius:28px}
+
+/* glossy controls */
+.ghost,.chips button,#hset,.slink.btn{background:var(--gbg),var(--gfill);box-shadow:inset 0 0 0 1px var(--gedge),inset 0 1px 0 var(--ghi),0 6px 16px -10px var(--gshc);
+  -webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8)}
+.ghost:hover:not(:disabled),.chips button:hover:not(:disabled){background:var(--gbg),light-dark(rgb(255 255 255/.75),rgb(48 48 56/.5))}
+.seg{background:light-dark(rgb(255 255 255/.45),rgb(255 255 255/.06));box-shadow:inset 0 0 0 1px var(--gedge),inset 0 1px 0 var(--ghi);
+  -webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8)}
+/* orange gel: top gloss + inner rim */
+.pri,.gocta,.gmb,.seg button[aria-pressed=true],.chips button[aria-pressed=true]{
+  background-image:linear-gradient(180deg,rgb(255 255 255/.38),rgb(255 255 255/.08) 48%,rgb(255 255 255/0) 52%,rgb(0 0 0/.06))!important;background-color:var(--volt)!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.55),inset 0 0 0 1px rgb(255 255 255/.18),inset 0 -2px 4px rgb(160 50 0/.25),0 8px 22px -8px rgb(255 107 26/.6)!important}
+.gocta,.gmb{box-shadow:inset 0 1px 0 rgb(255 255 255/.6),inset 0 0 0 1px rgb(255 255 255/.2),inset 0 -3px 6px rgb(160 50 0/.28),0 0 28px -4px rgb(255 107 26/.6),0 12px 30px -10px rgb(255 107 26/.6)!important}
+/* bottom bar: floating glass */
+@media(max-width:759px){
+  .tabs{background:var(--gbg),light-dark(rgb(250 250 252/.6),rgb(24 24 30/.5))!important;
+    box-shadow:inset 0 1px 0 var(--ghi),0 -1px 0 var(--gedge),0 -10px 30px -12px var(--gshc)!important;
+    -webkit-backdrop-filter:blur(30px) saturate(1.9)!important;backdrop-filter:blur(30px) saturate(1.9)!important}
+}
+@media(min-width:760px){.tabs{-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8)}}
+/* sheets: glass panel */
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) .panel{background:radial-gradient(120% 60% at 0% 0%,rgb(255 255 255/.09),transparent 55%),rgb(22 22 27/.82);
+  -webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 1px 0 rgb(255 255 255/.22),inset 0 0 0 1px rgb(255 255 255/.08),0 -20px 60px -10px #000}
+  html:not([data-theme=light]) #mp>.row:first-child{background:rgb(24 24 29/.86);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}}
