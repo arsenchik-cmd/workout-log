@@ -77,6 +77,8 @@ he:{
  target:'משקל כולל',bar:'משקל המוט',lessThanBar:'המשקל קטן ממשקל המוט.',perSide:'לכל צד',cantExact:x=>`אי אפשר להרכיב בדיוק: חסרים ${x} ק״ג לכל צד.`,enterW:'רשום משקל כולל.',barOnly:'רק המוט',
  language:'שפה',defRest:'זמן מנוחה ברירת מחדל',storage:'איפה הנתונים נשמרים',storeCloud:'בחשבון Claude שלך. רק אתה רואה אותם.',storeLocal:'במכשיר הזה בלבד. כדאי לשמור גיבוי מדי פעם.',
  backup:'גיבוי ושחזור',backupP:'העתק את הגיבוי ושמור אותו (למשל בהודעה לעצמך). כדי לשחזר, הדבק אותו בתיבה ולחץ "שחזר".',copyB:'העתק גיבוי',pasteB:'הדבק כאן גיבוי',importB:'שחזר מגיבוי',
+ perOk:'הנתונים מוגנים: הדפדפן לא ימחק אותם לבד, גם כשהמכשיר מתמלא.',perNo:'הנתונים עוד לא מוגנים מפני מחיקה אוטומטית של הדפדפן.',perBtn:'הגן על הנתונים',perFail:'הדפדפן לא אישר כרגע. התקנה למסך הבית ושימוש קבוע בדרך כלל עוזרים. בינתיים כדאי לשמור גיבוי.',
+ bkFile:'הורד קובץ גיבוי',bkOpen:'שחזר מקובץ',bkLast:d=>`גיבוי אחרון: ${d}`,bkNever:'עוד לא שמרת גיבוי.',bkAll:'הגיבוי כולל אימונים, שגרות, משקל גוף, התוכנית וההגדרות.',impSet:'ההגדרות והתוכנית שוחזרו.',
  copied:'הגיבוי הועתק.',copyManual:'לא הצלחתי להעתיק אוטומטית. הגיבוי בתיבה, העתק אותו ידנית.',imported:n=>`שוחזרו ${n} פריטים.`,badBackup:'זה לא נראה כמו גיבוי של האפליקציה.',
  saveFail:'האימונים נשמרים במכשיר הזה בלבד.',cols:['תאריך','אימון','תרגיל','סטים']},
 en:{
@@ -139,6 +141,8 @@ en:{
  target:'Total weight',bar:'Bar weight',lessThanBar:'That is less than the bar.',perSide:'Per side',cantExact:x=>`Can't load exactly: ${x} kg per side missing.`,enterW:'Enter a total weight.',barOnly:'Bar only',
  language:'Language',defRest:'Default rest time',storage:'Where your data is saved',storeCloud:'In your Claude account. Only you can see it.',storeLocal:'On this device only. Save a backup now and then.',
  backup:'Backup and restore',backupP:'Copy the backup and keep it somewhere (for example a message to yourself). To restore, paste it in the box and tap "Restore".',copyB:'Copy backup',pasteB:'Paste a backup here',importB:'Restore from backup',
+ perOk:'Your data is protected: the browser will not delete it on its own, even when the device runs low on space.',perNo:'Your data is not yet protected from automatic clean-up by the browser.',perBtn:'Protect my data',perFail:'The browser did not allow it right now. Installing to the home screen and regular use usually help. Meanwhile, keep a backup.',
+ bkFile:'Download backup file',bkOpen:'Restore from file',bkLast:d=>`Last backup: ${d}`,bkNever:'You have not saved a backup yet.',bkAll:'The backup includes workouts, routines, body weight, your program and settings.',impSet:'Settings and program restored.',
  copied:'Backup copied.',copyManual:'Could not copy automatically. The backup is in the box; copy it by hand.',imported:n=>`Restored ${n} items.`,badBackup:'That does not look like a backup from this app.',
  saveFail:'Workouts are saved on this device only.',cols:['Date','Workout','Exercise','Sets']}
 };

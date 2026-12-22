@@ -649,6 +649,32 @@ function openReminders(){
   <p class="note">${T.remNote}</p>`:`<p class="sub">${T.remNoPlan}</p><button class="pri" data-act="tab" data-t="lib">${T.editPlan}</button>`}`)}
 const gcalLinks=days=>days.map(d=>`<a class="btn ghost" href="${esc(gcalUrl(d))}" target="_blank" rel="noopener"><b>${esc(dayName(d))}</b> ${esc(st.plan[d].map(nm).join(' + '))}</a>`).join('');
 
+/* ---------- backup: everything, with strict checks on restore ---------- */
+const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
+const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang});
+const isNum=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b;
+function cleanSettings(o){const out={};if(!o||typeof o!=='object')return out;
+  if(RESTS.includes(o.rest))out.rest=o.rest;if([20,15,10].includes(o.bar))out.bar=o.bar;
+  for(const k of['prog','tSound','tVib','tNotif','tLock'])if(typeof o[k]==='boolean')out[k]=o[k];
+  if(Array.isArray(o.range)&&RANGES.some(r=>r.join()===o.range.join()))out.range=o.range.slice();
+  if(typeof o.remT==='string'&&/^\d{2}:\d{2}$/.test(o.remT))out.remT=o.remT;
+  if(o.restBy&&typeof o.restBy==='object'){out.restBy={};for(const[k,v]of Object.entries(o.restBy).slice(0,200))if(RESTS.includes(v))out.restBy[String(k).slice(0,80)]=v}
+  if(o.vid&&typeof o.vid==='object'){out.vid={};for(const[k,v]of Object.entries(o.vid).slice(0,200)){const id=ytId(v);if(id)out.vid[String(k).slice(0,80)]=id}}
+  if(o.plan&&typeof o.plan==='object'){out.plan={};for(let d=0;d<7;d++)out.plan[d]=(Array.isArray(o.plan[d])?o.plan[d]:[]).filter(g=>LIB[g]).slice(0,6)}
+  return out}
+function cleanProg(p){if(!p||typeof p!=='object'||!isNum(p.lvl,0,2)||!isNum(p.goal,0,2)||!T.splitN[p.split]||!Array.isArray(p.days))return null;
+  const ex=new Set(ALL_EX()),item=x=>x&&ex.has(x.n)&&RECH[x.k]&&isNum(x.s,1,10)&&/^\d{1,2}(-\d{1,2})?$/.test(String(x.r))&&isNum(x.rest,15,600)?{n:x.n,k:x.k,c:x.c?1:0,s:x.s,r:String(x.r),rest:x.rest}:null;
+  const days=p.days.slice(0,7).map(d=>d&&isNum(d.dow,0,6)&&TPL[d.t]&&Array.isArray(d.A)&&Array.isArray(d.B)?{dow:d.dow,t:d.t,A:d.A.slice(0,12).map(item).filter(Boolean),B:d.B.slice(0,12).map(item).filter(Boolean)}:null).filter(d=>d&&d.A.length&&d.B.length);
+  return days.length?{lvl:p.lvl,goal:p.goal,split:p.split,days,created:isNum(p.created,0,Date.now()+DAY)?p.created:Date.now()}:null}
+function restoreExtra(o){let n=0;const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
+  const pg=cleanProg(o.program);if(pg){prog=pg;saveProg();n++}
+  if(LANGS.some(l=>l.k===o.lang)&&o.lang!==lang){lang=o.lang;ls.set('gym.lang',lang);applyLang()}
+  return n}
+/* persistent storage: ask the browser not to evict our data */
+let perState=null;
+function perBox(ok=perState,failed=false){return ok?`<p class="per ok">${T.perOk}</p>`:`<p class="per">${T.perNo}</p>${failed?`<p class="note">${T.perFail}</p>`:''}<button class="ghost sm" data-act="persist">${T.perBtn}</button>`}
+(async()=>{try{if(!navigator.storage?.persist||inClaude)return;perState=await navigator.storage.persisted();if(!perState){perState=await navigator.storage.persist()}if(mOpen&&$('perbox'))$('perbox').innerHTML=perBox()}catch{}})();
+
 /* ---------- settings ---------- */
 const tgl=(k,label,sub,dis)=>`<button class="tgl" role="switch" id="tg-${k}" aria-checked="${!!st[k]&&!dis}" data-act="setT" data-k="${k}" ${dis?'disabled':''}><span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true"></i></button>`;
 function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</h2><button class="ghost" data-act="close">${T.close}</button></div>
@@ -660,9 +686,10 @@ function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</
   <div class="seg"><button data-act="setProg" data-v="1" aria-pressed="${st.prog}">${T.on}</button><button data-act="setProg" data-v="0" aria-pressed="${!st.prog}">${T.off}</button></div>
   <label class="fl" for="sRange">${T.range}</label><select id="sRange" data-in="sRange">${RANGES.map((r,i)=>`<option value="${i}" ${r.join()===st.range.join()?'selected':''}>${r[0]}–${r[1]} ${T.repsW}</option>`).join('')}</select>
   <h3>${T.remH}</h3><p class="sub">${T.remShort}</p><button class="ghost" data-act="reminders">${T.remBtn}</button>
-  <h3>${T.storage}</h3><p class="sub">${wcol?T.storeCloud:T.storeLocal}</p>
+  <h3>${T.storage}</h3><p class="sub">${wcol?T.storeCloud:T.storeLocal}</p>${wcol||!navigator.storage?.persist?'':`<div id="perbox">${perBox()}</div>`}
   <h3>${T.backup}</h3><p class="sub">${T.backupP}</p>
-  <button class="ghost" data-act="copyB">${T.copyB}</button>
+  <p class="sub">${T.bkAll}</p><p class="bklast">${(t=>t?T.bkLast(esc(fmtD(t))):T.bkNever)(ls.get('gym.lastBk',0))}</p>
+  <div class="row"><button class="ghost" data-act="copyB">${T.copyB}</button><button class="ghost" data-act="bkFile">${T.bkFile}</button><label class="btn ghost" for="bkf">${T.bkOpen}</label><input type="file" id="bkf" accept="application/json,.json,.txt" class="vh"></div>
   <label class="vh" for="bk">${T.pasteB}</label><textarea id="bk" rows="3" placeholder="${T.pasteB}" style="margin-top:10px"></textarea>
   <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`)}
 const cleanW=w=>({id:String(w.id).slice(0,40),name:String(w.name??'').slice(0,80),start:+w.start,end:+w.end||+w.start,
@@ -871,7 +898,9 @@ const ACT={
     saveCur();closeM();render();toast(T.wuAdded);$('ex-'+wuI)?.scrollIntoView({block:'start',behavior:'smooth'})},
   mapMode:(d,el)=>{mapMode=d.m==='week'?'week':'rec';ls.set('gym.map',mapMode);renderKeep(el.id)},
   libGo:d=>{if(LIB[d.g])libG=d.g;ACT.tab({t:'lib'})},
-  copyB:()=>{const data=JSON.stringify({app:'gym-log',v:1,hist,routines,bw});const done=m=>{$('bkmsg').textContent=m};
+  bkFile:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bkData()],{type:'application/json'}));a.download=`tork-backup-${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);bkMark();$('bkmsg').textContent=T.achSaved},
+  persist:async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch{}$('perbox').innerHTML=perBox(ok,!ok)},
+  copyB:()=>{const data=bkData();bkMark();const done=m=>{$('bkmsg').textContent=m};
     try{navigator.clipboard.writeText(data).then(()=>done(T.copied),()=>{$('bk').value=data;$('bk').select();done(T.copyManual)})}catch{$('bk').value=data;$('bk').select();done(T.copyManual)}},
   importB:async()=>{let o;try{o=JSON.parse($('bk').value)}catch{}
     if(!o||o.app!=='gym-log'||!Array.isArray(o.hist)){$('bkmsg').textContent=T.badBackup;return}
@@ -879,7 +908,8 @@ const ACT={
     const rs=(Array.isArray(o.routines)?o.routines:[]).filter(r=>r&&r.id).map(cleanR).filter(r=>!routines.some(x=>x.id===r.id));
     const bs=(Array.isArray(o.bw)?o.bw:[]).filter(x=>x&&x.id&&+x.t&&+x.kg>0&&+x.kg<500).map(x=>({id:String(x.id).slice(0,40),t:+x.t,kg:+x.kg})).filter(x=>!bw.some(b=>b.id===x.id));
     for(const w of ws)await put('w',w);for(const r of rs)await put('r',r);for(const b of bs)await put('b',b);
-    $('bkmsg').textContent=T.imported(ws.length+rs.length+bs.length);$('bk').value='';render()}
+    const extra=restoreExtra(o);
+    const cnt=ws.length+rs.length+bs.length;$('bkmsg').textContent=[cnt||!extra?T.imported(cnt):'',extra?T.impSet:''].filter(Boolean).join(' ');$('bk').value='';render()}
 };
 const IN={
   wname:el=>{cur.name=el.value;saveCur()},
@@ -925,6 +955,8 @@ document.addEventListener('keydown',e=>{
 });
 addEventListener('scroll',()=>document.documentElement.classList.toggle('scrolled',scrollY>6),{passive:true});
 setInterval(()=>{const c=$('wclock');if(c&&cur)c.textContent=clock(Date.now()-cur.start);const g=$('gclk');if(g&&cur&&gmOn)g.textContent=clock(Date.now()-cur.start)},1000);
+document.addEventListener('change',e=>{if(e.target.id!=='bkf')return;const f=e.target.files?.[0];if(!f)return;if(f.size>20e6){$('bkmsg').textContent=T.badBackup;return}
+  f.text().then(t=>{$('bk').value=t;ACT.importB()}).catch(()=>{$('bkmsg').textContent=T.badBackup})});
 /* gym mode: swipe between sets */
 {const g=$('gym');let x0=null,y0=0;g.addEventListener('pointerdown',e=>{if(e.target.closest('input,button'))return;x0=e.clientX;y0=e.clientY});
  g.addEventListener('pointerup',e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)gmGo((dx<0)===(document.dir!=='rtl')?1:-1)});}
