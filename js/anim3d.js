@@ -31,6 +31,8 @@ const X3={
   lateral:{cam:[60,8]},cablelat:{cam:[60,8]},reardelt:{v3:'bend',cam:[55,14]},dbpress:{cam:[58,8]},arnold:{cam:[58,8]}
 };
 
+/* lying or reclining on the back: the 2D patterns lean the torso toward +x, so turn the body face-up */
+for(const k of['bench','incline','decline','pullover','skull','crunch','bicycle','hipthrust'])X3[k]={...X3[k],back:1};
 const X3N={'מתח בסופינציה':{gw:.15,ew:.22,sup:1.5,cam:[-150,8]}};
 const x3of=n=>{const k=DEMO[n][0];return X3N[n]?{...X3[k],...X3N[n]}:X3[k]||{}};
 for(const k in GRIP)X3[k]={...GRIP[k],...X3[k],cam:X3[k]?.cam??GRIP[k].cam};
@@ -94,6 +96,7 @@ function pose3(n,ph){
     o.knR=sideP(j.K,zl);o.anR=sideP(j.A,zl);o.toR=sideP(j.T,zl);
     o.knL=sideP(j.K2,-zl);o.anL=sideP(j.A2,-zl);o.toL=sideP(j.T2,-zl);
     if(pat.an)o.an=pat.an.map(a=>sideP(a,0));
+    if(x.back)for(const k in o)if(o[k]?.isVector3)o[k].z=-o[k].z;
     return o;
   }
   const s3={...s,hy:(s.hy??80)-SHIFT,f:[(s.f||[3,66])[0],(s.f||[3,66])[1]+SHIFT]};
@@ -366,7 +369,7 @@ function apply3(o){
   /* torso frame */
   const up=o.neckB.clone().sub(o.pel).normalize();
   let lat=o.lat?o.lat.clone():V(0,0,1);
-  if(o.x.v3==='lie')lat=V(0,0,-1);
+  if(o.x.v3==='lie'||o.x.back)lat=V(0,0,-1);
   else if(PAT[o.pk]?.v==='front'&&!o.x.v3){lat=perpTo(o.wrR.clone().sub(o.wrL),up);if(lat.lengthSq()<1e-4||lat.z<.2)lat=V(0,0,1)}
   lat=perpTo(lat,up).normalize();const fwd=up.clone().cross(lat).normalize();
   root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat,up,fwd).multiply(F.MmT));
