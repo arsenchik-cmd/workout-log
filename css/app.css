@@ -1680,3 +1680,39 @@ html:not([data-theme=dark]) .stic{color:color-mix(in srgb,var(--c) 70%,#0A0A0C)}
 .xc .xb p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* achievements toggle */
 .achmore{display:block;margin:12px auto 0}
+/* ---------- v44 coach ---------- */
+.coav{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:linear-gradient(150deg,#8b7bff,#5b4bff 55%,#3a2fd6);box-shadow:0 8px 22px -6px rgb(91 75 255/.6),inset 0 1px 0 rgb(255 255 255/.4)}
+.coav svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.coav.lg{width:54px;height:54px;border-radius:18px}.coav.lg svg{width:28px;height:28px}
+.coav.sm{width:30px;height:30px;border-radius:10px}.coav.sm svg{width:17px;height:17px}
+.cocta{position:relative;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin:4px 0 12px;padding:14px 16px;min-height:84px;text-align:start;border-radius:22px;
+ background:var(--gbg,var(--surface)),var(--gfill,transparent);box-shadow:inset 0 0 0 1px rgb(124 108 255/.45),0 0 24px -10px rgb(124 108 255/.6),var(--gsh,var(--sh1));color:var(--ink)}
+.cocta span{display:grid;gap:2px;min-width:0}.cocta .colab{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9d90ff}
+.cocta b{font-size:16.5px;font-weight:800}.cocta em{font-style:normal;font-size:13px;color:var(--mute);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(prefers-color-scheme:light){.cocta .colab{color:#5b4bff}}
+.cobrief{display:flex;gap:14px;align-items:flex-start;margin:6px 0 8px;padding:16px;border-radius:22px;background:linear-gradient(160deg,rgb(124 108 255/.16),rgb(124 108 255/.04));box-shadow:inset 0 0 0 1px rgb(124 108 255/.35)}
+.cobrief>div{min-width:0;flex:1}.cobrief small{display:block;color:var(--mute);font-size:12.5px}.cobrief b{display:block;font-size:19px;margin:2px 0 6px}.cobrief p{margin:0;line-height:1.55;font-size:14.5px}
+.coact{margin-top:12px;gap:8px;flex-wrap:wrap}.coact button{min-height:42px}
+.coh3{margin:22px 0 8px}
+.coplan{list-style:none;margin:0;padding:0;border-radius:18px;overflow:hidden;background:var(--gbg,var(--surface));box-shadow:inset 0 0 0 1px var(--gedge,rgb(255 255 255/.08))}
+.coplan li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-top:1px solid rgb(127 127 127/.14)}
+.coplan li:first-child{border-top:0}.coplan span{display:grid;gap:2px;min-width:0}.coplan b{font-size:15px}.coplan small{font-size:12.5px;color:var(--mute);line-height:1.4}
+.coplan em{flex:none;font-style:normal;font-weight:800;font-size:16px;padding:6px 10px;border-radius:11px;background:rgb(127 127 127/.12)}
+.coplan em.k-up,.coplan em.k-easy{color:#3DDC97;background:rgb(61 220 151/.13)}.coplan em.k-reps{color:var(--cyan);background:rgb(30 167 255/.12)}.coplan em.k-hold{color:#f5b041;background:rgb(245 176 65/.13)}.coplan em.k-deload{color:#9d90ff;background:rgb(124 108 255/.14)}
+.coins{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.coins li{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border-radius:18px;background:var(--gbg,var(--surface));box-shadow:inset 0 0 0 1px var(--gedge,rgb(255 255 255/.08))}
+.coins li>div{min-width:0}.coins b{display:block;font-size:15px}.coins p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}.coins .ghost{margin-top:8px}
+.coic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px}
+.coic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.coic.win{color:#f5b041;background:rgb(245 176 65/.14)}.coic.warn{color:#ff6b6b;background:rgb(255 107 107/.13)}.coic.tip{color:var(--cyan);background:rgb(30 167 255/.13)}
+.cofaq{display:grid;gap:8px}
+.cofaq details{border-radius:16px;background:var(--gbg,var(--surface));box-shadow:inset 0 0 0 1px var(--gedge,rgb(255 255 255/.08));overflow:hidden}
+.cofaq summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:700;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cofaq summary::-webkit-details-marker{display:none}
+.cofaq summary::after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);opacity:.55;transition:transform .2s}
+.cofaq details[open] summary::after{transform:rotate(-135deg)}
+.cofaq p{margin:0;padding:0 16px 14px;font-size:14px;line-height:1.6;color:var(--mute)}
+.conote{margin-top:16px;text-align:center}
+.coafter{display:flex;gap:10px;align-items:center;margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:rgb(124 108 255/.12);font-size:14px;line-height:1.45}
+.coplan em.k-new{font-size:12.5px;color:#9d90ff;background:rgb(124 108 255/.14)}
+@media(prefers-color-scheme:light){.coins li,.cofaq details,.coplan{background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.06),inset 0 0 0 1px rgb(0 0 0/.07)}}

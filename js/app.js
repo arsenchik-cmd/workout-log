@@ -165,7 +165,7 @@ function viewStart(){
   return `<h2 class="vh">${T.today}</h2>${syBanner()}${dash(S,wk)}
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
-   ${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}${phBanner()}
+   ${coCard()}${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}${phBanner()}
    ${last?'':`<p class="sub">${T.firstTime}</p>`}
    <div class="qrow">${last&&!/repeat/.test(S.act)?`<button class="ghost" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeatBtn}</b><span>${esc(nm(last.name))} · ${esc(fmtS(last.start))}</span></button>`:''}${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank"><b>${T.blank}</b><span>${T.blankSub}</span></button>`}</div></div></section>
   <h3>${T.myRoutines}</h3>
@@ -392,7 +392,7 @@ function renderKeep(focusId){const a=focusId||document.activeElement?.id;render(
 /* ---------- phone back button / back gesture closes the open sheet or gym mode instead of leaving the app ---------- */
 const navOK=!inClaude&&!!history.pushState;let navSkip=0,navStack=[];
 /* ---------- side navigation drawer ---------- */
-const NI={now:'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',lib:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',hist:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',stats:'M5 20V11M12 20V4M19 20v-7',
+const NI={coach:'M5 18.5V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-4 2.5zM9 9.5h6M9 12.5h4',now:'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',lib:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',hist:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',stats:'M5 20V11M12 20V4M19 20v-7',
   random:'M4 4h16v16H4zM8.5 8.5h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01M12 12h.01',prog:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4M8 14h3M8 17h6',wk:'M4 20h16M7 16v-4M12 16V7M17 16v-6',
   rm:'M5 3h14v18H5zM8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8',ach:'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6',
   ms:'M3 12a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 12v3c0 2.2 4 4 9 4s9-1.8 9-4v-3M7 15v2M12 16v2M17 15v2',bw:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8.5 10a4.5 4.5 0 0 1 7 0M12 10l1.5-2',
@@ -408,7 +408,7 @@ function navHTML(){
   <p class="nvl">${T.nvTools}</p>
   <button class="nvlost" data-act="navGo" data-go="random"><i class="nvic">${nIco('random')}</i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span></button>
   <div class="nvduo"><button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button><button class="nvcd nvst" data-act="navGo" data-go="stretch">${stIco('post')}<span><b>${T.stH}</b><small>${T.stNavSub}</small></span></button></div>
-  <div class="nvgrid">${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}${tile('ph',T.phH)}</div>
+  <div class="nvgrid">${tile('coach',T.coH)}${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}${tile('ph',T.phH)}</div>
   ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
   <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
 let navAway=false;
@@ -419,7 +419,7 @@ function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove
 function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),hist:()=>ACT.tab({t:'hist'}),stats:()=>ACT.tab({t:'stats'}),
     random:()=>ACT.random(),cardio:()=>openCd(),stretch:()=>openStHub(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
-    ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),ph:()=>openPh(),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
+    ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),ph:()=>openPh(),coach:()=>openCoach(),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
 /* ---------- screen transitions ---------- */
@@ -1359,6 +1359,69 @@ const SY_ACT={
   syOut:()=>ask(T.syOutQ,T.syOutP,T.syOut,async()=>{try{const a=await syLoadSdk();await a.signOut()}catch{}sy={uid:'',email:'',name:'',last:'',snap:{},kvU:{},phUp:{},at:0};sySave();render()})};
 if(syOK()&&sy.uid)syLoadSdk().catch(()=>{});
 
+/* ---------- coach: offline and rule-based. Reads history, recovery and the plan, and says a few specific things ---------- */
+const CO_MAJ=['ch','lt','ub','sd','qd','hm','gl','tr','bi'];
+const coSg=n=>{const o=st.prog;st.prog=true;try{return suggest(n)}finally{st.prog=o}};
+const coRm=(e)=>Math.max(0,...doneSets(e).map(s=>e1rm(+s.w||0,+s.r)));
+function coSets(days){const t=Date.now()-days*DAY,m=muscleLoad(hist.filter(w=>w.start>t&&!w.dl));for(const k in m)m[k]=Math.round(m[k]*7/days);return m}
+function coSeries(n,days=56){const t=Date.now()-days*DAY;return hist.filter(w=>w.start>t&&!w.dl).slice().reverse().map(w=>{const e=w.ex.find(x=>x.name===n);return e?coRm(e):0}).filter(Boolean)}
+function coStalls(){return [...new Set(hist.slice(0,24).flatMap(w=>w.ex.map(e=>e.name)))].map(n=>{const s=coSeries(n);if(s.length<4)return null;const b=Math.max(...s.slice(0,-3)),r=Math.max(...s.slice(-3));return r<=b?{n,b,r}:null}).filter(Boolean)}
+function coPRs(days=10){const t=Date.now()-days*DAY,out=[];
+  for(const n of new Set(hist.filter(w=>w.start>t).flatMap(w=>w.ex.map(e=>e.name)))){const rm=ws=>Math.max(0,...ws.flatMap(w=>w.ex.filter(e=>e.name===n).map(coRm)));
+    const b=rm(hist.filter(w=>w.start<=t)),a=rm(hist.filter(w=>w.start>t));if(b&&a>b)out.push({n,a,b})}
+  return out.sort((x,y)=>(y.a-y.b)/y.b-(x.a-x.b)/x.b)}
+function coCtx(){const s14=coSets(14),bw0=bw[0]?.kg,wk4=[1,2,3,4].map(i=>hist.filter(w=>weekStart(w.start)===weekStart(Date.now()-i*7*DAY)).length),act=wk4.filter(Boolean).length;
+  const old=bw.find(x=>x.t<Date.now()-25*DAY);
+  return{s14,bw:bw0,plo:bw0?Math.round(bw0*1.6):0,phi:bw0?Math.round(bw0*2.2):0,pm:bw0?Math.round(bw0*1.9/4/5)*5:0,
+    sets:CO_MAJ.filter(k=>s14[k]).map(k=>`${mn(k)} ${s14[k]}`).join(' · '),stalls:coStalls().slice(0,3).map(x=>nm(x.n)).join(', '),
+    rest:clock(st.rest*1e3),freq:act?num(wk4.reduce((a,b)=>a+b,0)/4,1):'',bwT:bw0&&old?`${num(old.kg,1)} → ${num(bw0,1)} ${T.kg}`:''}}
+function coBrief(){const S=sessInfo(),now=Date.now(),last=hist[0],today=last&&dayKey(last.start)===dayKey(now);
+  const{r}=recovery(),ks=Object.keys(r),avg=Math.round(ks.reduce((a,k)=>a+r[k],0)/ks.length);
+  const go=`<button class="pri" ${S.act}>${T.coStart}</button>`,stb=`<button class="ghost" data-act="stGo" data-r="${today?'post':'full'}">${T.coStretch}</button>`;
+  if(!hist.length)return{...T.coB_new,a:`<button class="pri" data-act="random">${T.rnH}</button>`,k:'new'};
+  if(today)return{...T.coB_done,a:stb,k:'done'};
+  if(dlCheck().rec)return{...T.coB_dl,a:`<button class="pri" data-act="dlStart">${T.coDl}</button>`,k:'dl'};
+  const days=Math.floor((now-last.start)/DAY);
+  if(days>=6)return{...T.coB_back(days),a:go,k:'back'};
+  if(S.warn){const gs=Object.keys(LIB).filter(g=>MUS[g]).map(g=>[g,grpReady(r,g)]).sort((a,b)=>b[1]-a[1]),alt=gs[0];
+    const tg=(st.plan[new Date().getDay()]||[]).filter(g=>MUS[g]).map(g=>[g,grpReady(r,g)]).sort((a,b)=>a[1]-b[1])[0];
+    if(tg&&alt&&alt[0]!==tg[0])return{...T.coB_tired(nm(tg[0]),tg[1],nm(alt[0])),a:`<button class="pri" data-act="libGo" data-g="${esc(alt[0])}">${T.coSwap(nm(alt[0]))}</button>${go.replace('class="pri"','class="ghost"')}`,k:'tired'}}
+  if(!S.ex.length||S.t===T.hFree)return{...T.coB_rest,a:stb+`<button class="ghost" data-act="cdOpen">${T.cdH}</button>`,k:'rest'};
+  return{...T.coB_go(esc(S.t),avg),a:go,k:'go'}}
+function coPlan(){const S=sessInfo();if(!S.ex.length||!hist.length)return'';
+  const rows=S.ex.slice(0,8).map(n=>{const p=prevMap[n],g=p&&coSg(n);
+    if(!p)return `<li class="new"><span><b>${esc(nm(n))}</b><small>${T.coNew}</small></span><em class="k-new">${T.coNewTag}</em></li>`;
+    const W=Math.max(...p.map(s=>+s.w||0)),top=p.find(s=>(+s.w||0)===W)||p[0];
+    return `<li><span><b>${esc(nm(n))}</b><small>${T.coLast} <bdi dir="ltr">${esc(first(top.w,'0'))}×${esc(top.r)}</bdi> · ${T.coWhy[g?.k]||''}</small></span><em class="k-${g?.k||''}"><bdi dir="ltr">${g?`${g.w?esc(g.w)+'×':''}${esc(g.r)}`:'—'}</bdi></em></li>`}).join('');
+  return `<h3 class="coh3">${T.coPlanH}</h3><p class="note">${dlCheck().rec&&!isDeload()?T.coPlanDl:T.coPlanP(st.range[0],st.range[1])}</p><ul class="coplan">${rows}</ul>`}
+function coInsights(){const out=[],now=Date.now();if(hist.length<3)return out;
+  const prs=coPRs();if(prs[0])out.push({k:'win',...T.coI_pr(esc(nm(prs[0].n)),num(prs[0].a),num(prs[0].b))});
+  const stl=coStalls();for(const x of stl.slice(0,2))out.push({k:'warn',...T.coI_stall(esc(nm(x.n)))});
+  const s=coSets(14),seen=coSets(28);
+  const low=CO_MAJ.filter(k=>seen[k]>=2&&s[k]<8&&['ch','lt','qd','hm','sd'].includes(k)).sort((a,b)=>s[a]-s[b])[0];if(low)out.push({k:'tip',...T.coI_low(esc(mn(low)),s[low])});
+  const high=CO_MAJ.filter(k=>s[k]>22).sort((a,b)=>s[b]-s[a])[0];if(high)out.push({k:'warn',...T.coI_high(esc(mn(high)),s[high])});
+  const m=coSets(28),push=Math.round((m.ch||0)+(m.fd||0)),pull=Math.round((m.lt||0)+(m.ub||0));if(push>=8&&push>pull*1.5)out.push({k:'tip',...T.coI_bal(push,pull)});
+  if((m.qd||0)>=8&&(m.qd||0)>(m.hm||0)*2)out.push({k:'tip',...T.coI_ham(Math.round(m.qd),Math.round(m.hm||0))});
+  const sk=streak();if(sk>=3)out.push({k:'win',...T.coI_streak(sk)});
+  if(cardio.length){const cm=cdWeekMin(weekStart(now));if(cm<150)out.push({k:'tip',...T.coI_cd(cm)})}
+  if(!stLog.some(x=>x.t>now-7*DAY)&&hist.filter(w=>w.start>now-7*DAY).length>=2)out.push({k:'tip',...T.coI_st,a:`<button class="ghost sm" data-act="stGo" data-r="post">${T.coStretch}</button>`});
+  if(bw[0])out.push({k:'tip',...T.coI_prot(Math.round(bw[0].kg*1.6),Math.round(bw[0].kg*2.2))});
+  return out.slice(0,6)}
+const CO_IC={win:'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',warn:'M12 4l9 16H3zM12 10v4M12 17v.5',tip:'M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.6.5-1 1.2-1 2.1H9.5c0-.9-.4-1.6-1-2.1A6 6 0 0 1 12 3z'};
+const coIco=k=>`<i class="coic ${k}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${CO_IC[k]}"/></svg></i>`;
+const coAv=(cls='')=>`<i class="coav ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 18.5V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-4 2.5zM9 9.5h6M9 12.5h4"/></svg></i>`;
+function coCard(){const b=coBrief();return `<button class="cocta" data-act="coach">${coAv()}<span><small class="colab">${T.coH}</small><b>${b.h}</b><em>${b.p}</em></span><i class="lchev" aria-hidden="true"></i></button>`}
+function openCoach(){const b=coBrief(),ins=coInsights(),c=coCtx(),hr=new Date().getHours();
+  openM(`<div class="row"><h2 class="grow">${T.coH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <div class="cobrief k-${b.k}">${coAv('lg')}<div><small>${T.coHi[hr<12?0:hr<18?1:2]}</small><b>${b.h}</b><p>${b.p}</p><div class="row coact">${b.a}</div></div></div>
+  ${coPlan()}
+  <h3 class="coh3">${T.coInsH}</h3>${ins.length?`<ul class="coins">${ins.map(x=>`<li class="${x.k}">${coIco(x.k)}<div><b>${x.t}</b><p>${x.p}</p>${x.a||''}</div></li>`).join('')}</ul>`:`<p class="sub">${T.coI_none}</p>`}
+  <h3 class="coh3">${T.coAskH}</h3><div class="cofaq">${T.coQ.map(([q,f],i)=>`<details><summary>${q}</summary><p>${f(c)}</p></details>`).join('')}</div>
+  <p class="note conote">${T.coNote}</p>`)}
+function coAfter(w){const prev=hist.find(x=>x.id!==w.id&&x.name===w.name&&!x.dl);if(!prev||w.dl)return'';const a=vol(w),b=vol(prev);if(!a||!b)return'';
+  const d=Math.round((a/b-1)*100),best=w.ex.map(e=>{const p=prev.ex.find(x=>x.name===e.name);return p?[e.name,coRm(e)-coRm(p)]:null}).filter(x=>x&&x[1]>0).sort((x,y)=>y[1]-x[1])[0];
+  const t=d>=3?T.coA_up(d):d<=-40?'':d<=-10?T.coA_down(-d):T.coA_same;if(!t&&!best)return'';return `<p class="coafter">${coAv('sm')}<span>${t}${best?(t?' ':'')+T.coA_best(esc(nm(best[0]))):''}</span></p>`}
+
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
 const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio,stretch:stLog});
@@ -1489,7 +1552,7 @@ async function finishNow(){
   const fresh=achState().filter(a=>a.lv&&a.ats[a.lv-1]===w.end).map(a=>[a,a.lv]);
   openM(`<h2>${T.wellDone}</h2><p class="sub">${esc(nm(w.name))} · ${esc(fmtD(w.start))}</p>
   <div class="sumgrid">${heatFig(muscleLoad([w]),'big')}<div><div class="kpis">${kpi(fmtDur(w.end-w.start),T.kDur)}${kpi(nSets(w),T.kSets)}${kpi(num(vol(w),0),T.kVol+' ('+T.kg+')')}</div>
-  ${fresh.length?`<div class="newach">${confetti()}<h3>${T.achNew}</h3><div class="nag">${fresh.map(([a,l],i)=>`<button class="na" data-act="ach" data-k="${a.k}" style="--d:${i*120}ms">${medal(a,l,'pop')}<b>${T.achN[a.k]}</b><span style="color:${TIER[l-1]}">${T.achTiers[l-1]}</span></button>`).join('')}</div></div>`:''}
+  ${coAfter(w)}${fresh.length?`<div class="newach">${confetti()}<h3>${T.achNew}</h3><div class="nag">${fresh.map(([a,l],i)=>`<button class="na" data-act="ach" data-k="${a.k}" style="--d:${i*120}ms">${medal(a,l,'pop')}<b>${T.achN[a.k]}</b><span style="color:${TIER[l-1]}">${T.achTiers[l-1]}</span></button>`).join('')}</div></div>`:''}
   ${prs.length?`<h3>${T.newPRs}</h3><ul class="prs">${prs.map(p=>`<li><b>${esc(nm(p.n))}</b><span>${p.k}: <strong>${num(p.v)} ${T.kg}</strong> (${T.before} ${num(p.a)})</span></li>`).join('')}</ul>`:''}</div></div>
   <button class="stsug" data-act="stGo" data-r="post">${stIco('post')}<span><b>${T.stSug}</b><small>${T.stSugP(stMin('post'))}</small></span><i class="cdplay" aria-hidden="true"></i></button>
   <div class="row"><button class="ghost" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="pri" data-act="close">${T.close}</button></div>`);
@@ -1503,6 +1566,7 @@ const ACT={
   ...ST_ACT,
   ...PH_ACT,
   ...SY_ACT,
+  coach:()=>openCoach(),
   achAll:()=>{achAll=!achAll;const y=scrollY;render();scrollTo(0,y)},
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
