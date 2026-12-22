@@ -961,3 +961,63 @@ label.btn:focus-within{outline:2px solid var(--acc-ink);outline-offset:2px}
 .dlnote b{color:#3B82F6;margin-inline-end:6px}
 .pgdl{margin:14px 0 4px}
 .frow{scroll-margin-bottom:150px}
+/* ==========================================================================
+   Glow: anything selected or switched on lights up in volt, and every tap
+   flashes the same light, so the state reads at a glance in the gym.
+   ========================================================================== */
+:root{
+  --glow:0 0 0 1.5px rgb(212 255 0/.95),0 0 14px 1px rgb(212 255 0/.5),0 0 34px 4px rgb(212 255 0/.22);
+  --glow-sm:0 0 0 1.5px rgb(212 255 0/.9),0 0 10px rgb(212 255 0/.45);
+  --glow-fill:0 0 16px 1px rgb(212 255 0/.55),0 0 38px 6px rgb(212 255 0/.24);
+}
+@media (prefers-color-scheme:light){:root{
+  --glow:0 0 0 2px #0A0A0C,0 0 14px 2px rgb(184 228 0/.85),0 0 30px 6px rgb(184 228 0/.35);
+  --glow-sm:0 0 0 2px #0A0A0C,0 0 10px 1px rgb(184 228 0/.75);
+  --glow-fill:0 0 0 1.5px rgb(10 10 12/.9),0 0 16px 2px rgb(184 228 0/.8),0 0 34px 6px rgb(184 228 0/.32);
+}}
+:root[data-theme=light]{--glow:0 0 0 2px #0A0A0C,0 0 14px 2px rgb(184 228 0/.85),0 0 30px 6px rgb(184 228 0/.35);--glow-sm:0 0 0 2px #0A0A0C,0 0 10px 1px rgb(184 228 0/.75);--glow-fill:0 0 0 1.5px rgb(10 10 12/.9),0 0 16px 2px rgb(184 228 0/.8),0 0 34px 6px rgb(184 228 0/.32)}
+:root[data-theme=dark]{--glow:0 0 0 1.5px rgb(212 255 0/.95),0 0 14px 1px rgb(212 255 0/.5),0 0 34px 4px rgb(212 255 0/.22);--glow-sm:0 0 0 1.5px rgb(212 255 0/.9),0 0 10px rgb(212 255 0/.45);--glow-fill:0 0 16px 1px rgb(212 255 0/.55),0 0 38px 6px rgb(212 255 0/.24)}
+
+/* selected options: segments, chips, day pickers, levels, muscle tabs */
+.seg button[aria-pressed=true]{background:var(--volt);color:var(--on-volt);font-weight:800;box-shadow:var(--glow-fill)}
+.seg{overflow:visible}
+.chips button[aria-pressed=true]{box-shadow:var(--glow-fill)}
+.gtabs button[aria-selected=true]{box-shadow:var(--glow)}
+.day[aria-pressed=true]{box-shadow:var(--glow)}
+.lvsel button[aria-pressed=true]{box-shadow:var(--glow)}
+.feel button[aria-pressed=true]{box-shadow:var(--glow-sm)}
+.feel .f1[aria-pressed=true]{box-shadow:0 0 0 2px #22C55E,0 0 14px rgb(34 197 94/.55)}
+.feel .f2[aria-pressed=true]{box-shadow:0 0 0 2px #EAB308,0 0 14px rgb(234 179 8/.55)}
+.feel .f3[aria-pressed=true]{box-shadow:0 0 0 2px #EF4444,0 0 14px rgb(239 68 68/.55)}
+#dslow[aria-pressed=true]{background:var(--volt);color:var(--on-volt);box-shadow:var(--glow-fill)}
+/* switched on */
+.tgl[aria-checked=true] i{box-shadow:0 0 12px 1px rgb(212 255 0/.6),0 0 26px 3px rgb(212 255 0/.22)}
+/* the done tick on a finished set */
+.sets tr.done .chk{box-shadow:var(--glow-fill)}
+.gdone.on{box-shadow:inset 0 0 0 1.5px rgb(212 255 0/.8),0 0 18px rgb(212 255 0/.3)}
+/* the active tab in the bottom bar */
+.tabs button[aria-selected=true]{box-shadow:0 0 18px -2px rgb(212 255 0/.45)}
+/* language menu: current language */
+.menu button[aria-checked=true]{box-shadow:inset 0 0 0 1.5px rgb(212 255 0/.55)}
+
+/* every tap flashes */
+button:active:not(:disabled),a.btn:active,label.btn:active{box-shadow:var(--glow-sm)}
+.pri:active:not(:disabled),.gdone:active:not(:disabled),.lostcta:active,.wkgo:active,.tctl .go:active,#tskip:active{box-shadow:var(--glow-fill)}
+.x:active:not(:disabled),.icon:active:not(:disabled),.add:active:not(:disabled),.fdot:active{box-shadow:none}
+@media (prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
+
+/* random focus: four options in a 2×2 grid */
+.seg.s4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:420px}
+
+/* exercise card: last time and today's target, full width */
+.exmeta{display:grid;gap:8px;margin:12px 0 4px}
+.exmeta .prev{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0;font-size:13.5px}
+.exmeta .prev small,.exmeta .sug small{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.01em}
+.exmeta .prev bdi{color:var(--ink2);font-variant-numeric:tabular-nums}
+.exmeta .sug{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font-weight:600}
+.exmeta .sug b{font-size:17px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.exmeta .sug em{font-style:normal;font-size:13px;color:var(--mute);flex-basis:100%}
+.exmeta .sug::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.exmeta .sug.up{background:color-mix(in srgb,var(--ok) 10%,var(--surface2))}.exmeta .sug.up::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}.exmeta .sug.up em{color:var(--ok)}
+.exmeta .sug.hold{background:color-mix(in srgb,var(--warn) 10%,var(--surface2))}.exmeta .sug.hold::before{background:var(--warn)}.exmeta .sug.hold em{color:var(--warn)}
+.exmeta .sug.dl{background:color-mix(in srgb,#3B82F6 10%,var(--surface2))}.exmeta .sug.dl::before{background:#3B82F6}.exmeta .sug.dl em{color:#3B82F6}

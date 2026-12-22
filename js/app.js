@@ -209,12 +209,13 @@ function viewLib(){
   <div class="week">${[0,1,2,3,4,5,6].map(d=>`<button id="pd-${d}" class="day${d===today?' tdy':''}" data-act="planDay" data-d="${d}" aria-pressed="${d===planDay}"><b>${esc(dayName(d))}${d===today?` · ${T.todayIs}`:''}</b><span>${(st.plan[d]||[]).length?st.plan[d].map(g=>esc(nm(g))).join(' + '):T.restDay}</span></button>`).join('')}</div>
   <div class="chips">${G.map((g,i)=>`<button id="pc-${i}" data-act="planTog" data-g="${esc(g)}" aria-pressed="${pd.includes(g)}">${esc(nm(g))}</button>`).join('')}</div>`;
 }
-const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'||g.k==='easy'?' up':g.k==='hold'?' hold':g.k==='deload'?' dl':''}">${T.sugL} <bdi dir="ltr">${g.w?esc(g.w)+'×':''}${esc(g.r)}</bdi> · ${T['sug_'+g.k]}</span>`:''};
+const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'||g.k==='easy'?' up':g.k==='hold'?' hold':g.k==='deload'?' dl':''}"><small>${T.sugL.replace(/[:：]\s*$/,'')}</small><b><bdi dir="ltr">${g.w?esc(g.w)+' × ':''}${esc(g.r)}</bdi></b><em>${T['sug_'+g.k]}</em></span>`:''};
 function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
-  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}${sugLine(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
+  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
   <button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button></div>
+  ${p||suggest(e.name)?`<div class="exmeta">${p?`<span class="prev"><small>${T.prevL.replace(/[:：]\s*$/,'')}</small><bdi dir="ltr">${p.map(sx).join(' · ')}</bdi></span>`:''}${sugLine(e.name)}</div>`:''}
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
   <table class="sets"><thead><tr><th>${T.set}</th><th>${T.weight}</th><th>${T.reps}</th><th><span class="vh">${T.done}</span></th><th></th></tr></thead><tbody>
   ${e.sets.map((s,j)=>{const h=ph(e,j),pr=!s.wu&&s.done&&b&&(+s.w>b.w||e1rm(+s.w,+s.r)>b.rm),L=setLab(e,j);
@@ -483,7 +484,7 @@ function rnGen(){const lvl=prog?.lvl??rnD.lvl,cnt={30:4,45:5,60:6}[rnD.m]||5;let
 function rnOut(){return `<div class="rnhead"><b>${T.split[rnD.type]}</b>${rnD.why?`<span>${esc(rnD.why)}</span>`:''}</div>
   <ol class="pexl rnl">${rnD.list.map((x,k)=>exRow(x,'').replace('<li class="pex">',`<li class="pex" style="--d:${k*60}ms">`)).join('')}</ol>`}
 function openRandom(){rnGen();openM(`<div class="row"><h2 class="grow">${T.rnH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.rnP}</p>
-  <span class="fl">${T.rnFocus}</span><div class="seg wrap">${T.rnFoci.map((f,i)=>`<button id="rf-${i}" data-act="rnSet" data-f="f" data-v="${i}" aria-pressed="${rnD.f===i}">${f}</button>`).join('')}</div>
+  <span class="fl">${T.rnFocus}</span><div class="seg wrap s4">${T.rnFoci.map((f,i)=>`<button id="rf-${i}" data-act="rnSet" data-f="f" data-v="${i}" aria-pressed="${rnD.f===i}">${f}</button>`).join('')}</div>
   <span class="fl">${T.rnLen}</span><div class="seg">${[30,45,60].map(m=>`<button id="rm-${m}" data-act="rnSet" data-f="m" data-v="${m}" aria-pressed="${rnD.m===m}">${T.rnMin(m)}</button>`).join('')}</div>
   <div id="rno">${rnOut()}</div>
   <div class="row rnbtns"><button class="ghost dice" data-act="rnShuffle">${T.rnShuffle}</button><button class="pri grow" data-act="rnGo">${T.rnGo}</button></div>`)}
@@ -658,7 +659,7 @@ const gcalLinks=days=>days.map(d=>`<a class="btn ghost" href="${esc(gcalUrl(d))}
 
 /* ---------- how the set felt (1 easy, 2 good, 3 very hard) ---------- */
 let fq=null;
-const feelBtns=(i,j,f,ctx)=>`<div class="feel ${ctx}" role="group" aria-label="${T.fQ}"><span>${T.fQ}</span><div>${[1,2,3].map(v=>`<button class="f${v}" data-act="feel" data-i="${i}" data-j="${j}" data-v="${v}" aria-pressed="${f===v}"><i></i>${T.fN[v-1]}</button>`).join('')}</div></div>`;
+const feelBtns=(i,j,f,ctx)=>`<div class="feel ${ctx}" role="group" aria-label="${T.fQ}"><span>${T.fQ}</span><div>${[1,2,3].map(v=>`<button class="f${v}" data-act="feel" data-i="${i}" data-j="${j}" data-v="${v}" aria-pressed="${f===v}" aria-label="${T.fN[v-1]}"><i></i>${(ctx==='big'?T.fN:T.fShort)[v-1]}</button>`).join('')}</div></div>`;
 /* ---------- deload: a lighter week, either every 4th program week or when fatigue builds up ---------- */
 const progWeekN=()=>prog?Math.floor((weekStart(Date.now())-weekStart(prog.created))/(7*DAY))+1:0;
 function isDeload(){const cw=weekStart(Date.now());if(st.dlOff===cw)return false;return st.dlW===cw||!!(prog&&prog.dl!==false&&progWeekN()%4===0)}
@@ -680,7 +681,7 @@ const exG=n=>{for(const g in LIB)if(LIB[g].includes(n))return g;const m=MUS[n];i
 const volF=v=>v>=1e4?num(v/1000,1)+' '+T.ton:num(v,0)+' '+T.kg;
 const wkSets=W=>W.reduce((a,w)=>a+w.ex.reduce((b,e)=>b+doneSets(e).length,0),0);
 const wkTime=W=>W.reduce((a,w)=>{const d=(w.end||0)-w.start;return a+(d>0&&d<6*36e5?d:0)},0);
-const wkRange=(ws,we)=>{const o={day:'numeric',month:'short'};return `${new Date(ws).toLocaleDateString(loc(),o)} – ${new Date(we-1).toLocaleDateString(loc(),o)}`};
+const wkRange=(ws,we)=>{const o={day:'numeric',month:'short'},f=t=>new Date(t).toLocaleDateString(loc(),o).replace(/ /g,'\u00a0');return `${f(ws)} – ${f(we-1)}`};
 function weekRep(ws){
   const we=weekStart(ws+7.5*DAY),pws=weekStart(ws-1),live=Date.now()<we,pe=live?Math.min(ws,pws+(Date.now()-ws)):ws,W=hist.filter(w=>w.start>=ws&&w.start<we),P=hist.filter(w=>w.start>=pws&&w.start<pe);
   const before={},inW={},top={};
@@ -733,9 +734,9 @@ const ringSVG=f=>{const C=2*Math.PI*40;return `<svg class="ring" viewBox="0 0 10
 /* compact card for the stats tab, and a one-time banner on the home screen early in the week */
 function wkCard(){const cw=weekStart(Date.now()),R=weekRep(cw);
   return `<button class="wkcard" data-act="wk" data-w="${cw}"><div><span class="eyebrow">${T.wkH} · ${esc(wkRange(R.ws,R.we))}</span>
-   <b>${T.ringOf(R.n,R.goal)}</b><small>${volF(R.v)} · ${R.sets} ${T.wkSets} · ${R.prs.length} ${T.wkPRs}</small></div><span class="wkgo">${T.wkOpen}</span></button>`}
+   <b>${T.ringOf(R.n,R.goal)}</b><small>${volF(R.v)} · ${R.sets} ${T.wkSets.toLocaleLowerCase(loc())} · ${R.prs.length} ${T.wkPRs.toLocaleLowerCase(loc())}</small></div><span class="wkgo">${T.wkOpen}</span></button>`}
 function wkBanner(){const lw=weekStart(weekStart(Date.now())-1);if(new Date().getDay()>2||ls.get('gym.wkSeen',0)>=lw||!hist.some(w=>w.start>=lw&&w.start<weekStart(Date.now())))return'';
-  const R=weekRep(lw);return `<button class="wkban" data-act="wk" data-w="${lw}"><i class="wkic" aria-hidden="true"></i><span><b>${T.wkReady}</b><small>${T.ringOf(R.n,R.goal)} · ${volF(R.v)}${R.prs.length?` · ${R.prs.length} ${T.wkPRs}`:''}</small></span><i class="lchev" aria-hidden="true"></i></button>`}
+  const R=weekRep(lw);return `<button class="wkban" data-act="wk" data-w="${lw}"><i class="wkic" aria-hidden="true"></i><span><b>${T.wkReady}</b><small>${T.ringOf(R.n,R.goal)} · ${volF(R.v)}${R.prs.length?` · ${R.prs.length} ${T.wkPRs.toLocaleLowerCase(loc())}`:''}</small></span><i class="lchev" aria-hidden="true"></i></button>`}
 async function wkShare(){const R=weekRep(wkWs);if(!R.n)return;
   const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d'),F=(w,sz)=>`${w} ${sz}px -apple-system,BlinkMacSystemFont,"Segoe UI",Heebo,Roboto,Arial,sans-serif`,rtl=document.dir==='rtl';
   g.fillStyle='#0A0A0C';g.fillRect(0,0,1080,1350);const rg=g.createRadialGradient(540,430,40,540,430,640);rg.addColorStop(0,'#D4FF0033');rg.addColorStop(1,'#0A0A0C00');g.fillStyle=rg;g.fillRect(0,0,1080,1350);
