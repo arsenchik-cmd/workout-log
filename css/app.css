@@ -39,6 +39,7 @@ nav button{flex:none}
 nav button{background:transparent;color:#fff;border-radius:10px 10px 0 0;opacity:.85;padding:0 14px}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
 @media(max-width:620px){.bar-art{display:none}}
+@media(max-width:440px){h1{font-size:26px;white-space:nowrap}.hbtn{padding:0 12px;font-size:15px}}
 main{max-width:960px;margin:auto;padding:22px max(5vw,16px)}
 
 /* figures */
