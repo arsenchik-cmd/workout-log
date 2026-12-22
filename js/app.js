@@ -162,7 +162,7 @@ function viewStart(){
   const now=Date.now(),wk=hist.filter(w=>w.start>=weekStart(now)).length,last7=hist.filter(w=>w.start>now-7*DAY),last=hist[0];
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
   const S=sessInfo();
-  return `<h2 class="vh">${T.today}</h2>${dash(S,wk)}
+  return `<h2 class="vh">${T.today}</h2>${syBanner()}${dash(S,wk)}
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
    ${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}${phBanner()}
@@ -1095,7 +1095,8 @@ const PH_ANG=['f','s','b'];
 let phs=(ls.get('gym.photos',[])||[]).filter(x=>x&&x.id&&PH_ANG.includes(x.a)).sort((a,b)=>b.t-a.t);
 const savePh=()=>{phs.sort((a,b)=>b.t-a.t);ls.set('gym.photos',phs)};
 const phU={};let phC={a:'f',b:'',x:'',mode:'side',pos:50},phNew=[];
-async function phUrl(id,q){const k=id+q;if(phU[k])return phU[k];try{const o=await PDB.get(id);if(!o)return'';return phU[k]=URL.createObjectURL(q==='t'?o.th:o.full)}catch{return''}}
+async function phUrl(id,q){const k=id+q;if(phU[k])return phU[k];let b=null;try{const o=await PDB.get(id);b=o&&(q==='t'?o.th:o.full)}catch{}
+  if(!b&&typeof syGetPhoto==='function')b=await syGetPhoto(id,q);return b?(phU[k]=URL.createObjectURL(b)):''}
 function phHydrate(root=document){root.querySelectorAll('img[data-ph]:not([src])').forEach(async im=>{const u=await phUrl(im.dataset.ph,im.dataset.q||'t');if(u){im.src=u}else im.closest('.phbox')?.classList.add('miss')})}
 const phImg=(id,q='t',cls='')=>`<span class="phbox ${cls}"><img data-ph="${esc(id)}" data-q="${q}" alt="" decoding="async"></span>`;
 const phDays=()=>{const g={};for(const p of phs){const k=dayKey(p.t);(g[k]=g[k]||{k,t:p.t,list:[]}).list.push(p)}return Object.values(g).sort((a,b)=>b.t-a.t)};
@@ -1112,7 +1113,7 @@ async function phFromFile(f){const u=URL.createObjectURL(f);try{const im=await p
 async function phStore(enc,a,t){const id=uid();await PDB.put({id,full:enc.full,th:enc.th});phs.push({id,t,a,w:enc.w,h:enc.h});savePh();return id}
 /* ---- hub ---- */
 function phSection(){const head=`<div class="achh"><h3 id="phh">${T.phH}</h3><button class="pri sm" data-act="phAdd">${T.phNew}</button></div>`;
-  if(!phs.length)return head+`<button class="phempty" data-act="phOpen"><i class="phcam" aria-hidden="true"></i><span><b>${T.phEmptyH}</b><small>${T.phPriv}</small></span></button>`;
+  if(!phs.length)return head+`<button class="phempty" data-act="phOpen"><i class="phcam" aria-hidden="true"></i><span><b>${T.phEmptyH}</b><small>${sy.uid?T.phPrivCloud:T.phPriv}</small></span></button>`;
   const D=phDays(),first=D.at(-1),last=D[0],fa=PH_ANG.find(a=>first.list.some(p=>p.a===a)&&last.list.some(p=>p.a===a))||last.list[0].a;
   const pf=first.list.find(p=>p.a===fa)||first.list[0],pl=last.list.find(p=>p.a===fa)||last.list[0];
   return head+`<button class="phmini" data-act="phOpen">${D.length>1?`<span class="phpair">${phImg(pf.id)}${phImg(pl.id)}</span>`:`<span class="phpair one">${phImg(pl.id)}</span>`}
@@ -1136,7 +1137,7 @@ function phCmpHTML(){const D=phDays();if(D.length<2)return'';
    <button class="ghost phshare" data-act="phShare" data-b="${b0.id}" data-x="${x0.id}"><i class="phsh" aria-hidden="true"></i>${T.phShare}</button></div>`}
 function openPh(){const D=phDays();
   openM(`<div class="row"><h2 class="grow">${T.phH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
-  <p class="phpriv"><i class="phlock" aria-hidden="true"></i>${T.phPriv}</p>
+  <p class="phpriv"><i class="phlock" aria-hidden="true"></i>${sy.uid?T.phPrivCloud:T.phPriv}</p>
   <div class="phadd"><button class="pri" data-act="phCam"><i class="phcam" aria-hidden="true"></i>${T.phShoot}</button><button class="ghost" data-act="phPick"><i class="phgal" aria-hidden="true"></i>${T.phGallery}</button></div>
   ${phDue()?`<p class="note phdue">${T.phDueP(Math.floor((Date.now()-phs[0].t)/(7*DAY)))}</p>`:''}
   <div id="phcmp">${phCmpHTML()}</div>
@@ -1162,7 +1163,7 @@ document.addEventListener('change',async e=>{if(e.target?.id!=='phfile')return;c
   phNew=files.map((f,i)=>({f,url:URL.createObjectURL(f),a:PH_ANG[i%3],d:iso(Math.min(Date.now(),f.lastModified||Date.now()))}));openPhNew()});
 /* ---- camera ---- */
 function phInput(){let i=$('phfile');if(!i){i=document.createElement('input');i.type='file';i.id='phfile';i.accept='image/*';i.multiple=true;i.hidden=true;document.body.append(i)}i.value='';return i}
-function openPhChoose(){openM(`<div class="row"><h2 class="grow">${T.phNewH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="phpriv"><i class="phlock" aria-hidden="true"></i>${T.phPriv}</p>
+function openPhChoose(){openM(`<div class="row"><h2 class="grow">${T.phNewH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="phpriv"><i class="phlock" aria-hidden="true"></i>${sy.uid?T.phPrivCloud:T.phPriv}</p>
   <div class="phch"><button data-act="phCam"><i class="phcam" aria-hidden="true"></i><b>${T.phShoot}</b><small>${T.phShootSub}</small></button><button data-act="phPick"><i class="phgal" aria-hidden="true"></i><b>${T.phGallery}</b><small>${T.phGallerySub}</small></button></div>`)}
 let cam={on:false,stream:null,face:'environment',a:'f',ghost:true,timer:0,shot:null,cd:0};
 async function camOpen(){if(!navigator.mediaDevices?.getUserMedia){ACT.phPick();return}
@@ -1247,6 +1248,112 @@ const PH_IN={phPos:el=>{phC.pos=+el.value;el.closest('.phslide').style.setProper
   phB:el=>{phC.b=el.value;$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},phX:el=>{phC.x=el.value;$('phcmp').innerHTML=phCmpHTML();phHydrate($('phcmp'))},
   phND:el=>{phNew[+el.dataset.i].d=el.value}};
 
+/* ---------- cloud sync: Firebase sign-in, Firestore over REST, photos included ----------
+   Every synced localStorage key is diffed per record and written as its own document under
+   users/{uid}/d; photo images live under users/{uid}/p. Pull asks only for what changed since
+   the last server timestamp it saw, so opening the app costs a few bytes. */
+const SY_ARR={'gym.hist':'w','gym.routines':'r','gym.bw':'b','gym.meas':'m','gym.cardio':'c','gym.stretch':'s','gym.photos':'p'};
+const SY_KV=['gym.settings','gym.program','gym.lang','gym.cur'];
+const syOK=()=>!!window.HX_FB&&!inClaude;
+let sy=Object.assign({uid:'',email:'',name:'',last:'',snap:{},kvU:{},phUp:{},at:0},ls.get('gym.sync',{}));
+let syUser=null,syBusy=false,syDirty=new Set(),syT=0,syErr='',syApplying=false,syLoad=null;
+const sySave=()=>{try{localStorage.setItem('gym.sync',JSON.stringify(sy))}catch{}};
+const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length.toString(36)};
+const _lsSet=ls.set.bind(ls);
+ls.set=(k,v)=>{_lsSet(k,v);if(!syApplying&&(SY_ARR[k]||SY_KV.includes(k))){syDirty.add(k);if(sy.uid){clearTimeout(syT);syT=setTimeout(syRun,1200)}}};
+function syLoadSdk(){if(!syOK())return Promise.resolve(null);return syLoad||(syLoad=new Promise((res,rej)=>{const add=s=>new Promise((r,j)=>{const e=document.createElement('script');e.src=s;e.onload=r;e.onerror=j;document.head.append(e)});
+  add('js/vendor/firebase-app-compat.js').then(()=>add('js/vendor/firebase-auth-compat.js')).then(()=>{const app=firebase.apps[0]||firebase.initializeApp(window.HX_FB);const a=firebase.auth();
+    a.onAuthStateChanged(u=>{syUser=u;if(u){const fresh=sy.uid!==u.uid;if(fresh){sy={uid:u.uid,email:u.email||'',name:u.displayName||'',last:'',snap:{},kvU:{},phUp:{},at:0}}else{sy.email=u.email||sy.email;sy.name=u.displayName||sy.name}sySave();syRun(true)}
+      else if(sy.uid){sy.uid='';sySave()}syPaint()});res(a)}).catch(e=>{syLoad=null;rej(e)})}))}
+const syBase=()=>`https://firestore.googleapis.com/v1/projects/${window.HX_FB.projectId}/databases/(default)/documents`;
+const syDoc=(c,id)=>`projects/${window.HX_FB.projectId}/databases/(default)/documents/users/${sy.uid}/${c}/${String(id).replace(/\//g,'_')}`;
+async function syFetch(path,body,method='POST'){const tok=await syUser.getIdToken();const r=await fetch(path.startsWith('http')?path:syBase()+path,{method,headers:{'Authorization':'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const t=await r.text().catch(()=>'');throw new Error(r.status+' '+t.slice(0,160))}return r.status===204?null:r.json()}
+const syW=(id,k,j,x)=>({update:{name:syDoc('d',id),fields:{k:{stringValue:k},j:{stringValue:j},x:{booleanValue:!!x},u:{integerValue:String(Date.now())}}},updateTransforms:[{fieldPath:'s',setToServerValue:'REQUEST_TIME'}]});
+async function syCommit(writes){for(let i=0;i<writes.length;i+=400)await syFetch(':commit',{writes:writes.slice(i,i+400)})}
+/* local → cloud: records whose content changed since the last push, and tombstones for removed ones */
+function syDiff(keys){const W=[];
+  for(const k of keys){if(SY_ARR[k]){const kind=SY_ARR[k],arr=ls.get(k,[])||[],old=sy.snap[k]||{},now={};
+      for(const x of arr){if(!x||!x.id)continue;const j=JSON.stringify(x),h=hsh(j);now[x.id]=h;if(old[x.id]!==h)W.push([syW(kind+'~'+x.id,kind,j,false),k,x.id,h])}
+      for(const id of Object.keys(old))if(!(id in now))W.push([syW(kind+'~'+id,kind,'',true),k,id,null])}
+    else{const v=localStorage.getItem(k),j=v==null?'':v,h=hsh(j),old=sy.snap[k]?.v;if(old!==h)W.push([syW('kv~'+k,'kv',JSON.stringify({key:k,v:j}),v==null),k,'v',h])}}
+  return W}
+async function syPush(keys){const W=syDiff(keys);if(!W.length)return 0;await syCommit(W.map(w=>w[0]));
+  for(const[,k,id,h]of W){sy.snap[k]=sy.snap[k]||{};if(h==null)delete sy.snap[k][id];else sy.snap[k][id]=h;if(!SY_ARR[k])sy.kvU[k]=Date.now()}sySave();return W.length}
+/* cloud → local */
+async function syPull(){const q={structuredQuery:{from:[{collectionId:'d'}],orderBy:[{field:{fieldPath:'s'}}]}};
+  if(sy.last)q.structuredQuery.where={fieldFilter:{field:{fieldPath:'s'},op:'GREATER_THAN_OR_EQUAL',value:{timestampValue:sy.last}}};
+  const res=await syFetch(`/users/${sy.uid}:runQuery`,q);const docs=(res||[]).map(r=>r.document).filter(Boolean);if(!docs.length)return 0;
+  const by={};let maxS=sy.last,n=0;
+  for(const d of docs){const f=d.fields||{},k=f.k?.stringValue,j=f.j?.stringValue||'',x=!!f.x?.booleanValue,u=+(f.u?.integerValue||0),s=f.s?.timestampValue||'';if(s>maxS)maxS=s;
+    const id=d.name.split('/').pop().replace(/^[a-z]+~/,'');(by[k]=by[k]||[]).push({id,j,x,u})}
+  syApplying=true;try{
+  for(const[key,kind]of Object.entries(SY_ARR)){const L=by[kind];if(!L)continue;const arr=(ls.get(key,[])||[]).filter(x=>x&&x.id),m=new Map(arr.map(x=>[String(x.id),x])),snap=sy.snap[key]=sy.snap[key]||{};let ch=false;
+    for(const r of L){const local=m.get(r.id),lh=local?hsh(JSON.stringify(local)):null;
+      if(r.x){if(local&&snap[r.id]===lh){m.delete(r.id);ch=true}if(!local||snap[r.id]===lh)delete snap[r.id];continue}
+      const rh=hsh(r.j);if(lh===rh){snap[r.id]=rh;continue}
+      if(local&&snap[r.id]!==lh&&syDirty.has(key))continue;/* edited here and not pushed yet: ours wins, push follows */
+      try{m.set(r.id,JSON.parse(r.j));snap[r.id]=rh;ch=true;n++}catch{}}
+    if(ch)_lsSet(key,[...m.values()])}
+  for(const r of by.kv||[]){let o;try{o=JSON.parse(r.j)}catch{continue}const k=o.key;if(!SY_KV.includes(k))continue;
+    if((sy.kvU[k]||0)>r.u&&syDirty.has(k))continue;const h=hsh(r.x?'':o.v);if(sy.snap[k]?.v===h)continue;
+    if(r.x)localStorage.removeItem(k);else localStorage.setItem(k,o.v);sy.snap[k]={v:h};sy.kvU[k]=r.u;n++}
+  }finally{syApplying=false}
+  sy.last=maxS;sySave();if(n)syReload();return n}
+function syReload(){hist=byStart(ls.get('gym.hist',[])||[]);routines=byMade(ls.get('gym.routines',[])||[]);bw=byT(ls.get('gym.bw',[])||[]);
+  ms=(ls.get('gym.meas',[])||[]).filter(x=>x&&x.id&&x.v).sort((a,b)=>b.t-a.t);cardio=(ls.get('gym.cardio',[])||[]).filter(x=>x&&x.id&&CDK[x.k]).sort((a,b)=>b.t-a.t);
+  stLog=(ls.get('gym.stretch',[])||[]).filter(x=>x&&x.id&&STR[x.r]).sort((a,b)=>b.t-a.t);phs=(ls.get('gym.photos',[])||[]).filter(x=>x&&x.id&&PH_ANG.includes(x.a)).sort((a,b)=>b.t-a.t);
+  const s2=ls.get('gym.settings',null);if(s2&&typeof s2==='object')Object.assign(st,s2);prog=ls.get('gym.program',null);
+  const c2=ls.get('gym.cur',null);if(JSON.stringify(c2)!==JSON.stringify(cur))cur=c2;
+  const l2=ls.get('gym.lang',lang);if(LANGS.some(l=>l.k===l2)&&l2!==lang){lang=l2;applyLang()}
+  if(!mOpen||!document.querySelector('#mp input:focus,#mp textarea:focus'))render()}
+/* photos: upload images that the cloud does not have yet; fetch on demand on other devices */
+const b2u=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]||'');f.readAsDataURL(b)});
+const u2b=s=>{const bin=atob(s),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:'image/jpeg'})};
+async function syShrink(blob){const u=URL.createObjectURL(blob);try{const im=await phLoadImg(u),s=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.72))}finally{URL.revokeObjectURL(u)}}
+async function syPhotos(){let n=0;for(const p of phs){if(sy.phUp[p.id])continue;const o=await PDB.get(p.id).catch(()=>null);if(!o||!o.full||!o.th){if(!o)sy.phUp[p.id]=1;continue}
+    let full=await b2u(o.full);if(full.length>900000)full=await b2u(await syShrink(o.full));const th=await b2u(o.th);
+    await syFetch(':commit',{writes:[{update:{name:syDoc('p',p.id),fields:{th:{stringValue:th},full:{stringValue:full}}}}]});sy.phUp[p.id]=1;sySave();n++}
+  const gone=Object.keys(sy.phUp).filter(id=>!phs.some(p=>p.id===id));if(gone.length){await syCommit(gone.map(id=>({delete:syDoc('p',id)})));gone.forEach(id=>delete sy.phUp[id]);sySave()}return n}
+async function syGetPhoto(id,q){if(!sy.uid||!syUser)return null;try{const d=await syFetch(`/users/${sy.uid}/p/${encodeURIComponent(id)}?mask.fieldPaths=${q==='t'?'th':'full'}`,null,'GET');const s=d?.fields?.[q==='t'?'th':'full']?.stringValue;if(!s)return null;
+  const b=u2b(s),old=await PDB.get(id).catch(()=>null)||{id};old[q==='t'?'th':'full']=b;await PDB.put(old).catch(()=>{});sy.phUp[id]=1;sySave();return b}catch{return null}}
+async function syRun(initial){if(!sy.uid||!syUser||syBusy)return;syBusy=true;syErr='';syPaint();
+  try{if(initial){const keys=[...Object.keys(SY_ARR),...SY_KV];await syPull();await syPush(keys);syDirty.clear()}
+    else{const keys=[...syDirty];syDirty.clear();await syPush(keys);await syPull()}
+    await syPhotos();sy.at=Date.now();sySave();if(initial&&phs.length&&!mOpen)render()}
+  catch(e){syErr=navigator.onLine===false?'off':String(e.message||e);console.warn('sync',e)}
+  finally{syBusy=false;syPaint();if(syDirty.size){clearTimeout(syT);syT=setTimeout(syRun,1500)}}}
+addEventListener('online',()=>sy.uid&&syRun());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sy.uid&&Date.now()-sy.at>15e3)syRun()});
+/* UI */
+const syAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return !t?'':m<1?T.syNow:m<60?T.syMin(m):fmtS(t)};
+function syCard(){if(!syOK())return'';
+  if(sy.uid)return `<div class="sycard on" id="sycard"><div class="syh"><span class="syav">${esc((sy.name||sy.email||'?').trim()[0]?.toUpperCase()||'?')}</span><div><b>${esc(sy.name||sy.email)}</b><small id="syst">${syStatus()}</small></div></div>
+   <p class="note">${T.syOnP}</p><div class="row"><button class="ghost sm" data-act="syNow">${T.syNowB}</button><span class="sp"></span><button class="x" data-act="syOut">${T.syOut}</button></div></div>`;
+  return `<div class="sycard" id="sycard"><div class="syh"><i class="sycl" aria-hidden="true"></i><div><b>${T.syH}</b><small>${T.syP}</small></div></div>
+   <button class="sygo" data-act="syGoogle"><i class="syg" aria-hidden="true"></i>${T.syGoogle}</button>
+   <details class="syem" ${syErr==='email'?'open':''}><summary>${T.syEmail}</summary><form id="syf" onsubmit="return false">
+    <input type="email" id="sye" autocomplete="email" inputmode="email" placeholder="${T.syEmailPh}" required><input type="password" id="syp" autocomplete="current-password" placeholder="${T.syPassPh}" minlength="6" required>
+    <div class="row"><button type="button" class="pri" data-act="syIn">${T.syIn}</button><button type="button" class="ghost" data-act="syUp">${T.syUp}</button></div><button type="button" class="linkb" data-act="syReset">${T.syReset}</button></form></details>
+   <p class="note err" id="symsg" role="status"></p></div>`}
+const syStatus=()=>syBusy?T.syBusy:syErr?(syErr==='off'?T.syOff:T.syFail):sy.at?T.syDone(syAgo(sy.at)):T.syBusy;
+function syPaint(){const s=$('syst');if(s)s.textContent=syStatus();const b=document.querySelector('.sybadge');if(b){b.classList.toggle('busy',syBusy);b.classList.toggle('err',!!syErr&&!syBusy)}
+  if(mOpen&&$('sycard')&&!!sy.uid!==$('sycard').classList.contains('on')){$('sycard').outerHTML=syCard()}}
+const syMsg=m=>{const e=$('symsg');if(e)e.textContent=m};
+const syAuthErr=e=>{const c=String(e?.code||'');return c.includes('wrong-password')||c.includes('invalid-credential')||c.includes('user-not-found')?T.syBadLogin:c.includes('email-already')?T.syExists:c.includes('weak-password')?T.syWeak:c.includes('invalid-email')?T.syBadEmail:c.includes('popup')||c.includes('cancelled')?T.syPopup:c.includes('network')?T.syOff:T.syFail}
+function syBanner(){if(!syOK()||sy.uid||ls.get('gym.syHide',0)>Date.now()||!(hist.length||phs.length||cardio.length))return'';
+  return `<div class="syban"><button class="wide" data-act="syOpen"><b>${T.syBanH}</b><span>${T.syBanP}</span></button><button class="x" data-act="syHide" aria-label="${T.close}">✕</button></div>`}
+const SY_ACT={
+  syOpen:()=>{openSettings();setTimeout(()=>$('sycard')?.scrollIntoView({block:'start'}),60)},
+  syHide:()=>{ls.set('gym.syHide',Date.now()+14*DAY);render()},
+  syGoogle:async()=>{syMsg('');try{const a=await syLoadSdk();await a.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){syMsg(syAuthErr(e));const d=document.querySelector('.syem');if(d)d.open=true}},
+  syIn:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}syMsg(T.syBusy);try{const a=await syLoadSdk();await a.signInWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
+  syUp:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}syMsg(T.syBusy);try{const a=await syLoadSdk();await a.createUserWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
+  syReset:async()=>{const e=$('sye').value.trim();if(!e){syMsg(T.syBadEmail);$('sye').focus();return}try{const a=await syLoadSdk();await a.sendPasswordResetEmail(e);syMsg(T.syResetSent)}catch(x){syMsg(syAuthErr(x))}},
+  syNow:()=>syRun(),
+  syOut:()=>ask(T.syOutQ,T.syOutP,T.syOut,async()=>{try{const a=await syLoadSdk();await a.signOut()}catch{}sy={uid:'',email:'',name:'',last:'',snap:{},kvU:{},phUp:{},at:0};sySave();render()})};
+if(syOK()&&sy.uid)syLoadSdk().catch(()=>{});
+
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
 const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio,stretch:stLog});
@@ -1277,6 +1384,7 @@ function perBox(ok=perState,failed=false){return ok?`<p class="per ok">${T.perOk
 /* ---------- settings ---------- */
 const tgl=(k,label,sub,dis)=>`<button class="tgl" role="switch" id="tg-${k}" aria-checked="${!!st[k]&&!dis}" data-act="setT" data-k="${k}" ${dis?'disabled':''}><span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true"></i></button>`;
 function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  ${syCard()}
   <span class="fl">${T.language}</span><div class="seg">${LANGS.map(l=>`<button data-act="setLang" data-l="${l.k}" aria-pressed="${lang===l.k}" lang="${l.k}">${l.n}</button>`).join('')}</div>
   <label class="fl" for="sRest">${T.defRest}</label><select id="sRest" data-in="sRest">${RESTS.map(s=>`<option value="${s}" ${s===st.rest?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
   <label class="fl" for="sBar">${T.bar}</label><select id="sBar" data-in="sBar">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select>
@@ -1389,6 +1497,7 @@ const ACT={
   ...CD_ACT,
   ...ST_ACT,
   ...PH_ACT,
+  ...SY_ACT,
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
