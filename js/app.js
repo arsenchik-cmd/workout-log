@@ -969,8 +969,7 @@ async function finishNow(){
 
 const ACT={
   tab:d=>{tab=d.t;render();scrollTo(0,0);const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')},
-  lang:()=>langMenu($('lmenu').hidden),
-  setLang:d=>{langMenu(false);if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
+  setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
@@ -1135,11 +1134,9 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
   if(el&&!el.disabled&&ACT[el.dataset.act]){ACT[el.dataset.act](el.dataset,el);return}
   if(e.target.id==='m'){closeM();render()}
-  if(!$('lmenu').hidden&&!e.target.closest('.lwrap'))langMenu(false);
 });
 document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.target)});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!$('lmenu').hidden){langMenu(false);$('hlang').focus();return}
   if(e.key==='Escape'&&tBigOn){tBig(false);return}
   if(e.key==='Escape'&&gmOn&&!mOpen){gmClose();return}
   if(gmOn&&!mOpen&&!tBigOn&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){gmGo((e.key==='ArrowRight')===(document.dir!=='rtl')?1:-1);return}
@@ -1159,12 +1156,10 @@ document.addEventListener('change',e=>{if(e.target.id!=='bkf')return;const f=e.t
 {const g=$('gym');let x0=null,y0=0;g.addEventListener('pointerdown',e=>{if(e.target.closest('input,button'))return;x0=e.clientX;y0=e.clientY});
  g.addEventListener('pointerup',e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)gmGo((dx<0)===(document.dir!=='rtl')?1:-1)});}
 
-function langMenu(open){const m=$('lmenu'),b=$('hlang');m.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)(m.querySelector('[aria-checked=true]')||m.querySelector('button'))?.focus({preventScroll:true})}
 function applyLang(){
   T=TX[lang];const r=document.documentElement;r.lang=lang;r.dir=L1().dir;document.title=T.title;
   $('h1').innerHTML='HYPERION<em>X</em>';$('t-now').textContent=T.now;$('t-lib').textContent=T.lib;$('t-hist').textContent=T.hist;$('t-stats').textContent=T.stats;
-  $('hlcode').textContent={he:'עב',en:'EN',ru:'RU'}[lang];$('hlang').setAttribute('aria-label',T.language+': '+L1().n);$('hset').textContent=T.settings;
-  $('lmenu').innerHTML=LANGS.map(l=>`<button role="menuitemradio" aria-checked="${l.k===lang}" data-act="setLang" data-l="${l.k}" lang="${l.k}" dir="${l.dir}"><span>${l.n}</span><small>${{he:'Hebrew',en:'English',ru:'Russian'}[l.k]}</small></button>`).join('');
+  $('hset').textContent=T.settings;
   $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('tbl').textContent=T.rest;$('tbskip').textContent=T.skip;$('tcol').textContent=T.tCollapse;$('texp').setAttribute('aria-label',T.tExpand);$('tbig').setAttribute('aria-label',T.tH);$('gym').setAttribute('aria-label',T.gmBtn);$('toastu').textContent=T.undo;
   if(status)status=`<p class="sub">${T.saveFail}</p>`;
 }
