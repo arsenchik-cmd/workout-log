@@ -283,7 +283,7 @@ function wBody(c){let out='';for(let i=0;i<c.ex.length;){const M=ssMembers(i),tg
 function viewWorkout(){
   const c=cur;
   return `<div class="whead"><input class="wname" id="wname" data-in="wname" value="${esc(nm(c.name))}" aria-label="${T.wname}">
-  <p class="sub"><b id="wclock" dir="ltr">${clock(Date.now()-c.start)}</b> · ${nSets(c)} ${T.sets} · ${num(vol(c),0)} ${T.kg}</p>
+  <div class="wstat"><div><span>${T.hDur}</span><b id="wclock" dir="ltr">${clock(Date.now()-c.start)}</b></div><div><span>${T.hSets}</span><b>${nSets(c)}</b></div><div><span>${T.hVol}</span><b><bdi>${num(vol(c),0)}</bdi> <small>${T.kg}</small></b></div></div>
   <p class="legend"><span><i class="lg1"></i>${T.main}</span><span><i class="lg2"></i>${T.helper}</span></p></div>
   ${isDeload()?`<p class="dlnote"><b>${T.dlOn}</b> ${T.dlW}</p>`:''}
   ${c.ex.length?`<button class="pri gmb" data-act="gm">${T.gmBtn}</button>`:''}
