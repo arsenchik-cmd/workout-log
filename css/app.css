@@ -1218,3 +1218,8 @@ main>h2{font-weight:800;letter-spacing:-.035em}
 @media(min-width:760px) and (max-width:979px){.tabs button{font-size:0;gap:0;width:50px;padding:0;justify-content:center}.tagl{display:block}}
 @media(max-width:340px){.mark{width:30px;height:27px}.top{gap:4px}h1{font-size:16px}.tagl{font-size:6.6px;letter-spacing:.1em}}
 #hset{margin-inline-start:auto}
+/* settings: icon + label everywhere, now that the header has room */
+#hset{font-size:14px!important;gap:7px!important;padding:0 12px 0 10px!important;width:auto!important;min-height:40px;border-radius:var(--pill);font-weight:600;
+  box-shadow:inset 0 0 0 1px var(--gedge);background:var(--gbg),var(--gfill)}
+#hset::before{width:19px;height:19px}
+@media(max-width:360px){#hset{font-size:12.5px!important;padding:0 9px 0 8px!important;gap:5px!important}#hset::before{width:16px;height:16px}}
