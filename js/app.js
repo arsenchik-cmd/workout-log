@@ -174,20 +174,31 @@ function ringCard(wk,stk,v7){
   <div class="rtext"><b>${T.ringOf(wk,goal)}</b><span>${T.ringT}</span><small>${T.ringGoal(goal)}</small></div>
   <div class="rmini">${kpi(stk,T.kStreak)}${kpi(v7,T.kVol7)}</div></div>`}
 function todayCard(){
+  const pd=prog?.days.findIndex(d=>d.dow===new Date().getDay());
+  if(prog&&pd>=0){const d=prog.days[pd],L=d[pgVar()];return `<div class="today"><span>${T.pgToday} · ${T.pgWeek(pgVar())}</span><b>${T.split[d.t]}</b><p class="tdl">${L.map(x=>esc(nm(x.n))).join(' · ')}</p>
+    <div class="row"><button class="pri" data-act="pgStart" data-i="${pd}">${T.startToday}</button><button class="ghost" data-act="pgDay" data-i="${pd}">${T.pgOpen}</button></div></div>`+rnBtn()}
+  return todayCard0()+rnBtn()}
+const rnBtn=()=>`<button class="wide lost" data-act="random"><b>${T.rnBtn}</b></button>`;
+function todayCard0(){
   const tg=st.plan[new Date().getDay()]||[],r=tg.length?recovery().r:{},tired=tg.filter(g=>MUS[g]).map(g=>[g,grpReady(r,g)]).sort((a,b)=>a[1]-b[1])[0];
   return tg.length?`<div class="today"><span>${T.todayPlan}</span><b>${tg.map(g=>esc(nm(g))).join(' + ')}</b>${tired&&tired[1]<60?`<p class="rwarn">${T.recWarn(esc(nm(tired[0])),tired[1])}</p>`:''}<div class="row"><button class="pri" data-act="startToday">${T.startToday}</button><button class="ghost" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`
     :`<div class="today"><span>${T.todayRest}</span><div class="row"><button class="ghost sm" data-act="tab" data-t="lib">${T.editPlan}</button></div></div>`;
 }
 const dayName=d=>new Date(2026,0,4+d).toLocaleDateString(loc(),{weekday:'short'});
+let lvF=-1;
 function viewLib(){
   const G=Object.keys(LIB),today=new Date().getDay();
   if(!G.includes(libG))libG=(st.plan[today]||[])[0]||G[0];
   const inCur=new Set(cur?.ex.map(e=>e.name)||[]),pd=st.plan[planDay]||[];
   return `<h2>${T.lib}</h2>
+  ${pgCard()}
+  <h3>${T.lib}</h3>
   <div class="gtabs" role="tablist" aria-label="${T.lib}">${G.map((g,i)=>`<button role="tab" id="gt-${i}" data-act="libG" data-g="${esc(g)}" aria-selected="${g===libG}">${exFig(g,'tf')}<span>${esc(nm(g))}</span></button>`).join('')}</div>
   <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}${(v=>` <span class="rchip" style="--rc:${recCol(v)}">${T.recPct(v)}</span>`)(grpReady(recovery().r,libG))}</p>
     <button class="pri" data-act="startGroup" data-g="${esc(libG)}">${T.startGroup(nm(libG))}</button><p class="note">${T.startGroupP}</p></div></section>
-  <div class="exlist">${LIB[libG].map((n,i)=>{const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}${musTxt(n)}<p>${esc(tipOf(n))}</p></div>
+  <div class="chips lvf">${[-1,0,1,2].map(l=>`<button id="lf-${l+1}" data-act="lvF" data-v="${l}" aria-pressed="${lvF===l}">${l<0?T.lvlAll:`<i class="lvd l${l}"></i>${T.lvls[l]}`}</button>`).join('')}</div>
+  ${lvF>=0&&!LIB[libG].some(n=>LVL(n)===lvF+1)?`<p class="sub es">${T.noMatch}</p>`:''}
+  <div class="exlist">${LIB[libG].map((n,i)=>{if(lvF>=0&&LVL(n)!==lvF+1)return'';const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}<small class="lvb" title="${T.lvls[LVL(n)-1]}"><i class="lvd l${LVL(n)-1}"></i>${T.lvls[LVL(n)-1]}</small>${musTxt(n)}<p>${esc(tipOf(n))}</p></div>
     <div class="xa"><button id="al-${i}" class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(n,'ghost sm')}</div></article>`}).join('')}</div>
   <h3 id="plan">${T.weekPlan}</h3><p class="sub">${T.planHint}</p>
   <div class="week">${[0,1,2,3,4,5,6].map(d=>`<button id="pd-${d}" class="day${d===today?' tdy':''}" data-act="planDay" data-d="${d}" aria-pressed="${d===planDay}"><b>${esc(dayName(d))}${d===today?` · ${T.todayIs}`:''}</b><span>${(st.plan[d]||[]).length?st.plan[d].map(g=>esc(nm(g))).join(' + '):T.restDay}</span></button>`).join('')}</div>
@@ -375,6 +386,100 @@ function openPlates(w){openM(`<h2>${T.plates}</h2><div class="row">
   <label class="grow"><span class="fl">${T.bar}</span><select id="plb" data-in="plb">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select></label></div>
   <div id="plo">${platesOut(w)}</div><button class="pri" data-act="close">${T.close}</button>`)}
 
+/* ---------- exercise selection engine: level, movement type, freshness and the lifter's own numbers ---------- */
+const ALL_EX=()=>Object.values(LIB).flat();
+const LV3=/^(Deadlift|Ab wheel|Hanging leg raise)$/,LV2=/^(Squat|Romanian deadlift|Barbell row|T-bar row|Pull-ups|Chin-ups|Dips|Triceps dips|Overhead press|Incline bench press|Decline bench press|Close-grip bench press|Bulgarian split squat|Lunges|Hip thrust|Skull crushers|Upright row|Arnold press|Pullover|Hack squat)$/;
+const LVL=n=>{const e=EX[n]||'';return LV3.test(e)?3:LV2.test(e)?2:1};
+const CMP=n=>/press|row|pull-?up|chin|pulldown|dip|squat|deadlift|lunge|thrust|push-up/i.test(EX[n]||'');
+/* rough strength ratios to an anchor lift, used to suggest a first weight on a lift you have not logged yet */
+const ANCH={'לחיצת חזה במוט':{'לחיצת חזה בשיפוע עליון':.82,'לחיצת חזה במשקולות':.38,'לחיצת חזה בשיפוע שלילי':.95,'לחיצת חזה במכונה':.9,'פרפר במכונה':.45,'פרפר במשקולות':.17,'קרוסאובר':.2,'לחיצת כתפיים במוט':.62,'לחיצת כתפיים במשקולות':.26,'לחיצת ארנולד':.23,'הרחקה לצדדים':.09,'הרחקה לצדדים בכבל':.08,'הרמה קדמית':.1,'לחיצה צרפתית':.33,'פשיטת מרפקים בכבל':.33,'פשיטה מעל הראש':.3,'לחיצת חזה צרה':.85},
+  'סקוואט':{'לחיצת רגליים':1.8,'האק סקוואט':1.05,'גובלט סקוואט':.32,'סקוואט בולגרי':.22,'מכרעים':.24,'פשיטת ברכיים':.5,'כפיפת ברכיים':.38,'היפ תראסט':1.05,'תאומים':.9},
+  'דדליפט':{'דדליפט רומני':.68,'חתירה במוט':.5,'היפ תראסט':.9,'שראגס':.6},
+  'פולי עליון':{'חתירה בכבל':1,'חתירה במשקולת':.45,'חתירת T':.95,'חתירה במוט':.95,'כפיפת מרפקים במוט':.45,'כפיפת מרפקים במשקולות':.2,'פטישים':.22,'כפיפה בכבל':.4,'כפיפה בספסל סקוט':.38,'פייס פול':.35,'הרחקה אחורית':.12,'חתירה אנכית':.45}};
+const rndW=(n,v)=>EQ(n)==='db'?Math.max(2,Math.round(v/2)*2):Math.max(2.5,r25(v));
+function estW(n,reps){const r=+String(reps).split('-')[0]||8,b=bests[n];
+  if(b?.rm>0)return{w:rndW(n,b.rm/(1+r/30)*.95),own:1};
+  for(const a in ANCH){const k=ANCH[a][n];if(k&&bests[a]?.rm>0)return{w:rndW(n,bests[a].rm*k/(1+r/30)*.9),own:0}}
+  return null}
+const recentNames=days=>{const t=Date.now()-days*DAY,m=new Set();hist.forEach(w=>{if(w.start>t)w.ex.forEach(e=>m.add(e.name))});return m};
+/* session templates: slots of [muscle, compound?] */
+const TPL={full:[['qd',1],['ch',1],['lt',1],['hm',1],['fd',1],['sd',0],['bi',0],['tr',0],['ab',0]],
+  upper:[['ch',1],['lt',1],['fd',1],['ub',1],['ch',0],['sd',0],['bi',0],['tr',0]],lower:[['qd',1],['hm',1],['gl',1],['qd',0],['hm',0],['cf',0],['ab',0]],
+  push:[['ch',1],['fd',1],['ch',1],['sd',0],['ch',0],['tr',0],['tr',0]],pull:[['lt',1],['ub',1],['lt',1],['sd',0],['bi',0],['bi',0],['lb',1]],legs:[['qd',1],['hm',1],['qd',1],['gl',1],['hm',0],['qd',0],['cf',0]],
+  chest:[['ch',1],['ch',1],['ch',1],['ch',0],['ch',0],['tr',0]],back:[['lt',1],['ub',1],['lt',1],['lb',1],['bi',0],['ub',0]],shoulders:[['fd',1],['sd',0],['sd',0],['fd',0],['ub',0],['tr',0]],arms:[['bi',0],['tr',0],['bi',0],['tr',1],['fa',0],['bi',0]]};
+const TGRP={full:['חזה','גב','רגליים'],upper:['חזה','גב','כתפיים','ידיים'],lower:['רגליים','בטן'],push:['חזה','כתפיים','ידיים'],pull:['גב','ידיים'],legs:['רגליים','בטן'],chest:['חזה'],back:['גב'],shoulders:['כתפיים'],arms:['ידיים']};
+const SPLITS=[{2:['full','full'],3:['full','full','full'],4:['upper','lower','upper','lower'],5:['upper','lower','full','upper','lower'],6:['upper','lower','upper','lower','upper','lower']},
+  {2:['full','full'],3:['push','pull','legs'],4:['upper','lower','upper','lower'],5:['push','pull','legs','upper','lower'],6:['push','pull','legs','push','pull','legs']},
+  {2:['upper','lower'],3:['push','pull','legs'],4:['upper','lower','upper','lower'],5:['chest','back','legs','shoulders','arms'],6:['push','pull','legs','push','pull','legs']}];
+const splitKey=(l,d)=>{const t=SPLITS[l][d];return t.includes('chest')?'bro':t.includes('push')&&t.includes('upper')?'mix':t.includes('push')?'ppl':t.includes('upper')?'ul':'fb'};
+const NEX=[5,6,7];
+/* sets x reps by goal (0 strength, 1 muscle, 2 general) and level */
+function dose(c,lvl,goal){const S=[[3,2],[4,3],[5,3]][lvl],sets=c?S[0]:S[1];
+  if(goal===0)return c?{s:sets+(lvl?1:0),r:lvl?'3-5':'5-6',rest:lvl?180:150}:{s:sets,r:'8-10',rest:90};
+  if(goal===1)return c?{s:sets,r:'6-10',rest:120}:{s:sets,r:'10-15',rest:75};
+  return c?{s:Math.max(2,sets-1),r:'10-12',rest:90}:{s:2,r:'12-15',rest:60}}
+function pickFor(k,c,lvl,used,avoid){const pool=ALL_EX().filter(n=>MUS[n]&&!used.has(n)&&LVL(n)<=lvl+1);
+  let cand=pool.filter(n=>MUS[n][0].includes(k)&&CMP(n)===!!c);if(!cand.length)cand=pool.filter(n=>MUS[n][0].includes(k));if(!cand.length)cand=pool.filter(n=>MUS[n][1].includes(k));if(!cand.length)return null;
+  const sc=n=>Math.random()*1.2+(avoid.has(n)?-2.5:0)+(bests[n]&&c?.35:0)+(LVL(n)===lvl+1?.25:0)-(MUS[n][0].length>2&&!c?.3:0);
+  return cand.map(n=>[n,sc(n)]).sort((a,b)=>b[1]-a[1])[0][0]}
+function genSession(type,lvl,goal,count,avoid=new Set()){const used=new Set(),out=[];
+  for(const[k,c]of TPL[type]){if(out.length>=count)break;const n=pickFor(k,c,lvl,used,avoid);if(!n)continue;used.add(n);out.push({n,k,c,...dose(c&&CMP(n),lvl,goal)})}
+  return out}
+const exLine=x=>{const e=estW(x.n,x.r);return{e,txt:`${x.s} × ${x.r}`}};
+
+/* ---------- training program ---------- */
+let prog=ls.get('gym.program',null),pgDraft=null;
+const saveProg=()=>ls.set('gym.program',prog);
+const DOWS={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5],6:[0,1,2,3,4,5]};
+const pgVar=()=>prog?(Math.floor((weekStart(Date.now())-weekStart(prog.created))/(7*DAY))%2?'B':'A'):'A';
+function buildProg(d){const types=SPLITS[d.lvl][d.n],avoid=recentNames(10),days=[];
+  d.dows.slice().sort((a,b)=>a-b).forEach((dow,i)=>{const t=types[i%types.length];const A=genSession(t,d.lvl,d.goal,NEX[d.lvl],avoid);A.forEach(x=>avoid.add(x.n));
+    const B=genSession(t,d.lvl,d.goal,NEX[d.lvl],new Set([...avoid,...A.map(x=>x.n)]));days.push({dow,t,A,B})});
+  return{lvl:d.lvl,goal:d.goal,split:splitKey(d.lvl,d.n),days,created:Date.now()}}
+function exRow(x,act){const L=exLine(x);
+  return `<li class="pex">${exFig(x.n,'pf')}<div><b>${esc(nm(x.n))}</b><span><bdi dir="ltr">${L.txt}</bdi>${L.e?` · <bdi>${L.e.own?'':'~'}${num(L.e.w,1)}</bdi> ${T.kg}`:''} · ${T.pgRestL(clock(x.rest*1e3))}</span></div>${act||''}</li>`}
+function pgCard(){
+  if(!prog)return `<section class="pgcard pg0"><div><span class="eyebrow2">${T.pgH}</span><h3>${T.pgBuild}</h3><p>${T.pgP}</p></div>
+    <div class="lvls">${T.lvls.map((l,i)=>`<button data-act="pgNew" data-l="${i}"><i class="lvd l${i}"></i><b>${l}</b><span>${T.lvlP[i]}</span></button>`).join('')}</div></section>`;
+  const v=pgVar(),today=new Date().getDay();
+  return `<section class="pgcard"><div class="pgh"><div><span class="eyebrow2">${T.pgH} · ${T.pgWeek(v)}</span><h3>${T.splitN[prog.split]}</h3><p>${T.lvls[prog.lvl]} · ${T.goals[prog.goal]} · ${T.pgDaysN(prog.days.length)}</p></div>
+   <button class="ghost sm" data-act="pgNew" data-l="${prog.lvl}">${T.pgRebuild}</button></div>
+   <div class="pgdays">${prog.days.map((d,i)=>`<button data-act="pgDay" data-i="${i}" class="${d.dow===today?'tdy':''}">${heatFig(loadOf(d[v].map(x=>x.n)),'rf')}<span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b><small>${T.pgEx(d[v].length)}</small></button>`).join('')}</div></section>`}
+function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
+  openM(`<div class="row"><h2 class="grow">${T.split[d.t]} <span class="vtag">${v}</span></h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <p class="sub">${esc(dayName(d.dow))} · ${T.lvls[prog.lvl]} · ${T.goals[prog.goal]}</p>
+  <ol class="pexl">${L.map((x,k)=>exRow(x,`<button class="icon swap" data-act="pgSwap" data-i="${i}" data-k="${k}" aria-label="${T.pgSwap}"></button>`)).join('')}</ol>
+  <p class="note">${T.pgFromYou}</p><button class="pri" data-act="pgStart" data-i="${i}">${T.pgStart}</button>`)}
+/* builder sheet */
+function pgOut(){const d=pgDraft,types=SPLITS[d.lvl][d.n];
+  return `<div class="pgprev"><b>${T.splitN[splitKey(d.lvl,d.n)]}</b><div class="pgtl">${d.dows.slice().sort((a,b)=>a-b).map((w,i)=>`<span><small>${esc(dayName(w))}</small>${T.split[types[i%types.length]]}</span>`).join('')}</div></div>`}
+function openPgNew(l){pgDraft={lvl:+l||0,goal:prog?.goal??1,n:prog?.days.length||[3,4,5][+l||0]};pgDraft.dows=prog&&prog.days.length===pgDraft.n?prog.days.map(d=>d.dow):DOWS[pgDraft.n].slice();pgSheet()}
+function pgSheet(){const d=pgDraft;openM(`<div class="row"><h2 class="grow">${T.pgBuild}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.pgP}</p>
+  <span class="fl">${T.pgLvl}</span><div class="lvls lvsel">${T.lvls.map((l,i)=>`<button id="pl-${i}" data-act="pgSet" data-f="lvl" data-v="${i}" aria-pressed="${d.lvl===i}"><i class="lvd l${i}"></i><b>${l}</b><span>${T.lvlP[i]}</span></button>`).join('')}</div>
+  <span class="fl">${T.pgGoal}</span><div class="seg">${T.goals.map((g,i)=>`<button id="pg-${i}" data-act="pgSet" data-f="goal" data-v="${i}" aria-pressed="${d.goal===i}">${g}</button>`).join('')}</div>
+  <span class="fl">${T.pgDays}</span><div class="seg">${[2,3,4,5,6].map(n=>`<button id="pn-${n}" data-act="pgSet" data-f="n" data-v="${n}" aria-pressed="${d.n===n}" dir="ltr">${n}</button>`).join('')}</div>
+  <span class="fl">${T.pgWhich}</span><div class="chips">${[0,1,2,3,4,5,6].map(w=>`<button id="pw-${w}" data-act="pgSet" data-f="dow" data-v="${w}" aria-pressed="${d.dows.includes(w)}">${esc(dayName(w))}</button>`).join('')}</div>
+  <h3>${T.pgPreview}</h3>${pgOut()}
+  <button class="pri" data-act="pgCreate" ${d.dows.length===d.n?'':'disabled'}>${T.pgCreate}</button>`)}
+function startProgDay(i){const d=prog?.days[i];if(!d||busy())return;derive();const L=d[pgVar()];
+  cur={id:uid(),name:T.split[d.t],start:Date.now(),ex:L.map(x=>{const g=suggest(x.n),e=g?null:estW(x.n,x.r),lo=String(x.r).split('-')[0];
+    return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':lo,done:false}))}})};
+  saveCur();closeM();tab='now';render();scrollTo(0,0);wake()}
+
+/* ---------- feeling lost: an instant, sensible random workout ---------- */
+let rnD={f:0,m:45,lvl:0,list:[],why:''};
+function rnGen(){const lvl=prog?.lvl??rnD.lvl,cnt={30:4,45:5,60:6}[rnD.m]||5;let type=['full','upper','lower'][rnD.f-1]||'',why='';
+  if(!type){const{r}=recovery(),opts=['push','pull','legs','upper','lower','full'].map(t=>[t,TPL[t].slice(0,4).reduce((a,[k])=>a+(r[k]??100),0)/4+Math.random()*12]).sort((a,b)=>b[1]-a[1]);
+    type=opts[0][0];why=T.rnWhy(TGRP[type].map(nm).join(', '))}
+  rnD.type=type;rnD.why=why;rnD.list=genSession(type,lvl,1,cnt,recentNames(7))}
+function rnOut(){return `<div class="rnhead"><b>${T.split[rnD.type]}</b>${rnD.why?`<span>${esc(rnD.why)}</span>`:''}</div>
+  <ol class="pexl rnl">${rnD.list.map((x,k)=>exRow(x,'').replace('<li class="pex">',`<li class="pex" style="--d:${k*60}ms">`)).join('')}</ol>`}
+function openRandom(){rnGen();openM(`<div class="row"><h2 class="grow">${T.rnH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.rnP}</p>
+  <span class="fl">${T.rnFocus}</span><div class="seg wrap">${T.rnFoci.map((f,i)=>`<button id="rf-${i}" data-act="rnSet" data-f="f" data-v="${i}" aria-pressed="${rnD.f===i}">${f}</button>`).join('')}</div>
+  <span class="fl">${T.rnLen}</span><div class="seg">${[30,45,60].map(m=>`<button id="rm-${m}" data-act="rnSet" data-f="m" data-v="${m}" aria-pressed="${rnD.m===m}">${T.rnMin(m)}</button>`).join('')}</div>
+  <div id="rno">${rnOut()}</div>
+  <div class="row rnbtns"><button class="ghost dice" data-act="rnShuffle">${T.rnShuffle}</button><button class="pri grow" data-act="rnGo">${T.rnGo}</button></div>`)}
+
 /* ---------- 1RM calculator ---------- */
 const rmF=(w,r)=>{w=+w;r=+r;if(!(w>0&&r>0))return null;if(r===1)return{e:w,lo:w,hi:w};const ep=w*(1+r/30),br=r<37?w*36/(37-r):ep,lm=w*Math.pow(r,.1);return{e:ep,lo:Math.min(ep,br,lm),hi:Math.max(ep,br,lm)}};
 const r25=x=>Math.round(x/2.5)*2.5;
@@ -456,7 +561,7 @@ const nextSet=()=>seq().find(([i,j])=>!cur.ex[i].sets[j].done);
 /* after a set: go straight to the next exercise of the same superset round, otherwise start the rest */
 function afterSet(i,j){const s=cur.ex[i].sets[j],nx=nextSet(),M=ssMembers(i);
   if(nx&&M.length>1&&M.indexOf(nx[0])>M.indexOf(i)){stopT();vib(15);toast(T.ssNext(nm(cur.ex[nx[0]].name)));if(!gmOn)$(`w-${nx[0]}-${nx[1]}`)?.scrollIntoView({block:'center',behavior:'smooth'});return false}
-  startT(s.wu?Math.min(60,restFor(cur.ex[i].name)):restFor(cur.ex[i].name));return true}
+  const rs=cur.ex[i].rest||restFor(cur.ex[i].name);startT(s.wu?Math.min(60,rs):rs);return true}
 
 /* ---------- gym mode: one big set at a time, thumb-sized controls ---------- */
 let gmOn=false,gmK=0,gmX=null;
@@ -723,6 +828,24 @@ const ACT={
     st[k]=!st[k];saveSt();if(k==='tLock'&&!st.tLock)lockStop();if(k==='tSound'&&st.tSound)beep();openSettings();$('tg-'+k)?.focus({preventScroll:true})},
   wu:d=>openWU(+d.i),
   rm:d=>openRM(d.n),
+  pgNew:d=>openPgNew(d.l),
+  pgSet:(d,el)=>{const f=d.f,v=+d.v,x=pgDraft;if(!x)return;
+    if(f==='lvl'){x.lvl=v}else if(f==='goal'){x.goal=v}else if(f==='n'){x.n=v;x.dows=DOWS[v].slice()}
+    else if(f==='dow'){if(x.dows.includes(v))x.dows=x.dows.filter(w=>w!==v);else if(x.dows.length<x.n)x.dows.push(v);else{x.dows.shift();x.dows.push(v)}}
+    pgSheet();$(el.id)?.focus({preventScroll:true})},
+  pgCreate:()=>{const x=pgDraft;if(!x||x.dows.length!==x.n)return;prog=buildProg(x);saveProg();
+    const plan={};[0,1,2,3,4,5,6].forEach(w=>plan[w]=[]);prog.days.forEach(d=>plan[d.dow]=TGRP[d.t].slice());st.plan=plan;saveSt();closeM();render();toast(T.pgCreated);$('view').querySelector('.pgcard')?.scrollIntoView({block:'start',behavior:'smooth'})},
+  pgDay:d=>openPgDay(+d.i),
+  pgStart:d=>startProgDay(+d.i),
+  pgSwap:d=>{const day=prog?.days[+d.i];if(!day)return;const L=day[pgVar()],x=L[+d.k],used=new Set(L.map(y=>y.n));
+    const alt=pickFor(x.k,x.c,prog.lvl,used,new Set([x.n]));if(!alt){return}L[+d.k]={...x,n:alt,...dose(x.c&&CMP(alt),prog.lvl,prog.goal)};saveProg();openPgDay(+d.i);toast(T.pgSwapped);render()},
+  lvF:(d,el)=>{lvF=+d.v;renderKeep(el.id)},
+  random:openRandom,
+  rnSet:(d,el)=>{rnD[d.f]=+d.v;openRandom();$(el.id)?.focus({preventScroll:true})},
+  rnShuffle:()=>{rnGen();$('rno').innerHTML=rnOut()},
+  rnGo:()=>{if(busy())return;derive();const L=rnD.list;if(!L.length)return;
+    cur={id:uid(),name:T.rnName+' · '+T.split[rnD.type],start:Date.now(),ex:L.map(x=>{const g=suggest(x.n),e=g?null:estW(x.n,x.r);return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':String(x.r).split('-')[0],done:false}))}})};
+    saveCur();closeM();tab='now';render();scrollTo(0,0);wake()},
   ach:d=>openAch(d.k),
   achShare:d=>achShare(d.k),
   ssTog:(d,el)=>{const i=+d.i,a=cur.ex[i],b=cur.ex[i+1];if(!a||!b)return;

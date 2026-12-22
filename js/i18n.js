@@ -18,6 +18,14 @@ const MN={ch:['חזה','Chest'],fd:['כתף קדמית','Front delts'],sd:['כת
 lt:['גב רחב','Lats'],ub:['גב עליון','Upper back'],lb:['גב תחתון','Lower back'],gl:['ישבן','Glutes'],qd:['ירך קדמית','Quads'],hm:['ירך אחורית','Hamstrings'],cf:['תאומים','Calves']};
 const TX={
 he:{
+ pgDaysN:n=>`${n} ימים בשבוע`, pgH:'תוכנית אימונים',pgP:'תוכנית שבועית שנבנית בשבילך לפי הרמה, המטרה והימים שלך. התרגילים מתחלפים בין שבוע A לשבוע B, כדי שלא תעשה כל הזמן אותו דבר.',pgBuild:'בנה לי תוכנית',pgRebuild:'בנה מחדש',pgDel:'מחק תוכנית',pgDeleted:'התוכנית נמחקה',
+ pgLvl:'רמה',lvls:['מתחיל','מתקדם','מקצועי'],lvlP:['עד שנה של אימונים. מכונות ותרגילי בסיס, דגש על טכניקה ונפח מתון.','שנה עד שלוש. משקולות חופשיות וחלוקה לדחיפה, משיכה ורגליים.','מעל שלוש שנים. נפח גבוה, תרגילים מורכבים וחלוקה לפי שרירים.'],
+ pgGoal:'מטרה',goals:['כוח','מסת שריר','כושר כללי'],pgDays:'כמה ימים בשבוע',pgWhich:'באילו ימים',pgPreview:'התוכנית שלך',pgCreate:'צור תוכנית',pgCreated:'התוכנית מוכנה ונכנסה ללוח השבועי',
+ pgWeek:v=>`שבוע ${v}`,pgEx:n=>`${n} תרגילים`,pgStart:'התחל את האימון',pgSwap:'החלף תרגיל',pgSwapped:'התרגיל הוחלף',pgFromYou:'המשקלים מחושבים לפי השיאים שלך. משקל עם ~ הוא הערכה לפי תרגילים דומים, עדיף להתחיל קצת מתחתיו.',pgNoW:'משקל ייקבע באימון הראשון',
+ split:{full:'גוף מלא',upper:'פלג עליון',lower:'פלג תחתון',push:'דחיפה',pull:'משיכה',legs:'רגליים',chest:'חזה',back:'גב',shoulders:'כתפיים',arms:'ידיים'},
+ splitN:{fb:'גוף מלא',ul:'עליון/תחתון',ppl:'דחיפה/משיכה/רגליים',mix:'דחיפה/משיכה/רגליים + עליון/תחתון',bro:'חלוקה לפי שרירים'},
+ pgToday:'האימון של היום לפי התוכנית',pgRestL:r=>`מנוחה ${r}`,pgOpen:'הצג את התוכנית',lvlAll:'כל הרמות',
+ rnH:'מרגיש אבוד?',rnBtn:'מרגיש אבוד? תן לי אימון',rnP:'בחר מיקוד ומשך, ואני ארכיב לך אימון שלם עכשיו. לא אוהב? ערבב שוב.',rnFocus:'מיקוד',rnFoci:['הפתע אותי','גוף מלא','פלג עליון','פלג תחתון'],rnLen:'משך',rnMin:m=>`${m} דק׳`,rnShuffle:'ערבב שוב',rnGo:'יאללה, מתחילים',rnWhy:g=>`לפי מפת ההתאוששות, ${g} הכי מוכנים היום.`,rnName:'אימון מפתיע',
  rmH:'מחשבון 1RM',rmP:'הערכה של המשקל המקסימלי שתוכל להרים בחזרה אחת, לפי סט שביצעת. הכי מדויק עד 10 חזרות.',rmEx:'תרגיל (לא חובה)',rmNone:'ללא תרגיל',rmRes:'1RM משוער',
  rmRange:(a,b)=>`טווח לפי נוסחאות שונות: ${a}–${b}`,rmTbl:'משקלי עבודה לפי אחוז מה-1RM',rmZ:['כוח','מסת שריר','סיבולת'],rmBest:(v,d)=>`השיא המשוער שלך בתרגיל: ${v} ק״ג, ${d}`,rmBw:x=>`${x}× ממשקל הגוף שלך`,
  rmWarn:'מעל 12 חזרות ההערכה פחות מדויקת.',rmLifts:'ה-1RM המשוער שלך',rmRepsN:n=>`~${n} חז׳`,rmEnter:'הזן משקל וחזרות של סט שביצעת.',
@@ -72,6 +80,14 @@ he:{
  copied:'הגיבוי הועתק.',copyManual:'לא הצלחתי להעתיק אוטומטית. הגיבוי בתיבה, העתק אותו ידנית.',imported:n=>`שוחזרו ${n} פריטים.`,badBackup:'זה לא נראה כמו גיבוי של האפליקציה.',
  saveFail:'האימונים נשמרים במכשיר הזה בלבד.',cols:['תאריך','אימון','תרגיל','סטים']},
 en:{
+ pgDaysN:n=>`${n} days a week`, pgH:'Training program',pgP:'A weekly program built for your level, goal and days. Exercises switch between week A and week B so you are not doing the same thing all the time.',pgBuild:'Build my program',pgRebuild:'Rebuild',pgDel:'Delete program',pgDeleted:'Program deleted',
+ pgLvl:'Level',lvls:['Beginner','Intermediate','Advanced'],lvlP:['Up to a year of training. Machines and basic lifts, technique first, moderate volume.','One to three years. Free weights and a push, pull and legs split.','Over three years. High volume, complex lifts and a split by muscle.'],
+ pgGoal:'Goal',goals:['Strength','Muscle','General fitness'],pgDays:'Days per week',pgWhich:'Which days',pgPreview:'Your program',pgCreate:'Create program',pgCreated:'Your program is ready and set in the weekly plan',
+ pgWeek:v=>`Week ${v}`,pgEx:n=>`${n} exercises`,pgStart:'Start this workout',pgSwap:'Swap exercise',pgSwapped:'Exercise swapped',pgFromYou:'Weights are worked out from your records. A weight with ~ is an estimate from similar lifts; start a little under it.',pgNoW:'Weight set on your first session',
+ split:{full:'Full body',upper:'Upper body',lower:'Lower body',push:'Push',pull:'Pull',legs:'Legs',chest:'Chest',back:'Back',shoulders:'Shoulders',arms:'Arms'},
+ splitN:{fb:'Full body',ul:'Upper/lower',ppl:'Push/pull/legs',mix:'Push/pull/legs + upper/lower',bro:'Split by muscle'},
+ pgToday:"Today's workout from your program",pgRestL:r=>`Rest ${r}`,pgOpen:'Show the program',lvlAll:'All levels',
+ rnH:'Feeling lost?',rnBtn:'Feeling lost? Give me a workout',rnP:'Pick a focus and a length and I will put a full workout together now. Not feeling it? Shuffle again.',rnFocus:'Focus',rnFoci:['Surprise me','Full body','Upper body','Lower body'],rnLen:'Length',rnMin:m=>`${m} min`,rnShuffle:'Shuffle again',rnGo:"Let's go",rnWhy:g=>`From your recovery map, ${g} are the most rested today.`,rnName:'Surprise workout',
  rmH:'1RM calculator',rmP:'Estimates the most you could lift for one rep, from a set you did. Most accurate up to 10 reps.',rmEx:'Exercise (optional)',rmNone:'No exercise',rmRes:'Estimated 1RM',
  rmRange:(a,b)=>`Range across formulas: ${a}–${b}`,rmTbl:'Working weights by % of 1RM',rmZ:['Strength','Muscle','Endurance'],rmBest:(v,d)=>`Your best estimate on this lift: ${v} kg, ${d}`,rmBw:x=>`${x}× your body weight`,
  rmWarn:'Above 12 reps the estimate is less accurate.',rmLifts:'Your estimated 1RM',rmRepsN:n=>`~${n} reps`,rmEnter:'Enter the weight and reps of a set you did.',
