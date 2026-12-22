@@ -609,7 +609,8 @@ function rmOut(){const w=+String($('rmw')?.value||'').replace(',','.'),r=+($('rm
    <h3>${T.rmTbl}</h3><ol class="rmtab">${RMROWS.map(([p,n,z])=>`<li class="z${z}${n===near[1]?' me':''}" style="--p:${p/100}"><span class="rp" dir="ltr">${p}%</span><b><bdi>${num(r25(one*p/100),1)}</bdi> ${T.kg}</b><span class="rr">${T.rmRepsN(n)}</span><span class="rz">${T.rmZ[z]}</span></li>`).join('')}</ol>`}
 function openRM(n){rmN=n&&n!=='-'?n:'';const used=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))],b=rmN&&bestSet(rmN),src=b||{w:'',r:''};
   openM(`<div class="row"><h2 class="grow">${T.rmH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.rmP}</p>
-  <label class="fl" for="rmex">${T.rmEx}</label><select id="rmex" data-in="rmex"><option value="-">${T.rmNone}</option>${[...new Set([...(rmN?[rmN]:[]),...used])].map(x=>`<option value="${esc(x)}" ${x===rmN?'selected':''}>${esc(nm(x))}</option>`).join('')}</select>
+  <label class="fl" for="rmex">${T.rmEx}</label><select id="rmex" data-in="rmex"><option value="-">${T.rmNone}</option>${(()=>{const op=x=>`<option value="${esc(x)}" ${x===rmN?'selected':''}>${esc(nm(x))}</option>`,mine=[...new Set([...(rmN?[rmN]:[]),...used])],seen=new Set(mine);
+    return (mine.length?`<optgroup label="${esc(T.rmMine)}">${mine.map(op).join('')}</optgroup>`:'')+Object.entries(LIB).map(([g,l])=>{const r=l.filter(x=>!seen.has(x)&&EQ(x)!=='bw');r.forEach(x=>seen.add(x));return r.length?`<optgroup label="${esc(nm(g))}">${r.map(op).join('')}</optgroup>`:''}).join('')})()}</select>
   <div class="row rmin"><label class="grow"><span class="fl">${T.weight} (${T.kg})</span><input id="rmw" data-in="rmIn" inputmode="decimal" value="${esc(src.w)}"></label>
   <label class="grow"><span class="fl">${T.reps}</span><input id="rmr" data-in="rmIn" inputmode="numeric" value="${esc(src.r)}"></label></div>
   <div id="rmo">${rmOut()}</div>`);$('rmo').innerHTML=rmOut()}
