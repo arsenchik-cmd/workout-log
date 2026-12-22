@@ -18,6 +18,9 @@ const MN={ch:['חזה','Chest'],fd:['כתף קדמית','Front delts'],sd:['כת
 lt:['גב רחב','Lats'],ub:['גב עליון','Upper back'],lb:['גב תחתון','Lower back'],gl:['ישבן','Glutes'],qd:['ירך קדמית','Quads'],hm:['ירך אחורית','Hamstrings'],cf:['תאומים','Calves']};
 const TX={
 he:{
+ ssLink:'סופרסט עם הבא',ssUnlink:'בטל סופרסט',ssTitle:l=>`סופרסט ${l}`,ssP:'סט מכל תרגיל ברצף, ואז מנוחה',ssNext:n=>`סופרסט: עכשיו ${n}, בלי מנוחה`,
+ gmBtn:'מצב חדר כושר',gmExit:'יציאה',gmSetOf:(a,b)=>`סט ${a} מתוך ${b}`,gmWarmOf:(a,b)=>`חימום ${a} מתוך ${b}`,gmDone:'סיימתי סט',gmUndo:'בוצע · בטל סימון',gmPrev:'הסט הקודם',gmNext:'הסט הבא',
+ gmLast:'פעם קודמת',gmTarget:'יעד',gmAll:'כל הסטים בוצעו',gmAllP:'עבודה מצוינת. אפשר לסיים ולשמור את האימון, או להוסיף עוד סט.',gmMore:'הוסף סט',gmSwipe:'החלק לצדדים כדי לעבור בין סטים',gmLess:w=>`הורד ${w}`,gmMoreA:w=>`הוסף ${w}`,
  tH:'טיימר מנוחה',tSound:'צליל בסוף המנוחה',tVib:'רטט',tNotif:'התראה כשהאפליקציה ברקע',tNotifP:'הטלפון יקפיץ התראה כשהמנוחה נגמרת והאפליקציה לא מולך. באייפון זה עובד באפליקציה המותקנת.',tNotifNo:'ההתראות חסומות לאתר הזה בהגדרות הדפדפן.',tNotifNA:'הדפדפן הזה לא תומך בהתראות.',
  tLock:'טיימר במסך הנעילה',tLockP:'הספירה לאחור ופס התקדמות מופיעים במסך הנעילה כמו נגן, עם דילוג ו-+30, והצליל מתנגן בזמן גם כשהטלפון נעול. שים לב: מוזיקה מאפליקציה אחרת עלולה לעצור.',
  go:'יאללה!',tNext:(n,k,t)=>`הבא: ${n} · סט ${k} · ${t}`,tNextNone:'כל הסטים בוצעו. אפשר לסיים את האימון.',tExpand:'הצג טיימר במסך מלא',tCollapse:'הקטן',
@@ -62,6 +65,9 @@ he:{
  copied:'הגיבוי הועתק.',copyManual:'לא הצלחתי להעתיק אוטומטית. הגיבוי בתיבה, העתק אותו ידנית.',imported:n=>`שוחזרו ${n} פריטים.`,badBackup:'זה לא נראה כמו גיבוי של האפליקציה.',
  saveFail:'האימונים נשמרים במכשיר הזה בלבד.',cols:['תאריך','אימון','תרגיל','סטים']},
 en:{
+ ssLink:'Superset with next',ssUnlink:'Unlink superset',ssTitle:l=>`Superset ${l}`,ssP:'One set of each exercise back to back, then rest',ssNext:n=>`Superset: ${n} now, no rest`,
+ gmBtn:'Gym mode',gmExit:'Exit',gmSetOf:(a,b)=>`Set ${a} of ${b}`,gmWarmOf:(a,b)=>`Warm-up ${a} of ${b}`,gmDone:'Set done',gmUndo:'Done · undo',gmPrev:'Previous set',gmNext:'Next set',
+ gmLast:'Last time',gmTarget:'Target',gmAll:'All sets done',gmAllP:'Great work. Finish and save the workout, or add another set.',gmMore:'Add a set',gmSwipe:'Swipe sideways to move between sets',gmLess:w=>`Minus ${w}`,gmMoreA:w=>`Plus ${w}`,
  tH:'Rest timer',tSound:'Sound at the end of rest',tVib:'Vibration',tNotif:'Notify when the app is in the background',tNotifP:'You get a notification when rest ends while the app is not in front of you. On iPhone this works in the installed app.',tNotifNo:'Notifications are blocked for this site in your browser settings.',tNotifNA:'This browser does not support notifications.',
  tLock:'Timer on the lock screen',tLockP:'The countdown shows on the lock screen like a media player, with skip and +30, and the sound plays on time even when the phone is locked. Note: music from another app may pause.',
  go:'Go!',tNext:(n,k,t)=>`Next: ${n} · set ${k} · ${t}`,tNextNone:'All sets done. You can finish the workout.',tExpand:'Show the timer full screen',tCollapse:'Minimize',

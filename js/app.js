@@ -197,7 +197,7 @@ const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'?' up
 function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
-  <div class="exh">${exFig(e.name,'ex')}<div class="exn"><b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}${sugLine(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
+  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}${p?`<span class="prev">${T.prevL}${p.map(sx).join(', ')}</span>`:''}${sugLine(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
   <button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button></div>
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
   <table class="sets"><thead><tr><th>${T.set}</th><th>${T.weight}</th><th>${T.reps}</th><th><span class="vh">${T.done}</span></th><th></th></tr></thead><tbody>
@@ -210,12 +210,18 @@ function exCard(e,i){
   </tbody></table>
   <div class="exf"><button class="add" data-act="addSet" data-i="${i}">${T.addSet}</button><span class="sp"></span><span class="rest">${T.restL} ${clock(restFor(e.name)*1e3)}</span></div></section>`;
 }
+const ssLinkBtn=(k,on)=>`<div class="sslink${on?' on':''}"><button data-act="ssTog" data-i="${k}" id="ssl-${k}" aria-pressed="${on}">${on?T.ssUnlink:T.ssLink}</button></div>`;
+function wBody(c){let out='';for(let i=0;i<c.ex.length;){const M=ssMembers(i),tg=ssTags()[i];
+  const cards=M.map((k,x)=>exCard(c.ex[k],k)+(x<M.length-1?ssLinkBtn(k,true):'')).join('');
+  out+=M.length>1?`<div class="ssg"><div class="ssh"><b>${T.ssTitle(tg[0])}</b><span>${T.ssP}</span></div>${cards}</div>`:cards;
+  const last=M.at(-1);if(last<c.ex.length-1)out+=ssLinkBtn(last,false);i=last+1}return out}
 function viewWorkout(){
   const c=cur;
   return `<div class="whead"><input class="wname" id="wname" data-in="wname" value="${esc(nm(c.name))}" aria-label="${T.wname}">
   <p class="sub"><b id="wclock" dir="ltr">${clock(Date.now()-c.start)}</b> · ${nSets(c)} ${T.sets} · ${num(vol(c),0)} ${T.kg}</p>
   <p class="legend"><span><i class="lg1"></i>${T.main}</span><span><i class="lg2"></i>${T.helper}</span></p></div>
-  ${c.ex.map(exCard).join('')||`<p class="sub empty">${T.noEx}</p>`}
+  ${c.ex.length?`<button class="pri gmb" data-act="gm">${T.gmBtn}</button>`:''}
+  ${wBody(c)||`<p class="sub empty">${T.noEx}</p>`}
   <div class="wfoot"><button class="ghost" data-act="addEx">${T.addEx}</button><span class="sp"></span><button class="ghost" data-act="cancelW">${T.cancel}</button><button class="pri" data-act="finish">${T.finish}</button></div>`;
 }
 function histList(){
@@ -365,6 +371,50 @@ function openPlates(w){openM(`<h2>${T.plates}</h2><div class="row">
   <label class="grow"><span class="fl">${T.bar}</span><select id="plb" data-in="plb">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select></label></div>
   <div id="plo">${platesOut(w)}</div><button class="pri" data-act="close">${T.close}</button>`)}
 
+/* ---------- supersets: neighbouring exercises with the same sg are done round by round, resting after each round ---------- */
+function ssMembers(i,c=cur){const sg=c?.ex[i]?.sg;if(!sg)return[i];let a=i,b=i;while(a>0&&c.ex[a-1].sg===sg)a--;while(b<c.ex.length-1&&c.ex[b+1].sg===sg)b++;return Array.from({length:b-a+1},(_,k)=>a+k)}
+function ssNorm(){cur?.ex.forEach((e,i)=>{if(e.sg&&cur.ex[i-1]?.sg!==e.sg&&cur.ex[i+1]?.sg!==e.sg)delete e.sg})}
+function ssTags(){const t={};let n=0;if(!cur)return t;for(let i=0;i<cur.ex.length;){const M=ssMembers(i);if(M.length>1){const L=String.fromCharCode(65+n++);M.forEach((k,x)=>t[k]=[L,x+1,M.length])}i=M.at(-1)+1}return t}
+/* the order sets are actually performed in: straight through for single exercises, round-robin inside a superset */
+function seq(){const out=[];if(!cur)return out;for(let i=0;i<cur.ex.length;){const M=ssMembers(i),mx=Math.max(...M.map(k=>cur.ex[k].sets.length));
+  for(let j=0;j<mx;j++)for(const k of M)if(j<cur.ex[k].sets.length)out.push([k,j]);i=M.at(-1)+1}return out}
+const nextSet=()=>seq().find(([i,j])=>!cur.ex[i].sets[j].done);
+/* after a set: go straight to the next exercise of the same superset round, otherwise start the rest */
+function afterSet(i,j){const s=cur.ex[i].sets[j],nx=nextSet(),M=ssMembers(i);
+  if(nx&&M.length>1&&M.indexOf(nx[0])>M.indexOf(i)){stopT();vib(15);toast(T.ssNext(nm(cur.ex[nx[0]].name)));if(!gmOn)$(`w-${nx[0]}-${nx[1]}`)?.scrollIntoView({block:'center',behavior:'smooth'});return false}
+  startT(s.wu?Math.min(60,restFor(cur.ex[i].name)):restFor(cur.ex[i].name));return true}
+
+/* ---------- gym mode: one big set at a time, thumb-sized controls ---------- */
+let gmOn=false,gmK=0,gmX=null;
+const gmStepOf=n=>EQ(n)==='db'?2:2.5;
+function gmOpen(){if(!cur||!cur.ex.length)return;closeM();const q=seq(),k=q.findIndex(([i,j])=>!cur.ex[i].sets[j].done);gmK=k<0?q.length:k;gmOn=true;
+  const g=$('gym');g.hidden=false;document.body.classList.add('gymon');gymRender();wake();$('gmdone')?.focus({preventScroll:true})}
+function gmClose(){gmOn=false;$('gym').hidden=true;document.body.classList.remove('gymon');render()}
+function gymRender(){if(!gmOn)return;const q=seq(),g=$('gym');if(!cur){gmClose();return}gmK=Math.max(0,Math.min(gmK,q.length));
+  const doneN=q.filter(([i,j])=>cur.ex[i].sets[j].done).length;
+  const ticks=q.map(([i,j],k)=>`<i class="${cur.ex[i].sets[j].done?'d':''}${k===gmK?' c':''}${cur.ex[i].sets[j].wu?' w':''}"></i>`).join('');
+  const top=`<div class="gtop"><button class="gx" data-act="gm">${T.gmExit}</button><b class="gclk" id="gclk" dir="ltr">${clock(Date.now()-cur.start)}</b><span class="gcnt" dir="ltr">${doneN}/${q.length}</span></div>
+   <div class="gticks" style="--n:${q.length}" aria-hidden="true">${ticks}</div>`;
+  if(gmK>=q.length){g.innerHTML=top+`<div class="gall"><div class="gcheck" aria-hidden="true"></div><h2>${T.gmAll}</h2><p>${T.gmAllP}</p>
+    <div class="gallb"><button class="gdone" data-act="gmFinish">${T.finish}</button><button class="gsec" data-act="gmMore">${T.gmMore}</button></div>
+    <button class="gnavt" data-act="gmGo" data-d="-1">${T.gmPrev}</button></div>`;return}
+  const[i,j]=q[gmK],e=cur.ex[i],s=e.sets[j],h=ph(e,j),tag=ssTags()[i],ws=e.sets.filter(x=>!!x.wu===!!s.wu),nth=ws.indexOf(s)+1,p=prevMap[e.name];
+  const pj=s.wu?null:p?.[ws.indexOf(s)],sug=!s.wu&&suggest(e.name),stp=gmStepOf(e.name);
+  const meta=[pj?`${T.gmLast} ${sx(pj)}`:'',sug?`${T.gmTarget} <bdi dir="ltr">${sug.w?esc(sug.w)+'×':''}${esc(sug.r)}</bdi>`:''].filter(Boolean).join(' · ');
+  const field=(f,lab,val,phv,step,mode)=>`<div class="gf"><span class="gfl">${lab}</span><div class="gst"><button class="gpm" data-act="gmStep" data-f="${f}" data-d="-1" aria-label="${T.gmLess(step)}">−</button>
+    <input id="gm${f}" data-in="gmIn" data-f="${f}" inputmode="${mode}" value="${esc(val)}" placeholder="${esc(phv)}" aria-label="${lab}"><button class="gpm" data-act="gmStep" data-f="${f}" data-d="1" aria-label="${T.gmMoreA(step)}">+</button></div></div>`;
+  g.innerHTML=top+`<div class="gmain${s.done?' isdone':''}" id="gmain">
+    <div class="gfig">${exFig(e.name,'gmf')}</div>
+    <div class="ghd">${tag?`<span class="ssb">${T.ssTitle(tag[0])} · ${tag[1]}/${tag[2]}</span>`:''}<h2>${esc(nm(e.name))}</h2>
+     <p class="gset${s.wu?' wu':''}">${(s.wu?T.gmWarmOf:T.gmSetOf)(nth,ws.length)}</p>${meta?`<p class="gmeta">${meta}</p>`:''}
+     ${demoBtn(e.name,'gdemo')}</div>
+    <div class="gfs">${field('w',T.kg,s.w,h.w,stp,'decimal')}${field('r',T.reps,s.r,h.r,1,'numeric')}</div></div>
+   <div class="gfoot"><button class="gnav prev" data-act="gmGo" data-d="-1" aria-label="${T.gmPrev}" ${gmK?'':'disabled'}></button>
+    <button class="gdone${s.done?' on':''}" id="gmdone" data-act="gmDone">${s.done?T.gmUndo:T.gmDone}</button>
+    <button class="gnav next" data-act="gmGo" data-d="1" aria-label="${T.gmNext}"></button></div>
+   <p class="ghint">${T.gmSwipe}</p>`}
+function gmGo(d){const n=seq().length;gmK=Math.max(0,Math.min(n,gmK+d));gymRender();const m=$('gmain');if(m){m.classList.remove('in-n','in-p');void m.offsetWidth;m.classList.add(d>0?'in-n':'in-p')}}
+
 /* ---------- warm-up: stepped sets up to the working weight, rounded to loadable weights ---------- */
 const EQ=n=>{const e=EX[n]||'';
   if(/^(Pull-ups|Chin-ups|Dips|Triceps dips|Push-ups|Plank|Side plank|Hanging leg raise|Ab wheel|Crunches|Bicycle crunch|Mountain climbers|Back extension|Russian twist)$/.test(e))return'bw';
@@ -436,7 +486,7 @@ function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</
   <label class="vh" for="bk">${T.pasteB}</label><textarea id="bk" rows="3" placeholder="${T.pasteB}" style="margin-top:10px"></textarea>
   <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`)}
 const cleanW=w=>({id:String(w.id).slice(0,40),name:String(w.name??'').slice(0,80),start:+w.start,end:+w.end||+w.start,
-  ex:(Array.isArray(w.ex)?w.ex:[]).slice(0,60).map(e=>({name:String(e?.name??'').slice(0,80),note:String(e?.note??'').slice(0,500),
+  ex:(Array.isArray(w.ex)?w.ex:[]).slice(0,60).map(e=>({name:String(e?.name??'').slice(0,80),note:String(e?.note??'').slice(0,500),...(e?.sg?{sg:String(e.sg).slice(0,16)}:{}),
     sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:String(s?.w??'').slice(0,8),r:String(s?.r??'').slice(0,6),done:!!s?.done,...(s?.wu?{wu:true}:{})}))}))});
 const cleanR=r=>({id:String(r.id).slice(0,40),name:String(r.name??'').slice(0,80),created:+r.created||Date.now(),ex:(Array.isArray(r.ex)?r.ex:[]).slice(0,60).map(n=>String(n).slice(0,80))});
 
@@ -448,7 +498,7 @@ function ac(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext
 function tone(fr,at,len,g=.22){const a=ac();if(!a)return;try{const o=a.createOscillator(),v=a.createGain();o.frequency.value=fr;o.connect(v);v.connect(a.destination);const t=a.currentTime+at;
   v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.01);v.gain.exponentialRampToValueAtTime(.001,t+len);o.start(t);o.stop(t+len+.02)}catch{}}
 function beep(){if(st.tSound){tone(880,0,.16);tone(880,.2,.16);tone(1318.5,.4,.55)}}
-function nextUp(){if(!cur)return'';for(const e of cur.ex)for(let j=0;j<e.sets.length;j++){const s=e.sets[j];if(s.done)continue;const h=ph(e,j),w=first(s.w,h.w),r=first(s.r,h.r);
+function nextUp(){if(!cur)return'';const nx=nextSet();if(nx){const[i,j]=nx,e=cur.ex[i],s=e.sets[j];const h=ph(e,j),w=first(s.w,h.w),r=first(s.r,h.r);
   return T.tNext(nm(e.name),setLab(e,j),`\u2066${w?num(w,2)+' × ':''}${r||'–'}\u2069`)}return T.tNextNone}
 function tBig(on){tBigOn=on;const el=$('tbig');el.hidden=!on;document.body.classList.toggle('tbigon',on);if(on){$('tnext').textContent=nextUp();tick();$('tbskip').focus({preventScroll:true})}}
 function hideT(){$('timer').classList.remove('on','hot');document.body.classList.remove('timing')}
@@ -552,7 +602,7 @@ const ACT={
     if(s.done){s.done=false;saveCur();renderKeep();return}
     const h=ph(e,+d.j);if(s.w==='')s.w=h.w;if(s.r==='')s.r=h.r;
     if(!(+s.r>0)){saveCur();renderKeep(`r-${d.i}-${d.j}`);toast(T.needReps);return}
-    s.done=true;saveCur();renderKeep();startT(s.wu?Math.min(60,restFor(e.name)):restFor(e.name))},
+    s.done=true;saveCur();renderKeep();return afterSet(+d.i,+d.j)},
   addSet:d=>{const e=cur.ex[d.i];e.sets.push({w:'',r:'',done:false});saveCur();renderKeep(`w-${d.i}-${e.sets.length-1}`)},
   rmSet:d=>{const i=+d.i,j=+d.j,s=cur.ex[i].sets.splice(j,1)[0];saveCur();render();toast(T.setDeleted,()=>{if(cur?.ex[i]){cur.ex[i].sets.splice(j,0,s);saveCur();render()}})},
   exMenu:d=>{const i=+d.i,e=cur.ex[i];openM(`<h2>${esc(nm(e.name))}</h2>${musTxt(e.name)}
@@ -560,8 +610,8 @@ const ACT={
     <label class="fl" for="exRest">${T.restTime}</label><select id="exRest" data-in="exRest" data-i="${i}">${RESTS.map(s=>`<option value="${s}" ${s===restFor(e.name)?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
     <div class="mlist">${EQ(e.name)!=='bw'?`<button data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}<button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
     <button class="pri" data-act="close">${T.doneBtn}</button>`)},
-  mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
-  rmEx:d=>{const i=+d.i,e=cur.ex.splice(i,1)[0];saveCur();closeM();render();toast(T.exDeleted,()=>{if(cur){cur.ex.splice(i,0,e);saveCur();render()}})},
+  mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];ssNorm();saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
+  rmEx:d=>{const i=+d.i,e=cur.ex.splice(i,1)[0];ssNorm();saveCur();closeM();render();toast(T.exDeleted,()=>{if(cur){cur.ex.splice(i,0,e);saveCur();render()}})},
   plates:d=>openPlates(d.w||''),
   demo:d=>openDemo(d.n),
   demoMode:d=>{demoMode=d.m;openDemo(demoName)},
@@ -596,6 +646,22 @@ const ACT={
     if(k==='tNotif'&&!st.tNotif){if(!('Notification'in window))return;let p=Notification.permission;if(p==='default')try{p=await Notification.requestPermission()}catch{}if(p!=='granted'){openSettings();$('tg-'+k)?.focus();return}}
     st[k]=!st[k];saveSt();if(k==='tLock'&&!st.tLock)lockStop();if(k==='tSound'&&st.tSound)beep();openSettings();$('tg-'+k)?.focus({preventScroll:true})},
   wu:d=>openWU(+d.i),
+  ssTog:(d,el)=>{const i=+d.i,a=cur.ex[i],b=cur.ex[i+1];if(!a||!b)return;
+    if(a.sg&&a.sg===b.sg){const M=ssMembers(i+1).filter(k=>k>i),id=uid();M.forEach(k=>cur.ex[k].sg=id)}
+    else{const id=a.sg||uid(),old=b.sg;a.sg=id;if(old)cur.ex.forEach(e=>{if(e.sg===old)e.sg=id});b.sg=id}
+    ssNorm();saveCur();renderKeep(el.id)},
+  gm:()=>gmOn?gmClose():gmOpen(),
+  gmGo:d=>gmGo(+d.d),
+  gmStep:d=>{const[i,j]=seq()[gmK]||[];const e=cur?.ex[i];if(!e)return;const s=e.sets[j],f=d.f,h=ph(e,j),step=f==='w'?gmStepOf(e.name):1;
+    const v=+String(first(s[f],h[f],'0')).replace(',','.')||0;s[f]=String(Math.max(0,Math.round((v+ +d.d*step)*100)/100));saveCur();
+    const el=$('gm'+f);if(el){el.value=s[f];el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}vib(8)},
+  gmDone:()=>{const[i,j]=seq()[gmK]||[];const e=cur?.ex[i];if(!e)return;const s=e.sets[j];
+    if(s.done){s.done=false;saveCur();render();gymRender();return}
+    const ok=ACT.done({i,j});if(!s.done){gymRender();$('gmr')?.focus();return}vib(20);
+    const q=seq(),k=q.findIndex(([a,b])=>!cur.ex[a].sets[b].done);gmK=k<0?q.length:k;gymRender();const m=$('gmain');if(m)m.classList.add('in-n');
+    if(ok&&tm)tBig(true)},
+  gmMore:()=>{const q=seq(),[i]=q.at(-1)||[];const e=cur?.ex[i];if(!e)return;e.sets.push({w:'',r:'',done:false});saveCur();render();const n=seq();gmK=n.findIndex(([a,b])=>a===i&&b===e.sets.length-1);gymRender()},
+  gmFinish:()=>{gmClose();ACT.finish()},
   wuAdd:()=>{const e=cur?.ex[wuI];if(!e)return;const W=$('wuw')?.value||'',plan=wuPlan(e.name,W,st.bar);if(!plan?.length)return;
     e.sets=e.sets.filter(s=>!(s.wu&&!s.done));const j=e.sets.findIndex(s=>!s.wu&&!s.done);if(j>=0&&e.sets[j].w==='')e.sets.forEach(s=>{if(!s.wu&&!s.done&&s.w==='')s.w=String(+String(W).replace(',','.'))});
     const k=e.sets.filter(s=>s.wu).length;e.sets.splice(k,0,...plan.map(x=>({w:String(x.w),r:String(x.r),done:false,wu:true})));
@@ -622,6 +688,7 @@ const IN={
   pex:el=>{progEx=el.value;render()},
   plw:el=>{$('plo').innerHTML=platesOut(el.value)},
   wuw:el=>{$('wuo').innerHTML=wuOut(el.value)},
+  gmIn:el=>{const[i,j]=seq()[gmK]||[];const s=cur?.ex[i]?.sets[j];if(!s)return;s[el.dataset.f]=el.value.slice(0,el.dataset.f==='w'?8:6);saveCur()},
   wub:el=>{st.bar=+el.value;saveSt();$('wuo').innerHTML=wuOut($('wuw').value)},
   plb:el=>{st.bar=+el.value;saveSt();$('plo').innerHTML=platesOut($('plw').value)},
   sRest:el=>{st.rest=+el.value;saveSt()},
@@ -641,6 +708,8 @@ document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('lmenu').hidden){langMenu(false);$('hlang').focus();return}
   if(e.key==='Escape'&&tBigOn){tBig(false);return}
+  if(e.key==='Escape'&&gmOn&&!mOpen){gmClose();return}
+  if(gmOn&&!mOpen&&!tBigOn&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){gmGo((e.key==='ArrowRight')===(document.dir!=='rtl')?1:-1);return}
   if(e.key==='Escape'&&mOpen){closeM();render();return}
   const t=e.target;
   if(e.key==='Enter'&&t.dataset?.in==='set'){e.preventDefault();const i=t.dataset.i,j=+t.dataset.j;
@@ -650,7 +719,10 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&t.id==='vidIn'){e.preventDefault();ACT.vidSave()}
 });
 addEventListener('scroll',()=>document.documentElement.classList.toggle('scrolled',scrollY>6),{passive:true});
-setInterval(()=>{const c=$('wclock');if(c&&cur)c.textContent=clock(Date.now()-cur.start)},1000);
+setInterval(()=>{const c=$('wclock');if(c&&cur)c.textContent=clock(Date.now()-cur.start);const g=$('gclk');if(g&&cur&&gmOn)g.textContent=clock(Date.now()-cur.start)},1000);
+/* gym mode: swipe between sets */
+{const g=$('gym');let x0=null,y0=0;g.addEventListener('pointerdown',e=>{if(e.target.closest('input,button'))return;x0=e.clientX;y0=e.clientY});
+ g.addEventListener('pointerup',e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)gmGo((dx<0)===(document.dir!=='rtl')?1:-1)});}
 
 function langMenu(open){const m=$('lmenu'),b=$('hlang');m.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)(m.querySelector('[aria-checked=true]')||m.querySelector('button'))?.focus({preventScroll:true})}
 function applyLang(){
@@ -658,7 +730,7 @@ function applyLang(){
   $('h1').textContent=T.title;$('t-now').textContent=T.now;$('t-lib').textContent=T.lib;$('t-hist').textContent=T.hist;$('t-stats').textContent=T.stats;
   $('hlcode').textContent={he:'עב',en:'EN',ru:'RU'}[lang];$('hlang').setAttribute('aria-label',T.language+': '+L1().n);$('hset').textContent=T.settings;
   $('lmenu').innerHTML=LANGS.map(l=>`<button role="menuitemradio" aria-checked="${l.k===lang}" data-act="setLang" data-l="${l.k}" lang="${l.k}" dir="${l.dir}"><span>${l.n}</span><small>${{he:'Hebrew',en:'English',ru:'Russian'}[l.k]}</small></button>`).join('');
-  $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('tbl').textContent=T.rest;$('tbskip').textContent=T.skip;$('tcol').textContent=T.tCollapse;$('texp').setAttribute('aria-label',T.tExpand);$('tbig').setAttribute('aria-label',T.tH);$('toastu').textContent=T.undo;
+  $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('tbl').textContent=T.rest;$('tbskip').textContent=T.skip;$('tcol').textContent=T.tCollapse;$('texp').setAttribute('aria-label',T.tExpand);$('tbig').setAttribute('aria-label',T.tH);$('gym').setAttribute('aria-label',T.gmBtn);$('toastu').textContent=T.undo;
   if(status)status=`<p class="sub">${T.saveFail}</p>`;
 }
 
