@@ -405,12 +405,22 @@ function navOpen(){if(navOn)return;if(mOpen){closeM();render()}const n=$('nav');
   $('hmenu').setAttribute('aria-expanded','true');navPush('n');n.querySelector('.nvrow.on,.nvrow')?.focus({preventScroll:true})}
 function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove('on');navOn=false;$('hmenu').setAttribute('aria-expanded','false');
   setTimeout(()=>{if(!navOn){n.hidden=true;n.innerHTML=''}},320);if(!fromBack)navPop('n')}
-function navGo(k){navClose();const toStats=sel=>{tab='stats';render();setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)};
+function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),hist:()=>ACT.tab({t:'hist'}),stats:()=>ACT.tab({t:'stats'}),
     random:()=>ACT.random(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
     ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
+/* ---------- screen transitions ---------- */
+const TABS=['now','lib','hist','stats'];
+function goTab(t,after){const from=TABS.indexOf(tab),to=TABS.indexOf(t),v=$('view');
+  if(t===tab){render();scrollTo({top:0,behavior:'smooth'});after?.();return}
+  const dir=to>from?'fwd':'back',rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const swap=()=>{tab=t;render();scrollTo(0,0);v.classList.remove('enter','sx-fwd','sx-back','sx-out');void v.offsetWidth;v.classList.add('sx-'+dir);
+    [...v.children].slice(0,8).forEach((c,i)=>c.style.setProperty('--sx',i));
+    const b=document.querySelector(`nav [data-t="${t}"]`);if(b){b.classList.remove('tpop');void b.offsetWidth;b.classList.add('tpop')}after?.()};
+  if(rm){swap();return}
+  v.classList.remove('sx-fwd','sx-back');v.classList.add('sx-out','sx-o'+dir);clearTimeout(goTab.t);goTab.t=setTimeout(()=>{v.classList.remove("sx-out","sx-ofwd","sx-oback");swap()},110)}
 function navPush(k){if(!navOK)return;navStack.push(k);history.pushState({tork:k},'')}
 function navPop(k){if(!navOK)return;const i=navStack.lastIndexOf(k);if(i<0)return;navStack.splice(i,1);navSkip++;history.back()}
 addEventListener('popstate',()=>{if(navSkip){navSkip--;return}const k=navStack.pop();
@@ -999,7 +1009,7 @@ async function finishNow(){
 }
 
 const ACT={
-  tab:d=>{tab=d.t;render();scrollTo(0,0);const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')},
+  tab:d=>goTab(d.t),
   setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),

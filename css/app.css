@@ -1344,3 +1344,18 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 }
 @media(max-width:360px){h1{font-size:15.5px}.tagl{font-size:6.2px;letter-spacing:.1em}.mark{width:28px;height:25px}#hset{font-size:12px!important;padding:0 8px 0 7px!important}#hmenu{width:36px}.top{gap:4px}}
 @media(max-width:340px){html:lang(ru) #hset{font-size:11px!important;padding:0 6px!important;gap:4px!important}html:lang(ru) #hset::before{width:15px;height:15px}}
+
+/* ==========================================================================
+   v33 — screen transitions: directional slide with depth, staggered cards
+   ========================================================================== */
+main.sx-out{transition:opacity .11s var(--ease),transform .11s var(--ease),filter .11s var(--ease);opacity:0;filter:blur(4px)}
+main.sx-ofwd{transform:translateX(-18px) scale(.985)}main.sx-oback{transform:translateX(18px) scale(.985)}
+[dir=rtl] main.sx-ofwd{transform:translateX(18px) scale(.985)}[dir=rtl] main.sx-oback{transform:translateX(-18px) scale(.985)}
+main.sx-fwd>*,main.sx-back>*{animation:sxin .5s var(--spring) both;animation-delay:calc(min(var(--sx,0),7) * 36ms)}
+main.sx-fwd{--sxd:34px}main.sx-back{--sxd:-34px}
+[dir=rtl] main.sx-fwd{--sxd:-34px}[dir=rtl] main.sx-back{--sxd:34px}
+@keyframes sxin{from{opacity:0;transform:translateX(var(--sxd)) translateY(6px) scale(.97);filter:blur(6px)}60%{filter:blur(0)}to{opacity:1;transform:none;filter:none}}
+nav [data-t].tpop::before{animation:tpop .5s var(--spring)}
+@keyframes tpop{0%{transform:scale(1)}35%{transform:scale(1.28) translateY(-2px)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){main.sx-fwd>*,main.sx-back>*,nav [data-t].tpop::before{animation:none}main.sx-out{transition:none}}
+html{overflow-x:clip}
