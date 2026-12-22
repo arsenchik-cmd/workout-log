@@ -159,7 +159,7 @@ function viewStart(){
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
   return `<section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p><h2>${T.today}</h2>
-   ${rnBtn()}
+   ${wkBanner()}${rnBtn()}
    ${ringCard(wk,streak(),num(last7.reduce((a,w)=>a+vol(w),0),0))}
    ${last?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:`<p class="sub">${T.firstTime}</p>`}
    ${todayCard()}
@@ -259,7 +259,7 @@ function heatCal(){
 }
 function viewStats(){
   chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}`;
+  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}`;
   const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
   const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
   const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
@@ -267,6 +267,7 @@ function viewStats(){
   const pts=chartPts=series(progEx),b=bests[progEx]||{w:0,rm:0},ch=pts.length>1?pts.at(-1).rm-pts[0].rm:0;
   const top=names.map(n=>[n,bests[n]?.rm||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
   return `<h2>${T.stats}</h2>
+  ${wkCard()}
   <div class="kpis">${kpi(hist.length,T.kTotal)}${kpi(hist.filter(w=>w.start>now-30*DAY).length,T.k30)}${kpi(streak(),T.kStreak)}</div>
   ${achSection(achState())}
   <div class="achh"><h3>${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
@@ -281,7 +282,7 @@ function viewStats(){
   ${pts.length>1?`<svg id="chart" class="chart" role="img" aria-label="${T.chartA}"></svg><div class="clg"><span><i></i>${T.legRm}</span><span><i class="w"></i>${T.legW}</span></div>`:`<p class="sub">${T.needMore}</p>`}
   <table class="ptab"><thead><tr><th>${T.date}</th><th>${T.topSet}</th><th>${T.rmL}</th><th>${T.volL}</th></tr></thead>
   <tbody>${pts.slice(-8).reverse().map(p=>`<tr><td>${fmtS(p.t)}</td><td>${sx(p)}</td><td>${num(p.rm)}</td><td>${num(p.vol,0)}</td></tr>`).join('')}</tbody></table>
-  <p class="note">${T.epley}</p>${bwSection()}`;
+  <p class="note">${T.epley}</p>${bwSection()}${msSection()}`;
 }
 /* ---------- body weight ---------- */
 function bwSection(){
@@ -649,9 +650,111 @@ function openReminders(){
   <p class="note">${T.remNote}</p>`:`<p class="sub">${T.remNoPlan}</p><button class="pri" data-act="tab" data-t="lib">${T.editPlan}</button>`}`)}
 const gcalLinks=days=>days.map(d=>`<a class="btn ghost" href="${esc(gcalUrl(d))}" target="_blank" rel="noopener"><b>${esc(dayName(d))}</b> ${esc(st.plan[d].map(nm).join(' + '))}</a>`).join('');
 
+/* ---------- weekly summary ---------- */
+const exG=n=>{for(const g in LIB)if(LIB[g].includes(n))return g;const m=MUS[n];if(!m)return null;for(const g in LIB)if(MUS[g]&&MUS[g][0].some(k=>m[0].includes(k)))return g;return null};
+const volF=v=>v>=1e4?num(v/1000,1)+' '+T.ton:num(v,0)+' '+T.kg;
+const wkSets=W=>W.reduce((a,w)=>a+w.ex.reduce((b,e)=>b+doneSets(e).length,0),0);
+const wkTime=W=>W.reduce((a,w)=>{const d=(w.end||0)-w.start;return a+(d>0&&d<6*36e5?d:0)},0);
+const wkRange=(ws,we)=>{const o={day:'numeric',month:'short'};return `${new Date(ws).toLocaleDateString(loc(),o)} – ${new Date(we-1).toLocaleDateString(loc(),o)}`};
+function weekRep(ws){
+  const we=weekStart(ws+7.5*DAY),pws=weekStart(ws-1),live=Date.now()<we,pe=live?Math.min(ws,pws+(Date.now()-ws)):ws,W=hist.filter(w=>w.start>=ws&&w.start<we),P=hist.filter(w=>w.start>=pws&&w.start<pe);
+  const before={},inW={},top={};
+  for(const w of hist){if(w.start>=we)continue;const pre=w.start<ws;
+    for(const e of w.ex)for(const s of doneSets(e)){const rm=e1rm(+s.w||0,+s.r);if(!rm)continue;
+      if(pre)before[e.name]=Math.max(before[e.name]||0,rm);else if(rm>(inW[e.name]||0)){inW[e.name]=rm;top[e.name]=s}}}
+  const prs=Object.keys(inW).filter(n=>before[n]&&inW[n]>before[n]+.01).map(n=>({n,rm:inW[n],d:inW[n]-before[n],p:(inW[n]/before[n]-1)*100,s:top[n]})).sort((a,b)=>b.p-a.p);
+  const grp={};Object.keys(LIB).forEach(g=>grp[g]=0);for(const w of W)for(const e of w.ex){const g=exG(e.name);if(g)grp[g]+=doneSets(e).length}
+  const goal=Object.values(st.plan).filter(a=>a&&a.length).length||3;
+  const bIn=bw.filter(x=>x.t>=ws&&x.t<we),bRef=bw.find(x=>x.t<ws)||bIn.at(-1),bwN=bIn[0]?.kg,bwD=bIn[0]&&bRef&&bRef!==bIn[0]?bIn[0].kg-bRef.kg:null;
+  const ach=[];for(const a of achState()){let lv=0;a.ats.forEach((t,i)=>{if(t>=ws&&t<we)lv=i+1});if(lv)ach.push({a,lv})}
+  const v=W.reduce((a,w)=>a+vol(w),0),pv=P.reduce((a,w)=>a+vol(w),0),n=W.length;
+  const tips=[];let miss=[];
+  if(n){tips.push(n>=goal?['ok',T.tGoal]:live?['warn',T.tLeft(goal-n)]:['warn',T.tGoalMiss(n,goal)]);
+    if(pv>0){const c=Math.round((v/pv-1)*100);if(c>=10)tips.push(['ok',T.tVolUp(c)]);else if(c<=-15&&!live)tips.push(['warn',T.tVolDown(-c)])}
+    miss=Object.keys(grp).filter(g=>!grp[g]);
+    if(miss.length)tips.push(['miss',T.tMissed(miss.map(nm).join(', '))]);
+    else{const lo=Object.keys(grp).filter(g=>g!=='בטן'&&grp[g]<10).sort((a,b)=>grp[a]-grp[b])[0];
+      if(lo&&n>=2)tips.push(['warn',T.tLow(nm(lo),grp[lo])]);else tips.push(['ok',T.tBalanced])}}
+  return{live,ws,we,W,P,n,pn:P.length,goal,v,pv,sets:wkSets(W),psets:wkSets(P),time:wkTime(W),ptime:wkTime(P),prs,grp,bwN,bwD,ach,meas:ms.filter(x=>x.t>=ws&&x.t<we),tips,miss,load:muscleLoad(W)}}
+const dChip=(a,b,pct=true)=>{if(!b||a===b)return b&&a===b?`<em class="dc eq">=</em>`:'';const d=pct?Math.round((a/b-1)*100):a-b;if(!d)return`<em class="dc eq">=</em>`;
+  return `<em class="dc ${d>0?'up':'dn'}"><bdi dir="ltr">${d>0?'+':''}${pct?d+'%':num(d)}</bdi></em>`};
+let wkWs=0;
+function openWk(ws){const now=Date.now(),cw=weekStart(now);wkWs=Math.min(ws,cw);const R=weekRep(wkWs),first=hist.length?weekStart(Math.min(...hist.map(w=>w.start))):cw;
+  if(wkWs<cw)ls.set('gym.wkSeen',Math.max(ls.get('gym.wkSeen',0),wkWs));
+  const star=R.prs[0],maxS=Math.max(12,...Object.values(R.grp));
+  openM(`<div class="row"><h2 class="grow">${T.wkH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <div class="wknav"><button class="icon" data-act="wkGo" data-d="-1" aria-label="${T.wkPrev}" ${wkWs<=first?'disabled':''}><i class="chv p"></i></button>
+   <div><b>${wkWs===cw?T.wkThis:esc(wkRange(R.ws,R.we))}</b>${wkWs===cw?`<span>${esc(wkRange(R.ws,R.we))}</span>`:''}</div>
+   <button class="icon" data-act="wkGo" data-d="1" aria-label="${T.wkNext}" ${wkWs>=cw?'disabled':''}><i class="chv n"></i></button></div>
+  ${!R.n?`<p class="sub es">${T.wkEmpty}</p>`:`
+  <div class="wkhero"><div class="wkring">${ringSVG(Math.min(1,R.n/R.goal))}<div><b>${R.n}<small>/${R.goal}</small></b><span>${T.wkW}</span></div></div>
+   <div class="wkk">
+    <div><span>${T.wkVol}</span><b>${volF(R.v)}</b>${dChip(R.v,R.pv)}</div>
+    <div><span>${T.wkSets}</span><b>${R.sets}</b>${dChip(R.sets,R.psets)}</div>
+    <div><span>${T.wkTime}</span><b>${R.time?fmtDur(R.time):'—'}</b>${R.time&&R.ptime?dChip(R.time,R.ptime):''}</div>
+    <div><span>${T.wkPRs}</span><b>${R.prs.length}</b></div></div>
+   <p class="note wkvs">${R.P.length?R.live?T.wkVsLive:T.wkVs:''}</p></div>
+  ${star?`<div class="wkstar">${exFig(star.n,'wsf')}<div><span>${T.wkStar}</span><b>${esc(nm(star.n))}</b><small><bdi dir="ltr">${num(+star.s.w||0)} × ${+star.s.r}</bdi> · 1RM <bdi dir="ltr">${num(star.rm)}</bdi> ${T.kg}</small></div><em><bdi dir="ltr">+${num(star.d)}</bdi> ${T.kg}</em></div>`:''}
+  ${R.prs.length>1?`<h3>${T.wkPRs}</h3><ul class="wkpr">${R.prs.slice(1,6).map(p=>`<li><span>${esc(nm(p.n))}</span><bdi dir="ltr">${num(+p.s.w||0)} × ${+p.s.r}</bdi><em><bdi dir="ltr">+${num(p.d)}</bdi> ${T.kg}</em></li>`).join('')}</ul>`:''}
+  <h3>${T.wkMus}</h3>
+  <div class="wkmus">${heatFig(R.load,'wkf')}<div class="wkbars">${Object.keys(R.grp).map(g=>`<div class="${R.grp[g]?R.grp[g]>=10?'ok':'':'zero'}"><span>${esc(nm(g))}</span><span class="trk"><i style="width:${(R.grp[g]/maxS*100).toFixed(1)}%"></i><u style="inset-inline-start:${(10/maxS*100).toFixed(1)}%"></u></span><em>${R.grp[g]}</em></div>`).join('')}</div></div>
+  ${R.bwN!=null||R.meas.length?`<div class="wkbody">${R.bwN!=null?`<div><span>${T.wkBw}</span><b><bdi dir="ltr">${num(R.bwN)}</bdi> ${T.kg}</b>${R.bwD!=null?`<em class="dc ${R.bwD>0?'up':R.bwD<0?'dn':'eq'} nt"><bdi dir="ltr">${R.bwD>0?'+':''}${num(R.bwD)}</bdi></em>`:''}</div>`:''}
+   ${R.meas.length?`<div><span>${T.wkMs}</span><b>${Object.keys(R.meas[0].v).length} · <bdi dir="ltr">${MSK.filter(k=>R.meas[0].v[k]).slice(0,2).map(k=>T.msN[k]+' '+num(R.meas[0].v[k])).join(' · ')}</bdi></b></div>`:''}</div>`:''}
+  ${R.ach.length?`<h3>${T.wkAch}</h3><div class="wkach">${R.ach.map(({a,lv})=>`<button data-act="ach" data-k="${a.k}">${medal(a,lv,'wm')}<span>${T.achN[a.k]}</span><small style="color:${TIER[lv-1]}">${T.achTiers[lv-1]}</small></button>`).join('')}</div>`:''}
+  <h3>${T.wkTips}</h3><ul class="tips">${R.tips.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')}</ul>
+  <div class="row wkcta">${R.miss.length&&wkWs>=cw-7.5*DAY&&!cur?`<button class="pri" data-act="startGroup" data-g="${esc(R.miss[0])}">${T.wkStart(nm(R.miss[0]))}</button>`:''}<button class="ghost" data-act="wkShare">${T.wkShare}</button></div>`}`)}
+const ringSVG=f=>{const C=2*Math.PI*40;return `<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rtrack"/><circle cx="50" cy="50" r="40" class="rbar" style="--c:${C.toFixed(1)};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C*(1-f)).toFixed(1)}"/></svg>`};
+/* compact card for the stats tab, and a one-time banner on the home screen early in the week */
+function wkCard(){const cw=weekStart(Date.now()),R=weekRep(cw);
+  return `<button class="wkcard" data-act="wk" data-w="${cw}"><div><span class="eyebrow">${T.wkH} · ${esc(wkRange(R.ws,R.we))}</span>
+   <b>${T.ringOf(R.n,R.goal)}</b><small>${volF(R.v)} · ${R.sets} ${T.wkSets} · ${R.prs.length} ${T.wkPRs}</small></div><span class="wkgo">${T.wkOpen}</span></button>`}
+function wkBanner(){const lw=weekStart(weekStart(Date.now())-1);if(new Date().getDay()>2||ls.get('gym.wkSeen',0)>=lw||!hist.some(w=>w.start>=lw&&w.start<weekStart(Date.now())))return'';
+  const R=weekRep(lw);return `<button class="wkban" data-act="wk" data-w="${lw}"><i class="wkic" aria-hidden="true"></i><span><b>${T.wkReady}</b><small>${T.ringOf(R.n,R.goal)} · ${volF(R.v)}${R.prs.length?` · ${R.prs.length} ${T.wkPRs}`:''}</small></span><i class="lchev" aria-hidden="true"></i></button>`}
+async function wkShare(){const R=weekRep(wkWs);if(!R.n)return;
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d'),F=(w,sz)=>`${w} ${sz}px -apple-system,BlinkMacSystemFont,"Segoe UI",Heebo,Roboto,Arial,sans-serif`,rtl=document.dir==='rtl';
+  g.fillStyle='#0A0A0C';g.fillRect(0,0,1080,1350);const rg=g.createRadialGradient(540,430,40,540,430,640);rg.addColorStop(0,'#D4FF0033');rg.addColorStop(1,'#0A0A0C00');g.fillStyle=rg;g.fillRect(0,0,1080,1350);
+  const P=new Path2D('M10 21H95L84 36H64L37 88L44 36H22Z');g.save();g.translate(90,86);g.scale(.62,.62);g.save();g.translate(4,7);g.fillStyle='#D4FF00';g.fill(P);g.restore();g.fillStyle='#F4F4F6';g.fill(P);g.restore();
+  g.fillStyle='#F4F4F6';g.font=F(800,52);g.textAlign='left';g.direction='ltr';g.fillText('TORK',170,130);
+  g.textAlign='center';g.direction=rtl?'rtl':'ltr';g.fillStyle='#D4FF00';g.font=F(700,40);g.fillText(T.wkH,540,250);
+  g.fillStyle='#A1A1AA';g.font=F(500,34);g.fillText(wkRange(R.ws,R.we),540,305);
+  const f=Math.min(1,R.n/R.goal);g.lineWidth=34;g.lineCap='round';g.strokeStyle='#26262C';g.beginPath();g.arc(540,520,150,0,Math.PI*2);g.stroke();
+  if(f>0){g.strokeStyle='#D4FF00';g.beginPath();g.arc(540,520,150,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.stroke()}
+  g.fillStyle='#F4F4F6';g.font=F(800,120);g.direction='ltr';g.fillText(String(R.n),540,560);g.direction=rtl?'rtl':'ltr';g.fillStyle='#A1A1AA';g.font=F(600,34);g.fillText(`${T.wkW} · \u2066${R.n}/${R.goal}\u2069`,540,615);
+  const K=[[volF(R.v),T.wkVol],[String(R.sets),T.wkSets],[R.time?fmtDur(R.time):'—',T.wkTime],[String(R.prs.length),T.wkPRs]];
+  K.forEach(([v,l],i)=>{const x=150+(i%2)*780/2+195,y=790+Math.floor(i/2)*190;g.fillStyle='#17171B';g.beginPath();g.roundRect(x-180,y-90,360,160,28);g.fill();
+    g.fillStyle='#F4F4F6';g.font=F(800,58);g.fillText(v,x,y+4);g.fillStyle='#8A8A93';g.font=F(500,30);g.fillText(l,x,y+50)});
+  if(R.prs[0]){g.fillStyle='#D4FF00';g.font=F(700,36);g.fillText(`${T.wkStar}: ${nm(R.prs[0].n)} \u2066+${num(R.prs[0].d)}\u2069 ${T.kg}`,540,1210)}
+  g.fillStyle='#D4FF00';g.fillRect(440,1265,200,6);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)return;const file=new File([blob],`tork-week-${new Date(R.ws).toISOString().slice(0,10)}.png`,{type:'image/png'});
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'TORK'});return}}catch(e){if(e?.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=file.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);toast(T.achSaved)}
+
+/* ---------- body measurements ---------- */
+const MSK=['neck','shoulders','chest','arm','forearm','waist','hips','thigh','calf'];
+const MSR={neck:[10,250],shoulders:[50,250],chest:[50,250],arm:[15,80],forearm:[15,60],waist:[40,250],hips:[50,250],thigh:[25,120],calf:[20,80]};
+let ms=(ls.get('gym.meas',[])||[]).filter(x=>x&&x.id&&x.v).sort((a,b)=>b.t-a.t);
+const saveMs=()=>{ms.sort((a,b)=>b.t-a.t);ls.set('gym.meas',ms)};
+/* where each tape goes on the front figure (viewBox 0 0 100 200) */
+const MSL={neck:[27,44,56],shoulders:[37,17,83],chest:[47,28,72],arm:[58,12,27],forearm:[80,4,20],waist:[80,33,67],hips:[99,30,70],thigh:[113,27,50],calf:[166,29,45]};
+function msFig(on){const c=k=>k==='h'||k==='x'?'var(--sil)':'var(--mus)';
+  return `<svg class="msfig" viewBox="-4 0 108 200" aria-hidden="true">${poly(BODY.f,0,c)}${MSK.map(k=>{const[y,a,b]=MSL[k];return `<g class="tape${k===on?' on':''}" data-k="${k}"><line x1="${a}" x2="${b}" y1="${y}" y2="${y}"/><circle cx="${a}" cy="${y}" r="1.6"/><circle cx="${b}" cy="${y}" r="1.6"/></g>`}).join('')}</svg>`}
+function msSection(){const last=ms[0],first=ms.at(-1);
+  const rows=last?MSK.filter(k=>last.v[k]).map(k=>{const f=ms.slice().reverse().find(x=>x.v[k]),d=f&&f!==last&&f.v[k]?last.v[k]-f.v[k]:null;
+    return `<li><span>${T.msN[k]}</span><b><bdi dir="ltr">${num(last.v[k])}</bdi> ${T.msCm}</b>${d!=null&&Math.abs(d)>=.05?`<em class="dc ${d>0?'up':'dn'} nt"><bdi dir="ltr">${d>0?'+':''}${num(d)}</bdi></em>`:'<em></em>'}</li>`}).join(''):'';
+  const whr=last&&last.v.waist&&last.v.hips?num(last.v.waist/last.v.hips,2):'';
+  return `<div class="achh"><h3 id="msh">${T.msH}</h3><button class="pri sm" data-act="msNew">${T.msNew}</button></div>
+  ${last?`<div class="mscard">${msFig()}<div><p class="note">${T.msLast(esc(fmtD(last.t)))}${ms.length>1?' · '+T.msSince:''}</p><ul class="msl">${rows}</ul>${whr?`<p class="note">${T.msWhr(whr)}</p>`:''}</div></div>
+   ${ms.length>1?`<details class="mshist"><summary>${T.msHist} (${ms.length})</summary><ul class="bwl">${ms.map(x=>`<li><span>${esc(fmtD(x.t))}</span><b>${MSK.filter(k=>x.v[k]).map(k=>`${T.msN[k]} <bdi dir="ltr">${num(x.v[k])}</bdi>`).join(' · ')}</b><button class="x" data-act="msDel" data-id="${esc(x.id)}" aria-label="${T.del}">✕</button></li>`).join('')}</ul></details>`:''}`
+  :`<p class="sub">${T.msNone}</p>`}`}
+function openMs(){const last=ms[0];
+  openM(`<div class="row"><h2 class="grow">${T.msNew}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.msP}</p>
+  <div class="msform">${msFig('waist')}<div class="msin">${MSK.map(k=>`<label class="msrow" data-k="${k}"><span><b>${T.msN[k]}</b><small>${T.msTip[k]}</small></span><input id="ms-${k}" data-k="${k}" inputmode="decimal" enterkeyhint="next" placeholder="${last&&last.v[k]?esc(num(last.v[k])):'—'}"><i>${T.msCm}</i></label>`).join('')}</div></div>
+  <p class="note err" id="msmsg" role="status"></p><button class="pri wide1" data-act="msSave">${T.msSave}</button>`)}
+document.addEventListener('focusin',e=>{const k=e.target?.dataset?.k;if(!k||!e.target.id?.startsWith('ms-'))return;document.querySelectorAll('.msform .tape').forEach(t=>t.classList.toggle('on',t.dataset.k===k));document.querySelectorAll('.msrow').forEach(r=>r.classList.toggle('on',r.dataset.k===k))});
+
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
-const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang});
+const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms});
 const isNum=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b;
 function cleanSettings(o){const out={};if(!o||typeof o!=='object')return out;
   if(RESTS.includes(o.rest))out.rest=o.rest;if([20,15,10].includes(o.bar))out.bar=o.bar;
@@ -666,7 +769,7 @@ function cleanProg(p){if(!p||typeof p!=='object'||!isNum(p.lvl,0,2)||!isNum(p.go
   const ex=new Set(ALL_EX()),item=x=>x&&ex.has(x.n)&&RECH[x.k]&&isNum(x.s,1,10)&&/^\d{1,2}(-\d{1,2})?$/.test(String(x.r))&&isNum(x.rest,15,600)?{n:x.n,k:x.k,c:x.c?1:0,s:x.s,r:String(x.r),rest:x.rest}:null;
   const days=p.days.slice(0,7).map(d=>d&&isNum(d.dow,0,6)&&TPL[d.t]&&Array.isArray(d.A)&&Array.isArray(d.B)?{dow:d.dow,t:d.t,A:d.A.slice(0,12).map(item).filter(Boolean),B:d.B.slice(0,12).map(item).filter(Boolean)}:null).filter(d=>d&&d.A.length&&d.B.length);
   return days.length?{lvl:p.lvl,goal:p.goal,split:p.split,days,created:isNum(p.created,0,Date.now()+DAY)?p.created:Date.now()}:null}
-function restoreExtra(o){let n=0;const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
+function restoreExtra(o){let n=0;if(Array.isArray(o.meas)){const add=o.meas.slice(0,2000).map(x=>{if(!x||!x.id||!isNum(+x.t,0,Date.now()+DAY)||!x.v||typeof x.v!=='object')return null;const v={};for(const k of MSK){const c=+x.v[k];if(isNum(c,MSR[k][0],MSR[k][1]))v[k]=Math.round(c*10)/10}return Object.keys(v).length?{id:String(x.id).slice(0,40),t:+x.t,v}:null}).filter(x=>x&&!ms.some(m=>m.id===x.id));if(add.length){ms.push(...add);saveMs();n++}}const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
   const pg=cleanProg(o.program);if(pg){prog=pg;saveProg();n++}
   if(LANGS.some(l=>l.k===o.lang)&&o.lang!==lang){lang=o.lang;ls.set('gym.lang',lang);applyLang()}
   return n}
@@ -875,6 +978,14 @@ const ACT={
     cur={id:uid(),name:T.rnName+' · '+T.split[rnD.type],start:Date.now(),ex:L.map(x=>{const g=suggest(x.n),e=g?null:estW(x.n,x.r);return{name:x.n,note:'',rest:x.rest,sets:Array.from({length:x.s},()=>({w:g?'':e?String(e.w):'',r:g?'':String(x.r).split('-')[0],done:false}))}})};
     saveCur();closeM();tab='now';render();scrollTo(0,0);wake()},
   ach:d=>openAch(d.k),
+  wk:d=>openWk(+d.w),
+  wkGo:d=>openWk(wkWs+(+d.d)*7.5*DAY>wkWs?weekStart(wkWs+7.5*DAY):weekStart(wkWs-1)),
+  wkShare:()=>wkShare(),
+  msNew:()=>openMs(),
+  msSave:()=>{const v={};let bad=false;for(const k of MSK){const raw=$('ms-'+k).value.trim().replace(',','.');if(!raw)continue;const c=+raw;if(!isNum(c,MSR[k][0],MSR[k][1])){bad=true;$('ms-'+k).focus();break}v[k]=Math.round(c*10)/10}
+    if(bad){$('msmsg').textContent=T.msBad;return}if(!Object.keys(v).length){$('msmsg').textContent=T.msAtLeast;return}
+    ms.push({id:uid(),t:Date.now(),v});saveMs();closeM();render();toast(T.msSaved);requestAnimationFrame(()=>$('msh')?.scrollIntoView({block:'start',behavior:'smooth'}))},
+  msDel:d=>{const i=ms.findIndex(x=>x.id===d.id);if(i<0)return;const x=ms.splice(i,1)[0];saveMs();render();toast(T.msDel,()=>{ms.push(x);saveMs();render()})},
   achShare:d=>achShare(d.k),
   ssTog:(d,el)=>{const i=+d.i,a=cur.ex[i],b=cur.ex[i+1];if(!a||!b)return;
     if(a.sg&&a.sg===b.sg){const M=ssMembers(i+1).filter(k=>k>i),id=uid();M.forEach(k=>cur.ex[k].sg=id)}
