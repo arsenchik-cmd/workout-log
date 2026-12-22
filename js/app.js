@@ -331,10 +331,16 @@ function render(){
 }
 function renderKeep(focusId){const a=focusId||document.activeElement?.id;render();if(a&&$(a))$(a).focus({preventScroll:true})}
 
+/* ---------- phone back button / back gesture closes the open sheet or gym mode instead of leaving the app ---------- */
+const navOK=!inClaude&&!!history.pushState;let navSkip=0,navStack=[];
+function navPush(k){if(!navOK)return;navStack.push(k);history.pushState({tork:k},'')}
+function navPop(k){if(!navOK)return;const i=navStack.lastIndexOf(k);if(i<0)return;navStack.splice(i,1);navSkip++;history.back()}
+addEventListener('popstate',()=>{if(navSkip){navSkip--;return}const k=navStack.pop();
+  if(k==='m'&&mOpen){closeM(true);render()}else if(k==='g'&&gmOn){if(tBigOn)tBig(false);gmClose(true)}});
 /* ---------- modal, confirm, toast ---------- */
 let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
-function openM(html){cancelAnimationFrame(demoRaf);$('toast').classList.remove('on');if(!mOpen)lastFocus=document.activeElement;$('mp').innerHTML=html;$('m').classList.add('on');mOpen=true;$('mp').scrollTop=0;$('mp').focus()}
-function closeM(){cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';try{lastFocus?.focus?.({preventScroll:true})}catch{}}
+function openM(html){cancelAnimationFrame(demoRaf);$('toast').classList.remove('on');if(!mOpen){lastFocus=document.activeElement;navPush('m')}$('mp').innerHTML=html;$('m').classList.add('on');mOpen=true;$('mp').scrollTop=0;$('mp').focus()}
+function closeM(fromBack){if(mOpen&&!fromBack)navPop('m');cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';try{lastFocus?.focus?.({preventScroll:true})}catch{}}
 function ask(title,text,yes,fn){askFn=fn;openM(`<h2>${esc(title)}</h2><p class="sub">${esc(text)}</p><div class="row"><button class="pri" data-act="askY">${esc(yes)}</button><button class="ghost" data-act="close">${T.no}</button></div>`)}
 function toast(msg,undo){$('toastm').textContent=msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
 
@@ -575,9 +581,9 @@ function afterSet(i,j){const s=cur.ex[i].sets[j],nx=nextSet(),M=ssMembers(i);
 /* ---------- gym mode: one big set at a time, thumb-sized controls ---------- */
 let gmOn=false,gmK=0,gmX=null;
 const gmStepOf=n=>EQ(n)==='db'?2:2.5;
-function gmOpen(){if(!cur||!cur.ex.length)return;closeM();const q=seq(),k=q.findIndex(([i,j])=>!cur.ex[i].sets[j].done);gmK=k<0?q.length:k;gmOn=true;
+function gmOpen(){if(!cur||!cur.ex.length)return;closeM();const q=seq(),k=q.findIndex(([i,j])=>!cur.ex[i].sets[j].done);gmK=k<0?q.length:k;if(!gmOn)navPush('g');gmOn=true;
   const g=$('gym');g.hidden=false;document.body.classList.add('gymon');gymRender();wake();$('gmdone')?.focus({preventScroll:true})}
-function gmClose(){gmOn=false;$('gym').hidden=true;document.body.classList.remove('gymon');render()}
+function gmClose(fromBack){if(gmOn&&!fromBack)navPop('g');gmOn=false;$('gym').hidden=true;document.body.classList.remove('gymon');render()}
 function gymRender(){if(!gmOn)return;const q=seq(),g=$('gym');if(!cur){gmClose();return}gmK=Math.max(0,Math.min(gmK,q.length));
   const doneN=q.filter(([i,j])=>cur.ex[i].sets[j].done).length;
   const ticks=q.map(([i,j],k)=>`<i class="${cur.ex[i].sets[j].done?'d':''}${k===gmK?' c':''}${cur.ex[i].sets[j].wu?' w':''}"></i>`).join('');
