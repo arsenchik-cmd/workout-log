@@ -18,6 +18,13 @@ const MN={ch:['חזה','Chest'],fd:['כתף קדמית','Front delts'],sd:['כת
 lt:['גב רחב','Lats'],ub:['גב עליון','Upper back'],lb:['גב תחתון','Lower back'],gl:['ישבן','Glutes'],qd:['ירך קדמית','Quads'],hm:['ירך אחורית','Hamstrings'],cf:['תאומים','Calves']};
 const TX={
 he:{
+ rmH:'מחשבון 1RM',rmP:'הערכה של המשקל המקסימלי שתוכל להרים בחזרה אחת, לפי סט שביצעת. הכי מדויק עד 10 חזרות.',rmEx:'תרגיל (לא חובה)',rmNone:'ללא תרגיל',rmRes:'1RM משוער',
+ rmRange:(a,b)=>`טווח לפי נוסחאות שונות: ${a}–${b}`,rmTbl:'משקלי עבודה לפי אחוז מה-1RM',rmZ:['כוח','מסת שריר','סיבולת'],rmBest:(v,d)=>`השיא המשוער שלך בתרגיל: ${v} ק״ג, ${d}`,rmBw:x=>`${x}× ממשקל הגוף שלך`,
+ rmWarn:'מעל 12 חזרות ההערכה פחות מדויקת.',rmLifts:'ה-1RM המשוער שלך',rmRepsN:n=>`~${n} חז׳`,rmEnter:'הזן משקל וחזרות של סט שביצעת.',
+ achH:'הישגים',achOf:(a,b)=>`${a} מתוך ${b} דרגות`,achNew:'הישג חדש!',achNext:'היעד הבא',achMax:'הגעת לדרגה הגבוהה ביותר',achLocked:'עוד לא נפתח',achShare:'שתף',achSaved:'התמונה נשמרה',achAll:'כל ההישגים',ton:'טון',
+ achTiers:['ברונזה','כסף','זהב','פלטינה','וולט','יהלום','אגדה'],achLadder:'דרגות',achCard:'הישג חדש',
+ achN:{wk:'מתמיד',st:'רצף',vol:'טונאז׳',wv:'שבוע חזק',pr:'שובר שיאים',bp:'לחיצת חזה',sq:'סקוואט',dl:'דדליפט',var:'גיוון',early:'ציפור מוקדמת',night:'ינשוף לילה'},
+ achD:{wk:n=>`השלם ${n} אימונים`,st:n=>`התאמן ${n} שבועות ברצף`,vol:n=>`הרם ${n} בסך הכול`,wv:n=>`הרם ${n} בשבוע אחד`,pr:n=>`שבור ${n} שיאים אישיים`,bp:n=>`1RM משוער של ${n} בלחיצת חזה במוט`,sq:n=>`1RM משוער של ${n} בסקוואט`,dl:n=>`1RM משוער של ${n} בדדליפט`,var:n=>`בצע ${n} תרגילים שונים`,early:n=>`${n} אימונים שהתחילו לפני 7:00`,night:n=>`${n} אימונים שהתחילו אחרי 21:00`},
  ssLink:'סופרסט עם הבא',ssUnlink:'בטל סופרסט',ssTitle:l=>`סופרסט ${l}`,ssP:'סט מכל תרגיל ברצף, ואז מנוחה',ssNext:n=>`סופרסט: עכשיו ${n}, בלי מנוחה`,
  gmBtn:'מצב חדר כושר',gmExit:'יציאה',gmSetOf:(a,b)=>`סט ${a} מתוך ${b}`,gmWarmOf:(a,b)=>`חימום ${a} מתוך ${b}`,gmDone:'סיימתי סט',gmUndo:'בוצע · בטל סימון',gmPrev:'הסט הקודם',gmNext:'הסט הבא',
  gmLast:'פעם קודמת',gmTarget:'יעד',gmAll:'כל הסטים בוצעו',gmAllP:'עבודה מצוינת. אפשר לסיים ולשמור את האימון, או להוסיף עוד סט.',gmMore:'הוסף סט',gmSwipe:'החלק לצדדים כדי לעבור בין סטים',gmLess:w=>`הורד ${w}`,gmMoreA:w=>`הוסף ${w}`,
@@ -65,6 +72,13 @@ he:{
  copied:'הגיבוי הועתק.',copyManual:'לא הצלחתי להעתיק אוטומטית. הגיבוי בתיבה, העתק אותו ידנית.',imported:n=>`שוחזרו ${n} פריטים.`,badBackup:'זה לא נראה כמו גיבוי של האפליקציה.',
  saveFail:'האימונים נשמרים במכשיר הזה בלבד.',cols:['תאריך','אימון','תרגיל','סטים']},
 en:{
+ rmH:'1RM calculator',rmP:'Estimates the most you could lift for one rep, from a set you did. Most accurate up to 10 reps.',rmEx:'Exercise (optional)',rmNone:'No exercise',rmRes:'Estimated 1RM',
+ rmRange:(a,b)=>`Range across formulas: ${a}–${b}`,rmTbl:'Working weights by % of 1RM',rmZ:['Strength','Muscle','Endurance'],rmBest:(v,d)=>`Your best estimate on this lift: ${v} kg, ${d}`,rmBw:x=>`${x}× your body weight`,
+ rmWarn:'Above 12 reps the estimate is less accurate.',rmLifts:'Your estimated 1RM',rmRepsN:n=>`~${n} reps`,rmEnter:'Enter the weight and reps of a set you did.',
+ achH:'Achievements',achOf:(a,b)=>`${a} of ${b} tiers`,achNew:'New achievement!',achNext:'Next goal',achMax:'You reached the top tier',achLocked:'Not unlocked yet',achShare:'Share',achSaved:'Image saved',achAll:'All achievements',ton:'t',
+ achTiers:['Bronze','Silver','Gold','Platinum','Volt','Diamond','Legend'],achLadder:'Tiers',achCard:'New achievement',
+ achN:{wk:'Committed',st:'Streak',vol:'Tonnage',wv:'Big week',pr:'Record breaker',bp:'Bench press',sq:'Squat',dl:'Deadlift',var:'Variety',early:'Early bird',night:'Night owl'},
+ achD:{wk:n=>`Complete ${n} workouts`,st:n=>`Train ${n} weeks in a row`,vol:n=>`Lift ${n} in total`,wv:n=>`Lift ${n} in one week`,pr:n=>`Break ${n} personal records`,bp:n=>`Estimated 1RM of ${n} on the barbell bench press`,sq:n=>`Estimated 1RM of ${n} on the squat`,dl:n=>`Estimated 1RM of ${n} on the deadlift`,var:n=>`Do ${n} different exercises`,early:n=>`${n} workouts started before 7:00`,night:n=>`${n} workouts started after 21:00`},
  ssLink:'Superset with next',ssUnlink:'Unlink superset',ssTitle:l=>`Superset ${l}`,ssP:'One set of each exercise back to back, then rest',ssNext:n=>`Superset: ${n} now, no rest`,
  gmBtn:'Gym mode',gmExit:'Exit',gmSetOf:(a,b)=>`Set ${a} of ${b}`,gmWarmOf:(a,b)=>`Warm-up ${a} of ${b}`,gmDone:'Set done',gmUndo:'Done · undo',gmPrev:'Previous set',gmNext:'Next set',
  gmLast:'Last time',gmTarget:'Target',gmAll:'All sets done',gmAllP:'Great work. Finish and save the workout, or add another set.',gmMore:'Add a set',gmSwipe:'Swipe sideways to move between sets',gmLess:w=>`Minus ${w}`,gmMoreA:w=>`Plus ${w}`,

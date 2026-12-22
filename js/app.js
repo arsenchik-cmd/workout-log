@@ -247,14 +247,18 @@ function heatCal(){
 }
 function viewStats(){
   chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${bwSection()}`;
+  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}`;
   const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
   const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
   const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
   if(!names.includes(progEx))progEx=names[0];
   const pts=chartPts=series(progEx),b=bests[progEx]||{w:0,rm:0},ch=pts.length>1?pts.at(-1).rm-pts[0].rm:0;
+  const top=names.map(n=>[n,bests[n]?.rm||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
   return `<h2>${T.stats}</h2>
   <div class="kpis">${kpi(hist.length,T.kTotal)}${kpi(hist.filter(w=>w.start>now-30*DAY).length,T.k30)}${kpi(streak(),T.kStreak)}</div>
+  ${achSection(achState())}
+  <div class="achh"><h3>${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
+  <div class="rml">${top.map(([n,v])=>`<button data-act="rm" data-n="${esc(n)}">${exFig(n,'rmf')}<span>${esc(nm(n))}</span><b><bdi>${num(v,0)}</bdi> ${T.kg}</b></button>`).join('')}</div>
   <h3>${T.consistency}</h3>${heatCal()}
   <h3>${T.muscles7}</h3>
   <div class="mgrid">${heatFig(load7,'big')}<div class="bars">${keys.map(k=>`<div class="br"><span>${esc(mn(k))}</span><span class="trk"><i style="width:${load7[k]/maxL*100}%"></i></span><em>${num(load7[k])}</em></div>`).join('')||`<p class="sub">${T.none}</p>`}${rest.length?`<p class="note">${T.untrained}: ${rest.map(k=>esc(mn(k))).join(' · ')}</p>`:''}</div></div>
@@ -370,6 +374,76 @@ function openPlates(w){openM(`<h2>${T.plates}</h2><div class="row">
   <label class="grow"><span class="fl">${T.target}</span><input id="plw" data-in="plw" inputmode="decimal" value="${esc(w)}" style="width:100%;height:48px;padding:0 12px"></label>
   <label class="grow"><span class="fl">${T.bar}</span><select id="plb" data-in="plb">${[20,15,10].map(b=>`<option value="${b}" ${b===st.bar?'selected':''}>${b} ${T.kg}</option>`).join('')}</select></label></div>
   <div id="plo">${platesOut(w)}</div><button class="pri" data-act="close">${T.close}</button>`)}
+
+/* ---------- 1RM calculator ---------- */
+const rmF=(w,r)=>{w=+w;r=+r;if(!(w>0&&r>0))return null;if(r===1)return{e:w,lo:w,hi:w};const ep=w*(1+r/30),br=r<37?w*36/(37-r):ep,lm=w*Math.pow(r,.1);return{e:ep,lo:Math.min(ep,br,lm),hi:Math.max(ep,br,lm)}};
+const r25=x=>Math.round(x/2.5)*2.5;
+const RMROWS=[[100,1,0],[95,2,0],[90,4,0],[85,6,1],[80,8,1],[75,10,1],[70,12,2],[65,15,2],[60,20,2],[50,30,2]];
+let rmN='';
+function bestSet(n){let b=null;for(const w of hist)for(const e of w.ex)if(e.name===n)for(const s of doneSets(e)){const v=e1rm(+s.w||0,+s.r);if(v&&(!b||v>b.v))b={v,w:s.w,r:s.r,t:w.start}}return b}
+function rmOut(){const w=+String($('rmw')?.value||'').replace(',','.'),r=+($('rmr')?.value||0),f=rmF(w,r);
+  if(!f)return `<p class="sub rmempty">${T.rmEnter}</p>`;
+  const one=Math.round(f.e*2)/2,b=rmN&&bestSet(rmN),lastBw=bw[0]?.kg,near=RMROWS.reduce((a,x)=>Math.abs(x[1]-r)<Math.abs(a[1]-r)?x:a);
+  return `<div class="rmres"><span>${T.rmRes}</span><b><bdi>${num(one,1)}</bdi> <small>${T.kg}</small></b>
+    <p>${T.rmRange(num(Math.round(f.lo*2)/2,1),num(Math.round(f.hi*2)/2,1))}</p>
+    ${lastBw?`<p class="rmbw">${T.rmBw(num(one/lastBw,2))}</p>`:''}${b?`<p class="rmbest">${T.rmBest(num(b.v),esc(fmtD(b.t)))}</p>`:''}${r>12?`<p class="rmwarn">${T.rmWarn}</p>`:''}</div>
+   <h3>${T.rmTbl}</h3><ol class="rmtab">${RMROWS.map(([p,n,z])=>`<li class="z${z}${n===near[1]?' me':''}" style="--p:${p/100}"><span class="rp" dir="ltr">${p}%</span><b><bdi>${num(r25(one*p/100),1)}</bdi> ${T.kg}</b><span class="rr">${T.rmRepsN(n)}</span><span class="rz">${T.rmZ[z]}</span></li>`).join('')}</ol>`}
+function openRM(n){rmN=n&&n!=='-'?n:'';const used=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))],b=rmN&&bestSet(rmN),src=b||{w:'',r:''};
+  openM(`<div class="row"><h2 class="grow">${T.rmH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.rmP}</p>
+  <label class="fl" for="rmex">${T.rmEx}</label><select id="rmex" data-in="rmex"><option value="-">${T.rmNone}</option>${[...new Set([...(rmN?[rmN]:[]),...used])].map(x=>`<option value="${esc(x)}" ${x===rmN?'selected':''}>${esc(nm(x))}</option>`).join('')}</select>
+  <div class="row rmin"><label class="grow"><span class="fl">${T.weight} (${T.kg})</span><input id="rmw" data-in="rmIn" inputmode="decimal" value="${esc(src.w)}"></label>
+  <label class="grow"><span class="fl">${T.reps}</span><input id="rmr" data-in="rmIn" inputmode="numeric" value="${esc(src.r)}"></label></div>
+  <div id="rmo">${rmOut()}</div>`);$('rmo').innerHTML=rmOut()}
+
+/* ---------- achievements: tiered families replayed from history, so each tier keeps the date it was reached ---------- */
+const ACH=[{k:'wk',ic:'db',t:[1,10,25,50,100,250,500]},{k:'st',ic:'flame',t:[2,4,8,12,26,52]},{k:'vol',ic:'stack',t:[1e4,5e4,1e5,2.5e5,5e5,1e6],u:1},{k:'wv',ic:'bolt',t:[5e3,1e4,2e4,3e4,5e4],u:1},
+  {k:'pr',ic:'trophy',t:[1,10,25,50,100]},{k:'bp',ic:'BP',t:[60,80,100,120,140],u:2},{k:'sq',ic:'SQ',t:[80,100,140,180,220],u:2},{k:'dl',ic:'DL',t:[100,140,180,220,260],u:2},
+  {k:'var',ic:'grid',t:[5,10,20,30,45]},{k:'early',ic:'sun',t:[1,5,20,50]},{k:'night',ic:'moon',t:[1,5,20,50]}];
+const TIER=['#C98A4B','#C3C7CF','#EAC54F','#8FE3FF','#D4FF00','#FF7AB8','#FFFFFF'];
+const AICON={db:'M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11',flame:'M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5 1 1.5 2 2 3 2-1-3 0-5 0-7Z',stack:'M4 19h16M6 15h12M8 11h8M10 7h4',
+  bolt:'M13 2 4 14h7l-1 8 9-12h-7Z',trophy:'M8 4h8v5a4 4 0 0 1-8 0ZM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8 21h8M9.5 17h5',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z'};
+const achFmt=(a,x)=>a.u===1?(x>=1000?num(x/1000,1)+' '+T.ton:num(x,0)+' '+T.kg):a.u===2?num(x,0)+' '+T.kg:num(x,0);
+function achState(){const H=hist.slice().sort((a,b)=>a.start-b.start),v={},at={},best={},seen=new Set(),wv={},weeks=new Set();ACH.forEach(a=>v[a.k]=0);
+  for(const w of H){const t=w.end||w.start,V=vol(w),ws=weekStart(w.start),hr=new Date(w.start).getHours();v.wk++;v.vol+=V;wv[ws]=(wv[ws]||0)+V;v.wv=Math.max(v.wv,wv[ws]);weeks.add(ws);
+    let n=0,x=ws;while(weeks.has(x)){n++;x=weekStart(x-1)}v.st=Math.max(v.st,n);if(hr>=4&&hr<7)v.early++;if(hr>=21||hr<3)v.night++;
+    for(const e of w.ex){const d=doneSets(e);if(!d.length)continue;seen.add(e.name);const rm=Math.max(0,...d.map(s=>e1rm(+s.w||0,+s.r)));if(!rm)continue;if(best[e.name]!=null&&rm>best[e.name])v.pr++;best[e.name]=Math.max(best[e.name]||0,rm)}
+    v.var=seen.size;v.bp=best['לחיצת חזה במוט']||0;v.sq=best['סקוואט']||0;v.dl=best['דדליפט']||0;
+    for(const a of ACH)a.t.forEach((x,i)=>{if(v[a.k]>=x&&!at[a.k+i])at[a.k+i]=t})}
+  return ACH.map(a=>{const lv=a.t.filter(x=>v[a.k]>=x).length;return{...a,v:v[a.k],lv,next:a.t[lv],prev:a.t[lv-1]||0,ats:a.t.map((_,i)=>at[a.k+i]||0)}})}
+/* self-contained SVG (inline colors) so it also renders inside the share image */
+function medal(a,lv,cls=''){const c=lv?TIER[lv-1]:'#4a4a52',ink=lv?c:'#6b6b73',id='g'+a.k+lv+cls.replace(/\W/g,'');
+  const ic=AICON[a.ic]?`<path d="${AICON[a.ic]}" fill="none" stroke="${ink}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`:`<text x="12" y="16.3" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="10.5" fill="${ink}">${a.ic}</text>`;
+  return `<svg class="medal ${cls}${lv?'':' locked'}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset=".55" stop-color="${c}" stop-opacity="${lv?.55:.35}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+   <path d="M50 3 90.7 26.5v47L50 97 9.3 73.5v-47Z" fill="url(#${id})"/><path d="M50 11.5 83.3 30.7v38.6L50 88.5 16.7 69.3V30.7Z" fill="#0F0F12"/>
+   <path d="M50 11.5 83.3 30.7v6L50 17.5 16.7 36.7v-6Z" fill="#fff" fill-opacity=".05"/>
+   <g transform="translate(29 28) scale(1.75)">${ic}</g>${lv?Array.from({length:Math.min(lv,7)},(_,i)=>`<circle cx="${50+(i-(Math.min(lv,7)-1)/2)*6}" cy="80" r="1.8" fill="${c}"/>`).join(''):''}</svg>`}
+function achSection(S){const got=S.reduce((a,x)=>a+x.lv,0),tot=S.reduce((a,x)=>a+x.t.length,0);
+  return `<div class="achh"><h3>${T.achH}</h3><span>${T.achOf(got,tot)}</span></div>
+  <div class="achg">${S.map(a=>{const pr=a.next?Math.min(1,(a.v-a.prev)/(a.next-a.prev)):1;
+    return `<button class="ach${a.lv?'':' off'}" data-act="ach" data-k="${a.k}">${medal(a,a.lv)}<b>${T.achN[a.k]}</b><span>${a.lv?T.achTiers[a.lv-1]:T.achLocked}</span><i class="ap" style="--p:${pr.toFixed(3)}"></i></button>`}).join('')}</div>`}
+function openAch(k){const S=achState(),a=S.find(x=>x.k===k);if(!a)return;const pr=a.next?Math.min(1,(a.v-a.prev)/(a.next-a.prev)):1;
+  openM(`<div class="row"><span class="grow"></span><button class="ghost" data-act="close">${T.close}</button></div>
+  <div class="achd"><div class="achbig">${medal(a,a.lv,'big')}</div><h2>${T.achN[a.k]}</h2><p class="achtier" style="--mc:${a.lv?TIER[a.lv-1]:'#71717A'}">${a.lv?T.achTiers[a.lv-1]:T.achLocked}</p>
+   ${a.next?`<div class="achnext"><span>${T.achNext}: ${T.achD[a.k](achFmt(a,a.next))}</span><div class="trk"><i style="width:${(pr*100).toFixed(1)}%"></i></div><small dir="ltr">${achFmt(a,a.v)} / ${achFmt(a,a.next)}</small></div>`:`<p class="sub">${T.achMax}</p>`}
+   ${a.lv?`<button class="pri" data-act="achShare" data-k="${a.k}">${T.achShare}</button>`:''}</div>
+  <h3>${T.achLadder}</h3><ol class="ladder">${a.t.map((x,i)=>`<li class="${i<a.lv?'got':''}" style="--mc:${TIER[i]}">${medal(a,i<a.lv?i+1:0,'lm')}<div><b>${T.achTiers[i]}</b><span>${T.achD[a.k](achFmt(a,x))}</span></div><em>${a.ats[i]?esc(new Date(a.ats[i]).toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'})):''}</em></li>`).join('')}</ol>`)}
+async function achShare(k){const a=achState().find(x=>x.k===k);if(!a||!a.lv)return;
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d'),col=TIER[a.lv-1];
+  g.fillStyle='#0A0A0C';g.fillRect(0,0,1080,1350);const rg=g.createRadialGradient(540,560,40,540,560,620);rg.addColorStop(0,col+'40');rg.addColorStop(1,'#0A0A0C00');g.fillStyle=rg;g.fillRect(0,0,1080,1350);
+  const P=new Path2D('M10 21H95L84 36H64L37 88L44 36H22Z');g.save();g.translate(90,86);g.scale(.62,.62);g.save();g.translate(4,7);g.fillStyle='#D4FF00';g.fill(P);g.restore();g.fillStyle='#F4F4F6';g.fill(P);g.restore();
+  const F=(w,sz)=>`${w} ${sz}px -apple-system,BlinkMacSystemFont,"Segoe UI",Heebo,Roboto,Arial,sans-serif`;
+  g.fillStyle='#F4F4F6';g.font=F(800,52);g.textAlign='left';g.direction='ltr';g.fillText('TORK',170,130);
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(medal(a,a.lv));await img.decode().catch(()=>{});try{g.drawImage(img,290,250,500,500)}catch{}
+  g.textAlign='center';g.direction=document.dir==='rtl'?'rtl':'ltr';g.fillStyle=col;g.font=F(700,40);g.fillText(T.achCard,540,860);
+  g.fillStyle='#F4F4F6';g.font=F(800,96);g.fillText(T.achN[a.k],540,975);g.fillStyle=col;g.font=F(700,54);g.fillText(T.achTiers[a.lv-1],540,1050);
+  g.fillStyle='#A1A1AA';g.font=F(500,36);g.fillText(T.achD[a.k](achFmt(a,a.t[a.lv-1])),540,1120);
+  if(a.ats[a.lv-1]){g.font=F(500,30);g.fillStyle='#71717A';g.fillText(new Date(a.ats[a.lv-1]).toLocaleDateString(loc(),{day:'numeric',month:'long',year:'numeric'}),540,1175)}
+  g.fillStyle='#D4FF00';g.fillRect(440,1250,200,6);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)return;const file=new File([blob],`tork-${a.k}.png`,{type:'image/png'});
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'TORK'});return}}catch(e){if(e?.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=file.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);toast(T.achSaved)}
+const confetti=()=>`<div class="confetti" aria-hidden="true">${Array.from({length:28},(_,i)=>`<i style="--x:${(Math.random()*200-100).toFixed(0)}px;--y:${(-60-Math.random()*160).toFixed(0)}px;--r:${(Math.random()*720-360).toFixed(0)}deg;--d:${(Math.random()*.25).toFixed(2)}s;--c:${['#D4FF00','#F4F4F6','#D4FF00','#8FE3FF','#EAC54F'][i%5]}"></i>`).join('')}</div>`;
 
 /* ---------- supersets: neighbouring exercises with the same sg are done round by round, resting after each round ---------- */
 function ssMembers(i,c=cur){const sg=c?.ex[i]?.sg;if(!sg)return[i];let a=i,b=i;while(a>0&&c.ex[a-1].sg===sg)a--;while(b<c.ex.length-1&&c.ex[b+1].sg===sg)b++;return Array.from({length:b-a+1},(_,k)=>a+k)}
@@ -568,8 +642,10 @@ async function finishNow(){
   const prs=w.ex.map(e=>{const b=old[e.name];if(!b)return null;const top=Math.max(...e.sets.map(s=>+s.w||0)),rm=Math.max(...e.sets.map(s=>e1rm(+s.w||0,+s.r)));
     return top>b.w?{n:e.name,k:T.prW,a:b.w,v:top}:rm>b.rm?{n:e.name,k:T.prRm,a:b.rm,v:rm}:null}).filter(Boolean);
   cur=null;saveCur();stopT();unwake();await put('w',w);tab='now';render();
+  const fresh=achState().filter(a=>a.lv&&a.ats[a.lv-1]===w.end).map(a=>[a,a.lv]);
   openM(`<h2>${T.wellDone}</h2><p class="sub">${esc(nm(w.name))} · ${esc(fmtD(w.start))}</p>
   <div class="sumgrid">${heatFig(muscleLoad([w]),'big')}<div><div class="kpis">${kpi(fmtDur(w.end-w.start),T.kDur)}${kpi(nSets(w),T.kSets)}${kpi(num(vol(w),0),T.kVol+' ('+T.kg+')')}</div>
+  ${fresh.length?`<div class="newach">${confetti()}<h3>${T.achNew}</h3><div class="nag">${fresh.map(([a,l],i)=>`<button class="na" data-act="ach" data-k="${a.k}" style="--d:${i*120}ms">${medal(a,l,'pop')}<b>${T.achN[a.k]}</b><span style="color:${TIER[l-1]}">${T.achTiers[l-1]}</span></button>`).join('')}</div></div>`:''}
   ${prs.length?`<h3>${T.newPRs}</h3><ul class="prs">${prs.map(p=>`<li><b>${esc(nm(p.n))}</b><span>${p.k}: <strong>${num(p.v)} ${T.kg}</strong> (${T.before} ${num(p.a)})</span></li>`).join('')}</ul>`:''}</div></div>
   <div class="row"><button class="ghost" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="pri" data-act="close">${T.close}</button></div>`);
 }
@@ -608,7 +684,7 @@ const ACT={
   exMenu:d=>{const i=+d.i,e=cur.ex[i];openM(`<h2>${esc(nm(e.name))}</h2>${musTxt(e.name)}
     <label class="fl" for="exNote">${T.note}</label><textarea id="exNote" data-in="exNote" data-i="${i}" rows="2">${esc(e.note||'')}</textarea>
     <label class="fl" for="exRest">${T.restTime}</label><select id="exRest" data-in="exRest" data-i="${i}">${RESTS.map(s=>`<option value="${s}" ${s===restFor(e.name)?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
-    <div class="mlist">${EQ(e.name)!=='bw'?`<button data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}<button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
+    <div class="mlist">${EQ(e.name)!=='bw'?`<button data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}<button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="rm" data-n="${esc(e.name)}">${T.rmH}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
     <button class="pri" data-act="close">${T.doneBtn}</button>`)},
   mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];ssNorm();saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
   rmEx:d=>{const i=+d.i,e=cur.ex.splice(i,1)[0];ssNorm();saveCur();closeM();render();toast(T.exDeleted,()=>{if(cur){cur.ex.splice(i,0,e);saveCur();render()}})},
@@ -646,6 +722,9 @@ const ACT={
     if(k==='tNotif'&&!st.tNotif){if(!('Notification'in window))return;let p=Notification.permission;if(p==='default')try{p=await Notification.requestPermission()}catch{}if(p!=='granted'){openSettings();$('tg-'+k)?.focus();return}}
     st[k]=!st[k];saveSt();if(k==='tLock'&&!st.tLock)lockStop();if(k==='tSound'&&st.tSound)beep();openSettings();$('tg-'+k)?.focus({preventScroll:true})},
   wu:d=>openWU(+d.i),
+  rm:d=>openRM(d.n),
+  ach:d=>openAch(d.k),
+  achShare:d=>achShare(d.k),
   ssTog:(d,el)=>{const i=+d.i,a=cur.ex[i],b=cur.ex[i+1];if(!a||!b)return;
     if(a.sg&&a.sg===b.sg){const M=ssMembers(i+1).filter(k=>k>i),id=uid();M.forEach(k=>cur.ex[k].sg=id)}
     else{const id=a.sg||uid(),old=b.sg;a.sg=id;if(old)cur.ex.forEach(e=>{if(e.sg===old)e.sg=id});b.sg=id}
@@ -688,6 +767,8 @@ const IN={
   pex:el=>{progEx=el.value;render()},
   plw:el=>{$('plo').innerHTML=platesOut(el.value)},
   wuw:el=>{$('wuo').innerHTML=wuOut(el.value)},
+  rmIn:()=>{$('rmo').innerHTML=rmOut()},
+  rmex:el=>{rmN=el.value==='-'?'':el.value;const b=rmN&&bestSet(rmN);if(b){$('rmw').value=b.w;$('rmr').value=b.r}$('rmo').innerHTML=rmOut()},
   gmIn:el=>{const[i,j]=seq()[gmK]||[];const s=cur?.ex[i]?.sets[j];if(!s)return;s[el.dataset.f]=el.value.slice(0,el.dataset.f==='w'?8:6);saveCur()},
   wub:el=>{st.bar=+el.value;saveSt();$('wuo').innerHTML=wuOut($('wuw').value)},
   plb:el=>{st.bar=+el.value;saveSt();$('plo').innerHTML=platesOut($('plw').value)},
