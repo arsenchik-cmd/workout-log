@@ -275,11 +275,11 @@ function ask(title,text,yes,fn){askFn=fn;openM(`<h2>${esc(title)}</h2><p class="
 function toast(msg,undo){$('toastm').textContent=msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
 
 /* ---------- animated exercise demo (js/anim.js) ---------- */
-let demoRaf=0,demoName='',demoT0=0,demoPaused=false,demoSlow=false,demoPhase=0,demoMode='';
+let demoRaf=0,demoName='',demoT0=0,demoPaused=false,demoSlow=false,demoPhase=0,demoMode='',d3=false;
 const ytId=s=>{s=String(s).trim();const m=s.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})/);return m?m[1]:/^[\w-]{11}$/.test(s)?s:''};
 const ytSearch=n=>'https://www.youtube.com/results?search_query='+encodeURIComponent((EX[n]||n)+' exercise proper form');
 const demoLen=()=>demoDur(demoName)*(demoSlow?2.2:1);
-function demoPaint(){const svg=$('demo');if(!svg)return false;svg.innerHTML=demoFrame(demoName,(1-Math.cos(demoPhase*2*Math.PI))/2);return true}
+function demoPaint(){const p=(1-Math.cos(demoPhase*2*Math.PI))/2;if(d3&&$('demo3')&&draw3(p))return true;const svg=$('demo');if(!svg)return false;svg.innerHTML=demoFrame(demoName,p);return true}
 function demoLoop(){if(!mOpen||demoPaused)return;demoPhase=((performance.now()-demoT0)/demoLen())%1;if(demoPaint())demoRaf=requestAnimationFrame(demoLoop)}
 function openDemo(n){
   if(n!==demoName)demoMode='';demoName=n;demoSlow=false;demoPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;demoPhase=demoPaused?.5:0;
@@ -287,8 +287,8 @@ function openDemo(n){
   openM(`<div class="row"><h2 class="grow">${esc(nm(n))}</h2><button class="ghost" data-act="close">${T.close}</button></div>${musTxt(n)}
   ${vid&&!inClaude?`<div class="seg dseg"><button data-act="demoMode" data-m="video" aria-pressed="${showVid}">${T.vidTab}</button><button data-act="demoMode" data-m="anim" aria-pressed="${!showVid}">${T.animTab}</button></div>`:''}
   ${showVid?`<div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/${esc(vid)}?rel=0&playsinline=1" title="${esc(T.demoA(nm(n)))}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
-   :`<svg id="demo" class="demo" viewBox="0 -24 200 182" role="img" aria-label="${esc(T.demoA(nm(n)))}"></svg>
-  <p class="legend"><span><i class="lg1"></i>${T.demoNote}</span></p>`}
+   :`<div id="demo3" class="demo3" role="img" aria-label="${esc(T.demoA(nm(n)))}"><svg id="demo" class="demo" viewBox="0 -24 200 182" aria-hidden="true"></svg></div>
+  <p class="legend"><span><i class="lg1"></i>${T.demoNote}</span><span><i class="lg2"></i>${T.helper}</span><span id="d3hint" hidden>${T.drag3}</span></p>`}
   ${TIP[n]?`<p class="tipbig">${esc(TIP[n][lang==='en'?1:0])}</p>`:''}
   ${showVid?'':`<div class="row"><button class="pri" id="dplay" data-act="dPlay">${demoPaused?T.play:T.pause}</button><button class="ghost" id="dslow" data-act="dSlow" aria-pressed="false">${T.slow}</button></div>`}
   <h3>${T.vidH}</h3>
@@ -296,7 +296,9 @@ function openDemo(n){
   <p class="sub" style="margin-top:10px">${vid?T.vidHave:T.vidHow}</p>
   <div class="row"><label class="vh" for="vidIn">${T.vidPaste}</label><input id="vidIn" class="grow vin" inputmode="url" placeholder="${T.vidPaste}" value=""><button class="ghost" data-act="vidSave">${T.vidSave}</button>${vid?`<button class="ghost danger" data-act="vidDel">${T.vidDel}</button>`:''}</div>
   <p id="vidMsg" class="sub" aria-live="polite"></p>`);
-  demoPaint();demoT0=performance.now()-demoPhase*demoLen();demoLoop();
+  d3=false;demoPaint();demoT0=performance.now()-demoPhase*demoLen();demoLoop();
+  const box=$('demo3');
+  if(box)load3().then(()=>{if(!mOpen||demoName!==n||$('demo3')!==box)return;if(mount3(box,n)){d3=true;$('d3hint').hidden=false;demoPaint()}}).catch(()=>{});
 }
 const demoBtn=(n,cls)=>DEMO[n]?`<button class="${cls}" data-act="demo" data-n="${esc(n)}">${T.demo}</button>`:'';
 

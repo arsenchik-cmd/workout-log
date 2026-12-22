@@ -11,3 +11,7 @@ Install: open the site on your phone, then Android/Chrome → "Install app", iPh
 
 Muscle shapes come from [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT License, © 2020 GV79).
 When you change app files, bump `VERSION` in `sw.js` so installed phones pick up the update.
+
+## Third-party
+
+- [three.js](https://threejs.org) r149 (`js/three.min.js`), MIT License, © 2010-2023 three.js authors. Used for the 3D exercise demos.
