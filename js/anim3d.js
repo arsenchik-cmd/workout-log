@@ -23,13 +23,16 @@ const GRIP={bench:{gw:.34,ew:.5},incline:{gw:.32,ew:.48},decline:{gw:.34,ew:.5},
   curl:{gw:.2,ew:.22},skull:{gw:.13,ew:.2},crow:{gw:.07,ew:.25},pushdown:{gw:.1,ew:.22},cablecurl:{gw:.17,ew:.22},preacher:{gw:.17,ew:.24},
   facepull:{gw:[.12,.3],ew:.55},pushup:{gw:.3,ew:.45},hipthrust:{gw:.36,ew:.45},dips:{gw:.27,ew:.3},tdips:{gw:.27,ew:.3},legraise:{gw:.36,ew:.5},abwheel:{gw:.18,ew:.25}};
 const X3={
-  goblet:{one:'up'},pushup:{flat:1},crow:{cam:[22,12]},pullover:{one:'lat'},backext:{flat:1,cam:[20,12]},
-  facepull:{cam:[20,10]},curl:{pr:.13},cablecurl:{cam:[20,10]},preacher:{pr:.11},pushdown:{cam:[20,10]},ohext:{one:'up'},skull:{pr:.11},
+  goblet:{one:'up'},pushup:{flat:1},
+  crow:{cam:[-28,12],pat:{an:[[150,123]],A:{hip:[64,103],t:24,hand:[119,90],foot:[129,119],kb:-1,ft:15,seated:1},B:{hip:[64,103],t:-4,hand:[84,95],foot:[129,119],kb:-1,ft:15,eb:1,seated:1}}},pullover:{one:'lat'},backext:{flat:1,cam:[-30,12],pat:{A:{hip:[104,96],t:118,ar:[30,150],foot:[54,142],ft:150}}},
+  facepull:{cam:[20,10]},hipthrust:{cam:[-25,14]},curl:{pr:.13},cablecurl:{cam:[20,10]},preacher:{pr:.11},pushdown:{cam:[20,10]},ohext:{one:'up'},skull:{pr:.11},
   plank:{flat:1},sideplank:{v3:'side',flat:1},ccrunch:{cam:[20,12]},twist:{v3:'twist',one:'lat'},crunch:{flat:.4,cam:[20,16]},bicycle:{flat:.4,cam:[24,22]},climber:{flat:1},
-  crossover:{dep:1,cam:[60,10]},mfly:{dep:1,cam:[60,10]},dbfly:{dep:1,v3:'lie',cam:[40,30]},shrug:{cam:[58,8]},uprow:{cam:[58,8]},
+  crossover:{dep:1,cam:[60,10]},mfly:{dep:1,sit:1,cam:[50,10]},dbfly:{dep:1,v3:'lie',cam:[40,30]},shrug:{cam:[58,8]},uprow:{cam:[58,8],fz:.13},
   lateral:{cam:[60,8]},cablelat:{cam:[60,8]},reardelt:{v3:'bend',cam:[55,14]},dbpress:{cam:[58,8]},arnold:{cam:[58,8]}
 };
 
+const X3N={'מתח בסופינציה':{gw:.15,ew:.22,sup:1.5,cam:[-150,8]}};
+const x3of=n=>{const k=DEMO[n][0];return X3N[n]?{...X3[k],...X3N[n]}:X3[k]||{}};
 for(const k in GRIP)X3[k]={...GRIP[k],...X3[k],cam:X3[k]?.cam??GRIP[k].cam};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const sideP=(p,z)=>V((p[0]-100)*K3,(151-p[1])*K3,z);
@@ -47,7 +50,7 @@ function ik3(S,W,l1,l2,pole){
 const SHIFT=9,RIG3={t:RIG.t-SHIFT,th:38.5,sh:36.5};
 function withRig3(f){const keep={t:RIG.t,th:RIG.th,sh:RIG.sh};Object.assign(RIG,RIG3);try{return f()}finally{Object.assign(RIG,keep)}}
 function shiftHip(s){
-  if(!s.hip||s.th>45)return s; /* seated: the hips stay on the seat */
+  if(!s.hip||s.th>45||s.seated)return s; /* seated: the hips stay on the seat */
   const H=s.hip;let t=s.t??0;
   if(s.shAt)t=Math.atan2(s.shAt[0]-H[0],-(s.shAt[1]-H[1]))*180/Math.PI;
   const r=t*Math.PI/180;return{...s,hip:[H[0]+Math.sin(r)*SHIFT,H[1]-Math.cos(r)*SHIFT]};
@@ -55,7 +58,7 @@ function shiftHip(s){
 
 /* Targets of exercise n at phase ph (0..1). */
 function pose3(n,ph){
-  const d=DEMO[n],pk=d[0],pat=PAT[pk],x=X3[pk]||{},s=mix(pat.A,pat.B,ph),o={x,pk};
+  const d=DEMO[n],pk=d[0],x=x3of(n),pat=x.pat?{...PAT[pk],...x.pat}:PAT[pk],s=mix(pat.A,pat.B,ph),o={x,pk};
   if(x.v3==='twist'){
     const L=((s.hA?.[0]??100)-100)*K3,a=L*2.4,up=V(-.62,.78,0).normalize();
     o.pel=V(0,.13,0);o.neckB=o.pel.clone().add(up.clone().multiplyScalar(.42));
@@ -100,11 +103,14 @@ function pose3(n,ph){
     const S=frontP(S2),W=frontP(W2);
     if(x.dep){const dd=W.distanceTo(S),R=.5,D=Math.sqrt(Math.max(0,R*R-dd*dd));W.x+=D;o['el'+k]=S.clone().add(V(-.15,-.2,.3*z))}
     else o['el'+k]=frontP(E2).add(V(-.02,0,0));
+    if(x.fz)W.x+=x.fz,o['el'+k].x+=x.fz*.3;
     o['wr'+k]=W;
   }
   o.knR=frontP(j.KR,.02);o.anR=frontP(j.AR);o.toR=o.anR.clone().add(V(.11,-.02,.01));
   o.knL=frontP(j.KL,.02);o.anL=frontP(j.AL);o.toL=o.anL.clone().add(V(.11,-.02,-.01));
   if(pat.an)o.an=pat.an.map(a=>frontP(a,-.12));
+  if(x.sit){const dy=o.pel.y-.6;for(const k in o)if(o[k]?.isVector3)o[k].y-=dy;
+    for(const[k,z]of[['R',1],['L',-1]]){o['kn'+k]=V(.44,.56,.15*z);o['an'+k]=V(.46,.09,.17*z);o['to'+k]=V(.57,.04,.18*z)}}
   if(x.v3==='lie'){const yh=o.pel.y,top=.55;
     for(const k in o)if(o[k]?.isVector3)o[k].set(o[k].y-yh,top+o[k].x,-o[k].z);
     for(const k of['R','L']){const z=k==='R'?-1:1;o['kn'+k].set(-.45,.62,.12*z);o['an'+k].set(-.62,.08,.16*z);o['to'+k].set(-.5,.03,.17*z)}
@@ -200,9 +206,9 @@ function make3(){
   const floorMat=new T3.MeshStandardMaterial({color:0xe2e0dc,roughness:.95,metalness:0,envMapIntensity:.3,transparent:true,alphaMap:new T3.CanvasTexture(fc),depthWrite:false});
   const floor=new T3.Mesh(new T3.CircleGeometry(1.9,72),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;sc.add(floor);
   const M=(c,r,m)=>new T3.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-  const mat={red:new T3.Color(0xd0142f),pink:new T3.Color(0xee8290),skin:new T3.Color(0xd2c4b8),joint:new T3.Color(0x454b57),shorts:new T3.Color(0x2c2f36),
+  const mat={red:new T3.Color(0xd0142f),pink:new T3.Color(0xee8290),skin:new T3.Color(0xd2c4b8),joint:new T3.Color(0x454b57),shorts:new T3.Color(0x141518),shortsHi:new T3.Color(0x5a0f1a),
     chrome:M(0xd7dbe0,.18,1),knurl:M(0x8c9096,.45,1),plate:M(0x2a2c30,.55,.2),plateRed:M(0xb3202f,.5,.1),
-    rubber:M(0x2b2d31,.7,0),pad:M(0x24262a,.6,.05),frame:M(0x7c838d,.32,.85),cable:M(0x15161a,.5,.2)};
+    rubber:M(0x2b2d31,.7,0),pad:M(0x26272c,.62,.05),frame:M(0x9ba2ac,.3,.85),cable:M(0x15161a,.5,.2)};
   const figure=setup3();sc.add(figure.root);
   const eq=new T3.Group(),props=new T3.Group();sc.add(eq,props);
   return G3={T3,ren,sc,cam,key,floorMat,mat,figure,eq,props,az:35,el:12,box:null,n:'',E:{},ro:null,lastP:.5};
@@ -215,12 +221,14 @@ function paint3(n){
     let R=new Float32Array(n2),S=new Float32Array(n2),D=new Float32Array(n2);
     for(let i=0;i<n2;i++){const r=reg[i];R[i]=r&&p.includes(r)?1:0;S[i]=r&&s.includes(r)?1:0;D[i]=shorts[i]}
     R=soft(R,nb,3);S=soft(S,nb,3);D=soft(D,nb,2).map(v=>Math.min(1,Math.max(0,(v-.3)/.4)));
-    for(let i=0;i<n2;i++){c.copy(b).lerp(mat.shorts,D[i]).lerp(mat.pink,Math.min(1,S[i]*1.4)*.85).lerp(mat.red,Math.min(1,R[i]*1.5)*.9);col.setXYZ(i,c.r,c.g,c.b)}
+    const c2=new THREE.Color();
+    for(let i=0;i<n2;i++){const r=Math.min(1,R[i]*1.5)*.9,q=Math.min(1,S[i]*1.4)*.85;
+      c.copy(b).lerp(mat.pink,q).lerp(mat.red,r);c2.copy(mat.shorts).lerp(mat.shortsHi,Math.max(r,q*.5));c.lerp(c2,D[i]);col.setXYZ(i,c.r,c.g,c.b)}
     col.needsUpdate=true}
 }
 function theme3(){
   const t=document.documentElement.dataset.theme,dark=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
-  G3.floorMat.color.set(dark?0x1c1d21:0xe2e0dc);G3.mat.plate.color.set(dark?0x4a4d54:0x2a2c30);G3.mat.pad.color.set(dark?0x44474e:0x24262a);G3.mat.rubber.color.set(dark?0x4c4f56:0x2b2d31);
+  G3.floorMat.color.set(dark?0x1c1d21:0xe2e0dc);G3.mat.plate.color.set(dark?0x4a4d54:0x2a2c30);G3.mat.pad.color.set(dark?0x222327:0x26272c);G3.mat.cable.color.set(dark?0xb8bcc4:0x15161a);G3.mat.rubber.color.set(dark?0x4c4f56:0x2b2d31);
 }
 
 /* ---------- equipment ---------- */
@@ -237,20 +245,20 @@ function db3(){const{T3,mat}=G3,g=new T3.Group(),h=new T3.Mesh(new T3.CylinderGe
   for(const z of[-1,1]){const p=new T3.Mesh(new T3.CylinderGeometry(.062,.062,.075,6),mat.rubber);p.rotation.x=Math.PI/2;p.position.z=z*.11;p.castShadow=true;g.add(p);
     const cap=new T3.Mesh(new T3.CylinderGeometry(.03,.03,.078,16),mat.chrome);cap.rotation.x=Math.PI/2;cap.position.z=z*.11;g.add(cap)}return g}
 function build3eq(n){
-  const{T3,eq,mat}=G3;eq.clear();const d=DEMO[n],pat=PAT[d[0]],x=X3[d[0]]||{},kind=d[1]??pat.eq??'',E={kind,x};
+  const{T3,eq,mat}=G3;eq.clear();const d=DEMO[n],pat=PAT[d[0]],x=x3of(n),kind=d[1]??pat.eq??'',E={kind,x};
   const add=o=>{eq.add(o);return o};
   if(kind==='bar')E.bar=add(bar3(1.7,x.pr??.225));
   if(kind==='fbar')E.bar=add(bar3(1,0));
   if(kind==='hipbar')E.bar=add(bar3(1.7,.225));
   if(kind==='db'){E.dbR=add(db3());if(!x.one)E.dbL=add(db3())}
   if(kind==='wheel'){E.wheel=add(new T3.Mesh(new T3.TorusGeometry(.085,.03,16,40),mat.rubber));E.axle=add(bar3(.32,0))}
-  if(kind==='sled'){E.sled=add(new T3.Mesh(new T3.BoxGeometry(.05,.55,.75),mat.frame));E.sled.castShadow=true}
+  if(kind==='sled'){E.sled=add(new T3.Mesh(new T3.BoxGeometry(.04,.5,.62),mat.frame));E.sled.castShadow=true}
   if(kind==='pad'){E.pad=add(new T3.Mesh(new T3.CylinderGeometry(.055,.055,.38,24),mat.pad));E.pad.castShadow=true}
   if(kind==='cable'||kind==='handle'){
     const single=pat.v!=='front';E.single=single;
     if(single&&kind==='cable')E.grip=add(bar3(1,0));
     if(!single)E.h=[add(new T3.Mesh(new T3.SphereGeometry(.03,16,12),mat.chrome)),add(new T3.Mesh(new T3.SphereGeometry(.03,16,12),mat.chrome))];
-    E.cab=(pat.an||[]).map(()=>{const g=new T3.CylinderGeometry(.005,.005,1,6);g.translate(0,.5,0);return add(new T3.Mesh(g,mat.cable))});
+    E.cab=(pat.an||[]).map(()=>{const g=new T3.CylinderGeometry(.006,.006,1,8);g.translate(0,.5,0);return add(new T3.Mesh(g,mat.cable))});
     if(pat.one)E.cab=E.cab.slice(0,1);
   }
   G3.E=E;
@@ -264,7 +272,7 @@ function place3eq(o,h){
   if(E.dbR){if(E.x.one){E.dbR.position.copy(mid);orient(E.dbR,E.x.one==='up'?o.upB:o.latB)}
     else{E.dbR.position.copy(h.gR);orient(E.dbR,h.kR);if(E.dbL){E.dbL.visible=!o.two;E.dbL.position.copy(h.gL);orient(E.dbL,h.kL)}}}
   if(E.wheel){const c=mid.clone();c.y=Math.max(c.y,.115);E.wheel.position.copy(c);orient(E.wheel,o.latB);E.axle.position.copy(c);orient(E.axle,o.latB)}
-  if(E.sled){const dir=h.soles.clone().sub(h.hipC).normalize();E.sled.position.copy(h.soles).add(dir.clone().multiplyScalar(.04));E.sled.quaternion.setFromUnitVectors(V(1,0,0),dir)}
+  if(E.sled){const dir=sideP([166,71],0).sub(sideP([104,112],0)).normalize();E.sled.position.copy(h.soles).add(dir.clone().multiplyScalar(.04));E.sled.quaternion.setFromUnitVectors(V(1,0,0),dir)}
   if(E.pad){E.pad.position.copy(h.ankles);E.pad.quaternion.setFromUnitVectors(V(0,1,0),o.latB)}
   if(E.h){E.h[0].position.copy(h.gR);E.h[1].position.copy(h.gL)}
   if(E.cab){const tg=E.single?[mid]:[h.gR,h.gL];E.cab.forEach((c,i)=>{const a=o.an?.[i];if(a)seg3(c,a,tg[Math.min(i,tg.length-1)])});
@@ -272,44 +280,64 @@ function place3eq(o,h){
 }
 
 /* ---------- props (benches, bars, machines) in drawing coordinates ---------- */
+function rbox(w,h,d,r){
+  r=Math.max(.001,Math.min(r,w/2-.001,h/2-.001,d/2-.001));const sh=new THREE.Shape(),x=w/2-r,y=h/2-r;
+  sh.moveTo(-x,-y);sh.lineTo(x,-y);sh.lineTo(x,y);sh.lineTo(-x,y);sh.lineTo(-x,-y);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:Math.max(.001,d-2*r),bevelEnabled:true,bevelThickness:r,bevelSize:r,bevelSegments:3,curveSegments:4});
+  g.translate(0,0,-(d-2*r)/2);g.computeVertexNormals();return g;
+}
 function build3props(pk){
   const{T3,props,mat}=G3;props.clear();const pat=PAT[pk],front=pat.v==='front';
-  const box=(x1,y1,x2,y2,th,zd,m=mat.pad,zc=0)=>{const a=front?frontP([x1,y1]):sideP([x1,y1],zc),b=front?frontP([x2,y2]):sideP([x2,y2],zc),d=b.clone().sub(a),l=d.length();
-    const g=new T3.Mesh(new T3.BoxGeometry(th*K3,l+th*K3*.2,zd),m);g.position.copy(a.clone().add(b).multiplyScalar(.5));
-    g.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());if(front)g.rotateY(Math.PI/2);g.castShadow=g.receiveShadow=true;props.add(g);return g};
-  const R=(x,y,w,h,zd,m,zc)=>w>=h?box(x,y+h/2,x+w,y+h/2,h,zd,m,zc):box(x+w/2,y,x+w/2,y+h,w,zd,m,zc);
-  const legs=(x,y,w,h)=>{R(x,y,w,h,.04,mat.frame,.12);R(x,y,w,h,.04,mat.frame,-.12)};
-  const rod=(x,y,r,len,m=mat.frame,ax='z',zc=0)=>{const g=new T3.Mesh(new T3.CylinderGeometry(r,r,len,20),m);g.position.copy(sideP([x,y],zc));if(ax==='z')g.rotation.x=Math.PI/2;else if(ax==='x')g.rotation.z=Math.PI/2;g.castShadow=true;props.add(g);return g};
-  const L=(x1,y1,x2,y2,th,zd,m)=>box(x1,y1,x2,y2,th,zd,m);
-  const flat=()=>{R(54,109,90,8,.3);legs(62,117,5,33);legs(133,117,5,33);R(62,147,76,3,.3,mat.frame)};
-  const seat=()=>{R(62,115,44,7,.36);R(80,122,5,28,.06,mat.frame);R(66,147,36,3,.36,mat.frame)};
-  const stack=(x,top=-22)=>{R(x-4,top,8,150-top,.12,mat.frame,.16);R(x-4,top,8,150-top,.12,mat.frame,-.16);R(x-7,96,14,40,.26,mat.plate);R(x-9,top,18,6,.42,mat.frame)};
+  const P=(x,y,z=0)=>front?frontP([x,y],z):sideP([x,y],z);
+  const add=(g,m)=>{const o=new T3.Mesh(g,m);o.castShadow=o.receiveShadow=true;props.add(o);return o};
+  /* a rounded block along the drawing segment (x1,y1)-(x2,y2): th thick (px), zd deep (m), centred at depth zc */
+  const seg=(x1,y1,x2,y2,th,zd,m,zc=0,r=.02)=>{const a=P(x1,y1,zc),b=P(x2,y2,zc),d=b.clone().sub(a),l=d.length()+th*K3*.1;
+    const o=add(rbox(th*K3,l,zd,r),m);o.position.copy(a.add(b).multiplyScalar(.5));o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());if(front)o.rotateY(Math.PI/2);return o};
+  const pad=(x1,y1,x2,y2,th=8,zd=.3,zc=0)=>seg(x1,y1,x2,y2,th,zd,mat.pad,zc,.025);
+  const tube=(x1,y1,x2,y2,zc=0,s=.05)=>seg(x1,y1,x2,y2,s/K3,s,mat.frame,zc,.008);
+  const tubeZ=(x,y,len,zc=0,s=.05)=>{const o=add(rbox(s,s,len,.008),mat.frame);o.position.copy(P(x,y,zc));if(front)o.rotateY(Math.PI/2);return o};
+  const foot=(x,len=.5)=>tubeZ(x,148,len,0,.05);
+  const rod=(x,y,r,len,m=mat.chrome,zc=0)=>{const o=add(new T3.CylinderGeometry(r,r,len,24),m);o.position.copy(P(x,y,zc));o.rotation.x=Math.PI/2;return o};
+  const wheel=(x,y,zc=0,r=.045)=>{const o=rod(x,y,r,.03,mat.chrome,zc);return o};
+  /* flat bench: pad, two T-legs with floor feet, spine */
+  const bench=(x1,x2,top=109)=>{pad(x1,top+4,x2,top+4,8,.3);const l1=x1+9,l2=x2-9;tube(l1,top+9,l1,148);tube(l2,top+9,l2,148);foot(l1);foot(l2);tube(l1,top+11,l2,top+11,0,.045)};
+  /* weight-stack tower: uprights, guide rods, plates, top beam with pulley */
+  const stack=(x,top=-22,zc=0)=>{
+    for(const z of[-.17,.17]){tube(x,top,x,149,zc+z,.06)}
+    tube(x-9,top,x+9,top,zc,.07);tubeZ(x,top,.42,zc,.07);tubeZ(x,149,.5,zc,.07);
+    for(const z of[-.06,.06])rod(x,(top+150)/2,.008,1,mat.chrome,zc+z).rotation.set(0,0,0),props.children.at(-1).scale.set(1,(150-top)*K3,1);
+    for(let i=0;i<11;i++){const o=add(rbox(.14,.024,.26,.004),i===0?mat.plateRed:mat.plate);o.position.copy(P(x,146-i*3.1,zc))}
+    wheel(x+5,top+5,zc)};
+  const seat=(x=62,y=115,back=false)=>{pad(x,y+3,x+44,y+3,7,.36);tube(x+22,y+7,x+22,148);foot(x+22,.55);if(back){pad(x+4,y,x-4,y-50,7,.34)}};
   const P3={
-    bench:flat,skull:flat,pullover:flat,
-    incline:()=>{L(66,114,114,80,9,.3);R(56,112,40,7,.3);R(70,119,5,31,.06,mat.frame);R(54,147,70,3,.3,mat.frame)},
-    decline:()=>{L(72,96,134,122,9,.3);R(96,112,5,38,.06,mat.frame);rod(58,114,5*K3,.36,mat.pad)},
-    mpress:()=>{seat();L(66,116,58,66,8,.34);R(128,40,6,110,.04,mat.frame,.36);R(128,40,6,110,.04,mat.frame,-.36)},
-    pulldown:()=>{seat();R(114,100,18,8,.3);stack(150,-30);R(94,-30,60,6,.1,mat.frame);R(96,-26,6,6,.12,mat.chrome)},
-    wrist:seat,legext:()=>{seat();L(66,116,58,66,8,.34)},
-    crow:()=>{R(52,133,40,7,.34);R(124,118,6,32,.4,mat.frame);stack(188,96)},
-    dips:()=>{for(const z of[-.27,.27]){rod(117,52,.02,38*K3,mat.frame,'x',z);R(128,52,5,98,.045,mat.frame,z)}},
+    bench:()=>bench(54,144),skull:()=>bench(54,144),pullover:()=>bench(54,144),
+    incline:()=>{pad(66,114,114,80,9,.3);pad(56,115,96,115,7,.3);tube(76,119,76,148);foot(76);tube(108,88,120,148);foot(120);tube(76,140,120,140,0,.045)},
+    decline:()=>{pad(72,96,134,122,9,.3);tube(98,114,98,148);foot(98);tube(130,124,130,148);foot(130);rod(60,112,5*K3,.36,mat.pad);tube(60,112,78,104,0,.04)},
+    mpress:()=>{seat(62,115,true);for(const z of[-.36,.36])tube(130,40,130,148,z,.06);tubeZ(130,40,.78,0,.06);tubeZ(130,148,.78,0,.06)},
+    pulldown:()=>{seat(62,115);pad(110,102,132,102,7,.3);tube(121,106,121,140,0,.045);tube(84,140,150,140,0,.05);stack(150,-30);tube(96,-30,150,-30,0,.06);wheel(97,-26)},
+    wrist:()=>seat(62,115),legext:()=>{seat(62,115,true);rod(122,128,.05,.36,mat.pad);tube(108,118,122,128,0,.04)},
+    crow:()=>{pad(18,108,104,108,8,.3);tube(30,113,30,148);tube(94,113,94,148);foot(30);foot(94);tube(30,146,192,146,0,.06);
+      seg(130,104,136,136,5,.34,mat.frame,0,.01);tube(133,136,133,147,0,.05);wheel(150,123);stack(192,-14)},
+    dips:()=>{for(const z of[-.27,.27]){rod(117,52,.02,38*K3,mat.chrome,z).rotation.set(0,0,Math.PI/2);tube(132,52,132,149,z,.055)}tubeZ(132,100,.6,0,.05);tubeZ(132,149,.7,0,.06)},
     tdips:()=>P3.dips(),
-    pullup:()=>{rod(100,-12,.016,1.3,mat.chrome);for(const z of[-.6,.6]){R(146,-12,6,162,.06,mat.frame,z);box(100,-12,148,-12,6,.05,mat.frame,z)}},
+    pullup:()=>{rod(100,-12,.016,1.3);for(const z of[-.6,.6]){tube(146,-12,146,149,z,.07);tube(100,-12,148,-12,z,.06)}tubeZ(146,149,1.3,0,.07)},
     legraise:()=>P3.pullup(),
-    dbrow:()=>{R(98,112,62,8,.3);legs(104,120,5,30);legs(150,120,5,30)},
-    hipthrust:()=>{R(126,108,46,8,.4);R(160,116,5,34,.06,mat.frame)},
-    backext:()=>{L(90,112,60,142,7,.3,mat.frame);rod(104,104,7*K3,.36,mat.pad);R(48,142,22,5,.3,mat.frame)},
-    legpress:()=>{L(30,92,62,126,8,.42);R(58,124,34,7,.42);R(70,131,5,19,.06,mat.frame);box(150,40,96,148,5,.06,mat.frame,.4);box(150,40,96,148,5,.06,mat.frame,-.4)},
-    legcurl:()=>{R(40,112,104,8,.32);legs(50,120,5,30);legs(132,120,5,30)},
-    preacher:()=>{R(62,115,40,7,.34);R(78,122,5,28,.06,mat.frame);L(104,64,124,90,8,.42);R(118,90,5,60,.06,mat.frame)},
-    bulgarian:()=>{R(28,117,44,7,.3);legs(34,124,5,26);legs(62,124,5,26)},
-    hack:()=>{L(58,140,104,20,9,.44);box(70,150,128,150,4,.6,mat.frame)},
-    facepull:()=>stack(181),cablecurl:()=>stack(181),pushdown:()=>stack(181),ccrunch:()=>stack(181),
-    crossover:()=>{for(const x of[19,181]){const g=box(x,-22,x,150,10,.2,mat.frame);g.position.x=-.12}},
-    cablelat:()=>{const g=box(19,-22,19,150,10,.2,mat.frame);g.position.x=-.12},
-    mfly:()=>{const g=new T3.Mesh(new T3.BoxGeometry(.08,70*K3,48*K3),mat.pad);g.position.set(-.18,(151-55)*K3,0);g.castShadow=g.receiveShadow=true;props.add(g)},
-    dbfly:()=>{const b=new T3.Mesh(new T3.BoxGeometry(1.25,.08,.3),mat.pad);b.position.set(.05,.41,0);b.castShadow=b.receiveShadow=true;props.add(b);
-      for(const x of[-.45,.55]){const l=new T3.Mesh(new T3.BoxGeometry(.05,.37,.26),mat.frame);l.position.set(x,.185,0);l.castShadow=true;props.add(l)}}
+    dbrow:()=>bench(98,160,112),
+    hipthrust:()=>{pad(126,112,172,112,8,.42);tube(150,116,150,148);foot(150,.5)},
+    backext:()=>{seg(92,114,56,146,6,.34,mat.frame,0,.01);pad(102,102,84,118,10,.4);tube(90,116,90,148,0,.05);foot(90,.5);rod(66,134,6*K3,.3,mat.pad);seg(48,144,72,144,4,.36,mat.frame,0,.01)},
+    legpress:()=>{pad(30,92,62,126,8,.42);pad(58,127,92,127,7,.42);tube(72,131,72,148);foot(72,.6);for(const z of[-.3,.3]){tube(104,112,166,71,z,.06);tube(112,108,112,148,z,.05);tube(164,74,164,148,z,.06)}tubeZ(112,148,.7,0,.06);tubeZ(164,148,.7,0,.06);tubeZ(166,71,.66,0,.06)},
+    legcurl:()=>{pad(40,116,144,116,8,.32);tube(50,120,50,148);tube(134,120,134,148);foot(50);foot(134)},
+    preacher:()=>{seat(62,115);pad(104,64,124,90,8,.42);tube(120,92,120,148);foot(120,.5)},
+    bulgarian:()=>bench(28,72,117),
+    hack:()=>{pad(58,140,104,20,9,.44);for(const z of[-.3,.3])tube(108,20,62,148,z,.05);seg(70,150,128,150,3,.6,mat.frame,0,.008)},
+    facepull:()=>stack(181),cablecurl:()=>stack(181),
+    pushdown:()=>{stack(150,-30);tube(110,-30,150,-30,0,.06);wheel(114,-25)},ccrunch:()=>{stack(150,-30);tube(102,-30,150,-30,0,.06);wheel(106,-25)},
+    crossover:()=>{for(const x of[19,181]){const t=stack(x,-22,-.12)}},
+    cablelat:()=>stack(19,-22,-.12),
+    mfly:()=>{const B=(w,h,d,m,x,y,z=0,r=.01)=>{const o=add(rbox(w,h,d,r),m);o.position.set(x,y,z);return o};
+      B(.44,.08,.42,mat.pad,.12,.46,0,.03);B(.09,.72,.42,mat.pad,-.17,.92,0,.03);B(.05,.42,.05,mat.frame,.1,.21);B(.6,.05,.05,mat.frame,0,.025);B(.05,.05,.6,mat.frame,.1,.025);
+      B(.06,1.66,.06,mat.frame,-.27,.83);B(.06,.06,.5,mat.frame,-.27,.025);B(.06,.06,1.3,mat.frame,-.27,1.66);for(const z of[-.62,.62])B(.06,.32,.06,mat.frame,-.27,1.5,z)},
+    dbfly:()=>{const o=add(rbox(1.25,.08,.3,.025),mat.pad);o.position.set(.05,.41,0);for(const x of[-.45,.55]){const l=add(rbox(.05,.37,.05,.008),mat.frame);l.position.set(x,.185,0);const f=add(rbox(.05,.05,.5,.008),mat.frame);f.position.set(x,.025,0)}}
   };
   P3[pk]?.();
 }
@@ -352,6 +380,7 @@ function apply3(o){
     const[E,W2]=ik3(S,W,F.L.ua,F.L.fa,o['el'+k].clone().sub(S));
     aimFrame(B[s+'Arm'],B[s+'ForeArm'],E,toW(V(0,0,1)),W2.clone().sub(E));
     aimSwing(B[s+'ForeArm'],B[s+'Hand'],W2);
+    if(o.x.sup){const ax=W2.clone().sub(E).normalize();setWorldQ(B[s+'ForeArm'],new THREE.Quaternion().setFromAxisAngle(ax,o.x.sup*(k==='R'?1:-1)).multiply(B[s+'ForeArm'].getWorldQuaternion(new THREE.Quaternion())))}
   }
   /* legs: knee bends toward the back of the thigh */
   for(const[s,k]of[['Right','R'],['Left','L']]){
@@ -367,7 +396,7 @@ function apply3(o){
     ankles:bwp(B.RightFoot).add(bwp(B.LeftFoot)).multiplyScalar(.5),soles:bwp(B.RightToeBase).add(bwp(B.LeftToeBase)).multiplyScalar(.5)});
 }
 function fingers3(n){
-  const F=G3.figure,x=X3[DEMO[n][0]]||{},c=x.flat!=null?(x.flat===1?.08:.45):1;
+  const F=G3.figure,x=x3of(n),c=x.flat!=null?(x.flat===1?.08:.45):1;
   for(const f of F.curl)f.b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(f.axis,c*(f.i===1?1.05:f.i===2?1.2:.8)*f.sg).multiply(f.q0));
   for(const t of F.thumbs)t.b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(t.axis,c*(t.i===1?.35:.6)).multiply(t.q0));
 }
@@ -380,7 +409,7 @@ function frame3(n){
     pts.push(bwp(B.Head).add(V(0,.13,0)));G3.eq.children.forEach(c=>pts.push(c.position.clone()))}
   const b=new THREE.Box3().setFromPoints(pts);b.min.y=Math.min(b.min.y,0);b.expandByScalar(.1);
   const c=b.getCenter(V(0,0,0)),r=b.getSize(V(0,0,0)).length()/2;G3.box={c,r};
-  const cm=(X3[DEMO[n][0]]||{}).cam||[35,12];G3.az=cm[0];G3.el=cm[1];
+  const cm=x3of(n).cam||[35,12];G3.az=cm[0];G3.el=cm[1];
   G3.key.target.position.copy(c);G3.key.position.copy(c).add(V(2.5,4.2,3));
 }
 function cam3(){
