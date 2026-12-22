@@ -1,7 +1,7 @@
 {
-  "name": "TORK",
-  "short_name": "TORK",
-  "description": "TORK: gym workout log in Hebrew and English: sets, rest timer, muscle maps, records and progress.",
+  "name": "HYPERIONX",
+  "short_name": "HYPERIONX",
+  "description": "HYPERIONX: gym workout log in Hebrew and English: sets, rest timer, muscle maps, records and progress.",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",

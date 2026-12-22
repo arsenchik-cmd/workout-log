@@ -210,7 +210,7 @@ function make3(){
   const floor=new T3.Mesh(new T3.CircleGeometry(1.9,72),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;sc.add(floor);
   const M=(c,r,m)=>new T3.MeshStandardMaterial({color:c,roughness:r,metalness:m});
   const mat={red:new T3.Color(0xd0142f),pink:new T3.Color(0xee8290),skin:new T3.Color(0xd2c4b8),joint:new T3.Color(0x454b57),shorts:new T3.Color(0x141518),shortsHi:new T3.Color(0x5a0f1a),
-    chrome:M(0xd7dbe0,.18,1),knurl:M(0x8c9096,.45,1),plate:M(0x2a2c30,.55,.2),plateRed:M(0xc2ea00,.5,.05),
+    chrome:M(0xd7dbe0,.18,1),knurl:M(0x8c9096,.45,1),plate:M(0x2a2c30,.55,.2),plateRed:M(0xff6b1a,.5,.05),
     rubber:M(0x2b2d31,.7,0),pad:M(0x26272c,.62,.05),frame:M(0x9ba2ac,.3,.85),cable:M(0x15161a,.5,.2)};
   const figure=setup3();sc.add(figure.root);
   const eq=new T3.Group(),props=new T3.Group();sc.add(eq,props);
