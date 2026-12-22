@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HYPERIONX</title>
-<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: a light/dark switch, a built-in coach that builds weekly programs in their own tab, with automatic deload weeks, rate how each set felt to steer progression, or get an instant random workout when you feel lost. A weekly summary, body measurements, supersets, gym mode, a lock-screen rest timer, warm-ups, a 1RM calculator, achievement medals and a recovery map. Every exercise has a muscle map and a 3D demo. HYPERIONX: cloud sync, private before/after photos, guided stretching, a live cardio timer and a readiness dashboard on obsidian glass.">
+<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker with a nutrition log: a food table with calories and macros, daily targets for cutting, maintenance or muscle gain that rise on training days, a suggested menu and a post-workout meal. Exercise search that understands descriptions and typos, a built-in coach that builds weekly programs, deload weeks, a rest timer, 1RM calculator, achievements and a recovery map. HYPERIONX: cloud sync, light/dark switch, before/after photos, stretching and cardio on obsidian glass.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>try{var t=JSON.parse(localStorage.getItem("gym.theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -28,7 +28,7 @@
       <button role="tab" id="t-now" data-act="tab" data-t="now">אימון</button>
       <button role="tab" id="t-pg" data-act="tab" data-t="pg">תוכנית</button>
       <button role="tab" id="t-lib" data-act="tab" data-t="lib">תרגילים</button>
-      <button role="tab" id="t-hist" data-act="tab" data-t="hist">היסטוריה</button>
+      <button role="tab" id="t-me" data-act="tab" data-t="me">פרופיל</button>
       <button role="tab" id="t-stats" data-act="tab" data-t="stats">סטטיסטיקה</button>
     </nav>
     <button class="hbtn" id="hmenu" data-act="nav" aria-haspopup="dialog" aria-expanded="false" aria-controls="nav" aria-label="תפריט"><i class="hmi" aria-hidden="true"></i></button>
@@ -58,6 +58,7 @@
 <div class="toast" id="toast" role="status"><span id="toastm"></span><button id="toastu" data-act="undo">בטל</button></div>
 
 <script src="js/data.js"></script>
+<script src="js/food.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/i18n-ru.js"></script>
 <script src="js/anim.js"></script>
