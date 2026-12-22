@@ -166,8 +166,8 @@ function viewStart(){
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
    ${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}${phBanner()}
-   ${last&&!/repeat/.test(S.act)?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:last?'':`<p class="sub">${T.firstTime}</p>`}
-   ${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank">${T.blank}</button>`}</div></section>
+   ${last?'':`<p class="sub">${T.firstTime}</p>`}
+   <div class="qrow">${last&&!/repeat/.test(S.act)?`<button class="ghost" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeatBtn}</b><span>${esc(nm(last.name))} · ${esc(fmtS(last.start))}</span></button>`:''}${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank"><b>${T.blank}</b><span>${T.blankSub}</span></button>`}</div></div></section>
   <h3>${T.myRoutines}</h3>
   ${routines.length?`<div class="routines">${routines.map(r=>card(nm(r.name),r.ex,`data-act="ur" data-id="${esc(r.id)}"`,`<button class="x" data-act="urDel" data-id="${esc(r.id)}" aria-label="${T.del}">✕</button>`)).join('')}</div>`:`<p class="sub">${T.noRoutines}</p>`}
   <h3>${T.readyRoutines}</h3>
@@ -290,6 +290,9 @@ function viewWorkout(){
   ${wBody(c)||`<p class="sub empty">${T.noEx}</p>`}
   <div class="wfoot"><button class="ghost" data-act="addEx">${T.addEx}</button><span class="sp"></span><button class="ghost" data-act="cancelW">${T.cancel}</button><button class="pri" data-act="finish">${T.finish}</button></div>`;
 }
+/* 80×5, 80×5, 80×5 → 80×5 ×3 */
+function setRuns(L){const out=[];for(const s of L){const k=first(s.w,'0')+'×'+s.r,o=out.at(-1);if(o&&o.k===k)o.n++;else out.push({k,s,n:1})}
+  return out.map(o=>`<bdi dir="ltr">${esc(first(o.s.w,'0'))}×${esc(o.s.r)}${o.n>1?`<em class="srn"> ×${o.n}</em>`:''}</bdi>`).join('<i class="sdot"> · </i>')||'—'}
 function histList(){
   const q=hq.trim().toLowerCase();
   const list=[...hist.filter(w=>!q||[w.name,nm(w.name),...w.ex.flatMap(e=>[e.name,nm(e.name)])].some(s=>String(s).toLowerCase().includes(q))),
@@ -300,8 +303,8 @@ function histList(){
     if(w.cd)return head+cdItem(w);
     if(w.sx)return head+stItem(w);
     return head+`<li class="hw">${heatFig(muscleLoad([w]),'hf')}<div class="hb"><div class="hd"><b>${esc(nm(w.name))}</b><small>${esc(fmtD(w.start))} · ${fmtDur((w.end||w.start)-w.start)} · ${nSets(w)} ${T.sets} · ${num(vol(w),0)} ${T.kg}</small></div>
-    ${w.ex.map(e=>`<div class="he">${esc(nm(e.name))} <small>${doneSets(e).map(sx).join(', ')}</small></div>`).join('')}
-    <div class="row ha"><button class="ghost sm" data-act="repeat" data-id="${esc(w.id)}">${T.repeatBtn}</button><button class="ghost sm" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="x" data-act="delW" data-id="${esc(w.id)}">${T.del}</button></div></div></li>`}).join('')||`<li class="sub">${T.noMatch}</li>`;
+    <ul class="hel">${w.ex.map(e=>`<li><span>${esc(nm(e.name))}</span><small>${setRuns(doneSets(e))}</small></li>`).join('')}</ul>
+    <div class="row ha"><button class="ghost sm" data-act="repeat" data-id="${esc(w.id)}">${T.repeatBtn}</button><button class="ghost sm" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button></div></div><button class="x hdel" data-act="delW" data-id="${esc(w.id)}" aria-label="${T.del}" title="${T.del}">✕</button></li>`}).join('')||`<li class="sub">${T.noMatch}</li>`;
 }
 function viewHist(){
   if(!hist.length&&!cardio.length&&!stLog.length)return `<h2>${T.hist}</h2><p class="sub es es-h">${T.histEmpty}</p>${status}`;
@@ -640,8 +643,9 @@ function medal(a,lv,cls=''){const c=lv?TIER[lv-1]:'#4a4a52',ink=lv?c:'#6b6b73',i
    <g transform="translate(29 28) scale(1.75)">${ic}</g>${lv?Array.from({length:Math.min(lv,7)},(_,i)=>`<circle cx="${50+(i-(Math.min(lv,7)-1)/2)*6}" cy="80" r="1.8" fill="${c}"/>`).join(''):''}</svg>`}
 function achSection(S){const got=S.reduce((a,x)=>a+x.lv,0),tot=S.reduce((a,x)=>a+x.t.length,0);
   return `<div class="achh"><h3>${T.achH}</h3><span>${T.achOf(got,tot)}</span></div>
-  <div class="achg">${S.map(a=>{const pr=a.next?Math.min(1,(a.v-a.prev)/(a.next-a.prev)):1;
-    return `<button class="ach${a.lv?'':' off'}" data-act="ach" data-k="${a.k}">${medal(a,a.lv)}<b>${T.achN[a.k]}</b><span>${a.lv?T.achTiers[a.lv-1]:T.achLocked}</span><i class="ap" style="--p:${pr.toFixed(3)}"></i></button>`}).join('')}</div>`}
+  <div class="achg">${(achAll?S:[...S].sort((a,b)=>(b.lv>0)-(a.lv>0)||b.lv-a.lv).slice(0,6)).map(a=>{const pr=a.next?Math.min(1,(a.v-a.prev)/(a.next-a.prev)):1;
+    return `<button class="ach${a.lv?'':' off'}" data-act="ach" data-k="${a.k}">${medal(a,a.lv)}<b>${T.achN[a.k]}</b><span>${a.lv?T.achTiers[a.lv-1]:T.achLocked}</span><i class="ap" style="--p:${pr.toFixed(3)}"></i></button>`}).join('')}</div>${S.length>6?`<button class="ghost sm achmore" data-act="achAll">${achAll?T.achLess:T.achAllB(S.length)}</button>`:''}`}
+let achAll=false;
 function openAch(k){const S=achState(),a=S.find(x=>x.k===k);if(!a)return;const pr=a.next?Math.min(1,(a.v-a.prev)/(a.next-a.prev)):1;
   openM(`<div class="row"><span class="grow"></span><button class="ghost" data-act="close">${T.close}</button></div>
   <div class="achd"><div class="achbig">${medal(a,a.lv,'big')}</div><h2>${T.achN[a.k]}</h2><p class="achtier" style="--mc:${a.lv?TIER[a.lv-1]:'#71717A'}">${a.lv?T.achTiers[a.lv-1]:T.achLocked}</p>
@@ -1499,6 +1503,7 @@ const ACT={
   ...ST_ACT,
   ...PH_ACT,
   ...SY_ACT,
+  achAll:()=>{achAll=!achAll;const y=scrollY;render();scrollTo(0,y)},
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
