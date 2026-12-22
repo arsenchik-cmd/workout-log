@@ -381,9 +381,40 @@ function renderKeep(focusId){const a=focusId||document.activeElement?.id;render(
 
 /* ---------- phone back button / back gesture closes the open sheet or gym mode instead of leaving the app ---------- */
 const navOK=!inClaude&&!!history.pushState;let navSkip=0,navStack=[];
+/* ---------- side navigation drawer ---------- */
+const NI={now:'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',lib:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',hist:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',stats:'M5 20V11M12 20V4M19 20v-7',
+  random:'M4 4h16v16H4zM8.5 8.5h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01M12 12h.01',prog:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4M8 14h3M8 17h6',wk:'M4 20h16M7 16v-4M12 16V7M17 16v-6',
+  rm:'M5 3h14v18H5zM8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8',ach:'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6',
+  ms:'M3 12a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 12v3c0 2.2 4 4 9 4s9-1.8 9-4v-3M7 15v2M12 16v2M17 15v2',bw:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8.5 10a4.5 4.5 0 0 1 7 0M12 10l1.5-2',
+  blank:'M12 5v14M5 12h14',settings:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',backup:'M12 3v11m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2',x:'M6 6l12 12M18 6 6 18'};
+const nIco=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NI[k]}"/></svg>`;
+let navOn=false;
+function navHTML(){
+  const row=(k,l,sub)=>`<button class="nvrow${tab===k&&!navAway?' on':''}" data-act="navGo" data-go="${k}" ${tab===k?'aria-current="page"':''}><i class="nvic">${nIco(k)}</i><span><b>${l}</b><small>${sub}</small></span><i class="nvchev" aria-hidden="true"></i></button>`;
+  const tile=(k,l,cls='')=>`<button class="nvtile ${cls}" data-act="navGo" data-go="${k}"><i class="nvic">${nIco(k)}</i><b>${l}</b></button>`;
+  return `<div class="nvbg" data-act="navClose"></div><aside class="nvp" role="dialog" aria-modal="true" aria-label="${T.nvMenu}">
+  <div class="nvh"><img src="icons/mark.png" alt=""><div><b dir="ltr">HYPERION<em>X</em></b><small dir="ltr">WORKOUT &amp; PERFORMANCE</small></div><button class="nvx" data-act="navClose" aria-label="${T.close}">${nIco('x')}</button></div>
+  <div class="nvs"><p class="nvl">${T.nvMain}</p><div class="nvgrp">${row('now',T.now,T.nvSub.now)}${row('lib',T.lib,T.nvSub.lib)}${row('hist',T.hist,T.nvSub.hist)}${row('stats',T.stats,T.nvSub.stats)}</div>
+  <p class="nvl">${T.nvTools}</p>
+  <button class="nvlost" data-act="navGo" data-go="random"><i class="nvic">${nIco('random')}</i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span></button>
+  <div class="nvgrid">${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}</div>
+  ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
+  <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
+let navAway=false;
+function navOpen(){if(navOn)return;if(mOpen){closeM();render()}const n=$('nav');n.innerHTML=navHTML();n.hidden=false;requestAnimationFrame(()=>n.classList.add('on'));navOn=true;
+  $('hmenu').setAttribute('aria-expanded','true');navPush('n');n.querySelector('.nvrow.on,.nvrow')?.focus({preventScroll:true})}
+function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove('on');navOn=false;$('hmenu').setAttribute('aria-expanded','false');
+  setTimeout(()=>{if(!navOn){n.hidden=true;n.innerHTML=''}},320);if(!fromBack)navPop('n')}
+function navGo(k){navClose();const toStats=sel=>{tab='stats';render();setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)};
+  const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),hist:()=>ACT.tab({t:'hist'}),stats:()=>ACT.tab({t:'stats'}),
+    random:()=>ACT.random(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
+    ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
+    backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
+  setTimeout(()=>go[k]?.(),navOK?40:0)}
 function navPush(k){if(!navOK)return;navStack.push(k);history.pushState({tork:k},'')}
 function navPop(k){if(!navOK)return;const i=navStack.lastIndexOf(k);if(i<0)return;navStack.splice(i,1);navSkip++;history.back()}
 addEventListener('popstate',()=>{if(navSkip){navSkip--;return}const k=navStack.pop();
+  if(k==='n'&&navOn){navClose(true);return}
   if(k==='m'&&mOpen){closeM(true);render()}else if(k==='g'&&gmOn){if(tBigOn)tBig(false);gmClose(true)}});
 /* ---------- modal, confirm, toast ---------- */
 let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
@@ -971,6 +1002,7 @@ const ACT={
   tab:d=>{tab=d.t;render();scrollTo(0,0);const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')},
   setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
+  nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
   undo:()=>{const f=undoFn;undoFn=null;$('toast').classList.remove('on');f?.()},
@@ -1137,6 +1169,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.target)});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&navOn){navClose();$('hmenu').focus();return}
   if(e.key==='Escape'&&tBigOn){tBig(false);return}
   if(e.key==='Escape'&&gmOn&&!mOpen){gmClose();return}
   if(gmOn&&!mOpen&&!tBigOn&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){gmGo((e.key==='ArrowRight')===(document.dir!=='rtl')?1:-1);return}
@@ -1159,7 +1192,7 @@ document.addEventListener('change',e=>{if(e.target.id!=='bkf')return;const f=e.t
 function applyLang(){
   T=TX[lang];const r=document.documentElement;r.lang=lang;r.dir=L1().dir;document.title=T.title;
   $('h1').innerHTML='HYPERION<em>X</em>';$('t-now').textContent=T.now;$('t-lib').textContent=T.lib;$('t-hist').textContent=T.hist;$('t-stats').textContent=T.stats;
-  $('hset').textContent=T.settings;
+  $('hset').textContent=T.settings;$('hmenu').setAttribute('aria-label',T.nvMenu);
   $('trest').textContent=T.rest;$('tskip').textContent=T.skip;$('tbl').textContent=T.rest;$('tbskip').textContent=T.skip;$('tcol').textContent=T.tCollapse;$('texp').setAttribute('aria-label',T.tExpand);$('tbig').setAttribute('aria-label',T.tH);$('gym').setAttribute('aria-label',T.gmBtn);$('toastu').textContent=T.undo;
   if(status)status=`<p class="sub">${T.saveFail}</p>`;
 }

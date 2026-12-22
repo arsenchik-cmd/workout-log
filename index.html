@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HYPERIONX</title>
-<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: weekly programs by level with automatic deload weeks, rate how each set felt to steer progression, or get an instant random workout when you feel lost. A weekly summary, body measurements, supersets, gym mode, a lock-screen rest timer, warm-ups, a 1RM calculator, achievement medals and a recovery map. Every exercise has a muscle map and a 3D demo. HYPERIONX: a readiness dashboard on frosted obsidian glass, in orange and electric blue.">
+<meta name="claude:search" content="A Hebrew, English or Russian gym workout tracker: weekly programs by level with automatic deload weeks, rate how each set felt to steer progression, or get an instant random workout when you feel lost. A weekly summary, body measurements, supersets, gym mode, a lock-screen rest timer, warm-ups, a 1RM calculator, achievement medals and a recovery map. Every exercise has a muscle map and a 3D demo. HYPERIONX: a glass side menu and a readiness dashboard on frosted obsidian glass, in orange and electric blue.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -29,12 +29,14 @@
       <button role="tab" id="t-hist" data-act="tab" data-t="hist">היסטוריה</button>
       <button role="tab" id="t-stats" data-act="tab" data-t="stats">סטטיסטיקה</button>
     </nav>
+    <button class="hbtn" id="hmenu" data-act="nav" aria-haspopup="dialog" aria-expanded="false" aria-controls="nav" aria-label="תפריט"><i class="hmi" aria-hidden="true"></i></button>
     <button class="hbtn ic" id="hset" data-act="settings">הגדרות</button>
   </div>
 </header>
 <div class="install" id="install" hidden><span id="installm"></span><button class="pri sm" id="installgo">התקן</button><button class="x" id="installx" aria-label="סגור">✕</button></div>
 <main id="view"><p class="sub">טוען…</p></main>
 
+<div class="nav" id="nav" hidden></div>
 <div class="sheet" id="m" role="dialog" aria-modal="true"><div class="panel" id="mp" tabindex="-1"></div></div>
 
 <div class="timer" id="timer" aria-live="polite">
