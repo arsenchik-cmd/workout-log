@@ -165,7 +165,7 @@ function viewStart(){
   return `<h2 class="vh">${T.today}</h2>${dash(S,wk)}
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
-   ${rnBtn()}${cdBtn()}${wkBanner()}${dlCard()}
+   ${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}
    ${last&&!/repeat/.test(S.act)?`<button class="wide" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeat}: ${esc(nm(last.name))}</b><span>${esc(fmtD(last.start))} · ${last.ex.map(e=>esc(nm(e.name))).join(' · ')}</span></button>`:last?'':`<p class="sub">${T.firstTime}</p>`}
    ${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank">${T.blank}</button>`}</div></section>
   <h3>${T.myRoutines}</h3>
@@ -293,29 +293,31 @@ function viewWorkout(){
 function histList(){
   const q=hq.trim().toLowerCase();
   const list=[...hist.filter(w=>!q||[w.name,nm(w.name),...w.ex.flatMap(e=>[e.name,nm(e.name)])].some(s=>String(s).toLowerCase().includes(q))),
-    ...cardio.filter(x=>!q||[T.cdH,T.cdN[x.k],x.k,'cardio'].some(s=>String(s).toLowerCase().includes(q))).map(x=>({...x,start:x.t,cd:1}))].sort((a,b)=>b.start-a.start);
+    ...cardio.filter(x=>!q||[T.cdH,T.cdN[x.k],x.k,'cardio'].some(s=>String(s).toLowerCase().includes(q))).map(x=>({...x,start:x.t,cd:1})),
+    ...stLog.filter(x=>!q||[T.stH,T.stR[x.r][0],'stretch'].some(s=>String(s).toLowerCase().includes(q))).map(x=>({...x,start:x.t,sx:1}))].sort((a,b)=>b.start-a.start);
   let lastM='';
   return list.map(w=>{const m=fmtM(w.start),head=m!==lastM?`<li class="mh">${esc(m)}</li>`:'';lastM=m;
     if(w.cd)return head+cdItem(w);
+    if(w.sx)return head+stItem(w);
     return head+`<li class="hw">${heatFig(muscleLoad([w]),'hf')}<div class="hb"><div class="hd"><b>${esc(nm(w.name))}</b><small>${esc(fmtD(w.start))} · ${fmtDur((w.end||w.start)-w.start)} · ${nSets(w)} ${T.sets} · ${num(vol(w),0)} ${T.kg}</small></div>
     ${w.ex.map(e=>`<div class="he">${esc(nm(e.name))} <small>${doneSets(e).map(sx).join(', ')}</small></div>`).join('')}
     <div class="row ha"><button class="ghost sm" data-act="repeat" data-id="${esc(w.id)}">${T.repeatBtn}</button><button class="ghost sm" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="x" data-act="delW" data-id="${esc(w.id)}">${T.del}</button></div></div></li>`}).join('')||`<li class="sub">${T.noMatch}</li>`;
 }
 function viewHist(){
-  if(!hist.length&&!cardio.length)return `<h2>${T.hist}</h2><p class="sub es es-h">${T.histEmpty}</p>${status}`;
-  return `<h2>${T.hist}</h2><p class="sub">${T.histSub(hist.length)}${cardio.length?' · '+T.cdCount(cardio.length):''}</p>${status}
+  if(!hist.length&&!cardio.length&&!stLog.length)return `<h2>${T.hist}</h2><p class="sub es es-h">${T.histEmpty}</p>${status}`;
+  return `<h2>${T.hist}</h2><p class="sub">${T.histSub(hist.length)}${cardio.length?' · '+T.cdCount(cardio.length):''}${stLog.length?' · '+T.stCountH(stLog.length):''}</p>${status}
   <input type="search" id="hq" data-in="hq" value="${esc(hq)}" placeholder="${T.hSearch}" aria-label="${T.hSearch}">
   <ul class="hist" id="hlist">${histList()}</ul>`;
 }
 function heatCal(){
-  const counts={};hist.forEach(w=>{const k=dayKey(w.start);counts[k]=(counts[k]||0)+1});cardio.forEach(x=>{const k=dayKey(x.t);counts[k]=(counts[k]||0)+1});
+  const counts={};hist.forEach(w=>{const k=dayKey(w.start);counts[k]=(counts[k]||0)+1});cardio.forEach(x=>{const k=dayKey(x.t);counts[k]=(counts[k]||0)+1});stLog.forEach(x=>{const k=dayKey(x.t);counts[k]=(counts[k]||0)+.5});
   const d=new Date(weekStart(Date.now()));d.setDate(d.getDate()-77);const now=Date.now();let out='';
   for(let i=0;i<84;i++){const t=d.getTime(),c=counts[dayKey(t)]||0;out+=`<i class="${t>now?'f':c>1?'c2':c?'c1':''}" title="${esc(fmtS(t))}${c?' · '+c:''}"></i>`;d.setDate(d.getDate()+1)}
   return `<div class="cal" aria-hidden="true">${out}</div><p class="note">${T.calNote}</p>`;
 }
 function viewStats(){
   chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}${cdSection()}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}`;
+  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}${cdSection()}${stSection()}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}`;
   const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
   const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
   const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
@@ -327,6 +329,7 @@ function viewStats(){
   <div class="kpis">${kpi(hist.length,T.kTotal)}${kpi(hist.filter(w=>w.start>now-30*DAY).length,T.k30)}${kpi(streak(),T.kStreak)}</div>
   ${achSection(achState())}
   ${cdSection()}
+  ${stSection()}
   <div class="achh"><h3>${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
   <div class="rml">${top.map(([n,v])=>`<button data-act="rm" data-n="${esc(n)}">${exFig(n,'rmf')}<span>${esc(nm(n))}</span><b><bdi>${num(v,0)}</bdi> ${T.kg}</b></button>`).join('')}</div>
   <h3>${T.consistency}</h3>${heatCal()}
@@ -401,7 +404,7 @@ function navHTML(){
   <div class="nvs"><p class="nvl">${T.nvMain}</p><div class="nvgrp">${row('now',T.now,T.nvSub.now)}${row('lib',T.lib,T.nvSub.lib)}${row('hist',T.hist,T.nvSub.hist)}${row('stats',T.stats,T.nvSub.stats)}</div>
   <p class="nvl">${T.nvTools}</p>
   <button class="nvlost" data-act="navGo" data-go="random"><i class="nvic">${nIco('random')}</i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span></button>
-  <button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button>
+  <div class="nvduo"><button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button><button class="nvcd nvst" data-act="navGo" data-go="stretch">${stIco('post')}<span><b>${T.stH}</b><small>${T.stNavSub}</small></span></button></div>
   <div class="nvgrid">${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}</div>
   ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
   <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
@@ -412,7 +415,7 @@ function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove
   setTimeout(()=>{if(!navOn){n.hidden=true;n.innerHTML=''}},320);if(!fromBack)navPop('n')}
 function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),hist:()=>ACT.tab({t:'hist'}),stats:()=>ACT.tab({t:'stats'}),
-    random:()=>ACT.random(),cardio:()=>openCd(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
+    random:()=>ACT.random(),cardio:()=>openCd(),stretch:()=>openStHub(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
     ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
@@ -802,8 +805,8 @@ function weekRep(ws){
     else{const lo=Object.keys(grp).filter(g=>g!=='בטן'&&grp[g]<10).sort((a,b)=>grp[a]-grp[b])[0];
       if(lo&&n>=2)tips.push(['warn',T.tLow(nm(lo),grp[lo])]);else tips.push(['ok',T.tBalanced])}}
   if(n&&W.some(w=>w.dl))tips.unshift(['ok',T.tDlDone]);else if(n&&live&&dlCheck().rec)tips.unshift(['warn',T.tDl]);
-  const cdW=cardio.filter(x=>x.t>=ws&&x.t<we);
-  return{cd:cdW,cdm:cdW.reduce((a,x)=>a+cdMin(x.dur),0),live,ws,we,W,P,n,pn:P.length,goal,v,pv,sets:wkSets(W),psets:wkSets(P),time:wkTime(W),ptime:wkTime(P),prs,grp,bwN,bwD,ach,meas:ms.filter(x=>x.t>=ws&&x.t<we),tips,miss,load:muscleLoad(W)}}
+  const cdW=cardio.filter(x=>x.t>=ws&&x.t<we),stW=stLog.filter(x=>x.t>=ws&&x.t<we);
+  return{st:stW,cd:cdW,cdm:cdW.reduce((a,x)=>a+cdMin(x.dur),0),live,ws,we,W,P,n,pn:P.length,goal,v,pv,sets:wkSets(W),psets:wkSets(P),time:wkTime(W),ptime:wkTime(P),prs,grp,bwN,bwD,ach,meas:ms.filter(x=>x.t>=ws&&x.t<we),tips,miss,load:muscleLoad(W)}}
 const dChip=(a,b,pct=true)=>{if(!b||a===b)return b&&a===b?`<em class="dc eq">=</em>`:'';const d=pct?Math.round((a/b-1)*100):a-b;if(!d)return`<em class="dc eq">=</em>`;
   return `<em class="dc ${d>0?'up':'dn'}"><bdi dir="ltr">${d>0?'+':''}${pct?d+'%':num(d)}</bdi></em>`};
 let wkWs=0;
@@ -826,7 +829,7 @@ function openWk(ws){const now=Date.now(),cw=weekStart(now);wkWs=Math.min(ws,cw);
   ${R.prs.length>1?`<h3>${T.wkPRs}</h3><ul class="wkpr">${R.prs.slice(1,6).map(p=>`<li><span>${esc(nm(p.n))}</span><bdi dir="ltr">${num(+p.s.w||0)} × ${+p.s.r}</bdi><em><bdi dir="ltr">+${num(p.d)}</bdi> ${T.kg}</em></li>`).join('')}</ul>`:''}
   <h3>${T.wkMus}</h3>
   <div class="wkmus">${heatFig(R.load,'wkf')}<div class="wkbars">${Object.keys(R.grp).map(g=>`<div class="${R.grp[g]?R.grp[g]>=10?'ok':'':'zero'}"><span>${esc(nm(g))}</span><span class="trk"><i style="width:${(R.grp[g]/maxS*100).toFixed(1)}%"></i><u style="inset-inline-start:${(10/maxS*100).toFixed(1)}%"></u></span><em>${R.grp[g]}</em></div>`).join('')}</div></div>
-  ${R.bwN!=null||R.meas.length||R.cd.length?`<div class="wkbody">${R.cd.length?`<div><span>${T.cdH}</span><b>${R.cdm} ${T.cdMin} · ${R.cd.length}×</b></div>`:''}${R.bwN!=null?`<div><span>${T.wkBw}</span><b><bdi dir="ltr">${num(R.bwN)}</bdi> ${T.kg}</b>${R.bwD!=null?`<em class="dc ${R.bwD>0?'up':R.bwD<0?'dn':'eq'} nt"><bdi dir="ltr">${R.bwD>0?'+':''}${num(R.bwD)}</bdi></em>`:''}</div>`:''}
+  ${R.bwN!=null||R.meas.length||R.cd.length||R.st.length?`<div class="wkbody">${R.st.length?`<div><span>${T.stH}</span><b>${R.st.length}× · ${R.st.reduce((a,x)=>a+Math.round(x.dur/6e4),0)} ${T.cdMin}</b></div>`:''}${R.cd.length?`<div><span>${T.cdH}</span><b>${R.cdm} ${T.cdMin} · ${R.cd.length}×</b></div>`:''}${R.bwN!=null?`<div><span>${T.wkBw}</span><b><bdi dir="ltr">${num(R.bwN)}</bdi> ${T.kg}</b>${R.bwD!=null?`<em class="dc ${R.bwD>0?'up':R.bwD<0?'dn':'eq'} nt"><bdi dir="ltr">${R.bwD>0?'+':''}${num(R.bwD)}</bdi></em>`:''}</div>`:''}
    ${R.meas.length?`<div><span>${T.wkMs}</span><b>${Object.keys(R.meas[0].v).length} · <bdi dir="ltr">${MSK.filter(k=>R.meas[0].v[k]).slice(0,2).map(k=>T.msN[k]+' '+num(R.meas[0].v[k])).join(' · ')}</bdi></b></div>`:''}</div>`:''}
   ${R.ach.length?`<h3>${T.wkAch}</h3><div class="wkach">${R.ach.map(({a,lv})=>`<button data-act="ach" data-k="${a.k}">${medal(a,lv,'wm')}<span>${T.achN[a.k]}</span><small style="color:${TIER[lv-1]}">${T.achTiers[lv-1]}</small></button>`).join('')}</div>`:''}
   <h3>${T.wkTips}</h3><ul class="tips">${R.tips.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')}</ul>
@@ -984,9 +987,107 @@ const CD_ACT={
   cdDel:d=>{const x=cardio.find(y=>y.id===d.id);if(!x)return;cardio=cardio.filter(y=>y!==x);saveCd();render();toast(T.cdDeleted,()=>{cardio.push(x);saveCd();render()})}};
 function cleanCd(a){return(Array.isArray(a)?a:[]).slice(0,5000).map(x=>x&&x.id&&CDK[x.k]&&isNum(+x.t,0,Date.now()+DAY)&&isNum(+x.dur,6e4,36e6)&&[0,1,2].includes(+x.int)?{id:String(x.id).slice(0,40),t:+x.t,k:x.k,int:+x.int,dur:+x.dur,dist:isNum(+x.dist,.01,300)?+x.dist:null,hr:isNum(+x.hr,40,230)?Math.round(+x.hr):null,kcal:isNum(+x.kcal,0,1e4)?Math.round(+x.kcal):cdKcal(x.k,+x.int,+x.dur)}:null).filter(Boolean)}
 
+/* ---------- stretching: guided routines, timer, breathing, log ---------- */
+const STX={armc:{m:['fd','sd','ch'],d:1},hipc:{m:['gl','lb','ab'],d:1},torso:{m:['ab','lb'],d:1},cat:{m:['lb','ub','ab'],d:1},legsw:{m:['hm','qd','gl'],d:1,s:1,t:20},
+  inch:{m:['hm','ch','ab'],d:1},wgs:{m:['hm','qd','gl','ub'],d:1,s:1},lunge:{m:['qd','gl','ab'],d:1},
+  chest:{m:['ch','fd']},cross:{m:['sd'],s:1},tri:{m:['tr','lt'],s:1},bic:{m:['bi','fa','fd'],s:1},wrist:{m:['fa']},child:{m:['lt','lb','ub'],t:40},side:{m:['lt','ab'],s:1},
+  neck:{m:['ub'],s:1},cobra:{m:['ab','ch']},knee:{m:['lb','gl']},twist:{m:['lb','gl','ab'],s:1},fig4:{m:['gl'],s:1},hipf:{m:['qd','ab'],s:1},quad:{m:['qd'],s:1},
+  ham:{m:['hm','lb'],t:40},fly:{m:['qd','gl']},calf:{m:['cf'],s:1},thread:{m:['ub','sd'],s:1}};
+const STR={warm:{l:['armc','hipc','torso','cat','legsw','inch','wgs','lunge'],c:'#FF6B1A'},post:{l:[],c:'#3DDC97'},
+  full:{l:['neck','cross','chest','tri','side','cat','child','cobra','hipf','quad','ham','fig4','calf'],c:'#1EA7FF'},
+  back:{l:['cat','child','knee','twist','hipf','fig4','ham','cobra'],c:'#B78CFF'},hips:{l:['hipf','fig4','fly','quad','ham','wgs'],c:'#FFC23D'},
+  upper:{l:['neck','cross','tri','chest','thread','bic','wrist'],c:'#1EA7FF'},sleep:{l:['child','knee','twist','fly','fig4','side'],c:'#8C9EFF',slow:1}};
+const ST_ICO={warm:'M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7.5z',post:'M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z',full:'M12 3.5a1.8 1.8 0 1 0 0 .01M4 8h16M12 8v6l-4 7M12 14l4 7',
+  back:'M12 3v18M8 6c2 1 6 1 8 0M8 10c2 1 6 1 8 0M8 14c2 1 6 1 8 0M8 18c2 1 6 1 8 0',hips:'M5 6c0 6 3 8 7 8s7-2 7-8M8 14l-2 7M16 14l2 7',upper:'M12 4a2 2 0 1 0 0 .01M5 11c2-2 4-3 7-3s5 1 7 3M12 8v7',sleep:'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'};
+const stIco=(k,cls='')=>`<i class="stic ${cls}" style="--c:${STR[k].c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ST_ICO[k]}"/></svg></i>`;
+let stLog=(ls.get('gym.stretch',[])||[]).filter(x=>x&&x.id&&STR[x.r]).sort((a,b)=>b.t-a.t);
+const saveSt2=()=>{stLog.sort((a,b)=>b.t-a.t);ls.set('gym.stretch',stLog)};
+/* the release routine follows the muscles you trained: today, else the last 3 days */
+function stPostList(){const now=Date.now(),today=hist.filter(w=>dayKey(w.start)===dayKey(now)),src=today.length?today:hist.filter(w=>w.start>now-3*DAY);
+  const load=muscleLoad(src),mus=Object.keys(load).filter(k=>load[k]>0).sort((a,b)=>load[b]-load[a]);
+  if(!mus.length)return{l:['chest','cross','tri','child','hipf','quad','ham','calf'],mus:[]};
+  const pick=[];for(const m of mus)for(const k of Object.keys(STX))if(!STX[k].d&&STX[k].m[0]===m&&!pick.includes(k)&&pick.filter(p=>STX[p].m[0]===m).length<(load[m]>=6?2:1))pick.push(k);
+  for(const m of mus)if(!pick.some(p=>STX[p].m.includes(m))){const k=Object.keys(STX).find(k=>!STX[k].d&&STX[k].m.includes(m));if(k&&!pick.includes(k))pick.push(k)}
+  if(!pick.includes('child'))pick.push('child');return{l:pick.slice(0,9),mus:mus.slice(0,3)}}
+const stList=r=>r==='post'?stPostList().l:STR[r].l;
+function stSteps(r){const steps=[],slow=STR[r].slow;for(const k of stList(r)){const x=STX[k],sec=(x.t||30)+(slow&&!x.d?10:0);
+  if(x.s){steps.push({k,side:1,sec},{k,side:2,sec})}else steps.push({k,sec})}return steps}
+const stDur=r=>stSteps(r).reduce((a,s,i,A)=>a+s.sec+(i?(A[i-1].k===s.k?3:5):5),0);
+const stMin=r=>Math.max(1,Math.round(stDur(r)/60));
+function stBtn(){const today=hist.some(w=>dayKey(w.start)===dayKey(Date.now())),r=today?'post':'warm',P=today?stPostList():null;
+  return `<div class="stcta"><button class="stmain" data-act="stOpen">${stIco(r)}<span><b>${T.stH}</b><small>${today&&P.mus.length?T.stPostFor(P.mus.map(mn).join(', ')):T.stHomeSub}</small></span></button>
+  <button class="stq" data-act="stGo" data-r="${r}" aria-label="${T.stStart}: ${T.stR[r][0]}"><i class="cdplay" aria-hidden="true"></i>${stMin(r)} ${T.cdMin}</button></div>`}
+function openStHub(){const today=hist.some(w=>dayKey(w.start)===dayKey(Date.now())),P=stPostList(),order=today?['post','warm','full','back','hips','upper','sleep']:['warm','post','full','back','hips','upper','sleep'];
+  const wk=stLog.filter(x=>x.t>=weekStart(Date.now())).length;
+  openM(`<div class="row"><h2 class="grow">${T.stH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <p class="sub">${T.stP}${wk?' · '+T.stWk(wk):''}</p>
+  <div class="stlist">${order.map((r,i)=>{const l=stList(r),load={};l.forEach(k=>STX[k].m.forEach((m,j)=>load[m]=Math.max(load[m]||0,j?1:2)));
+    return `<button class="strt${i===0?' feat':''}" data-act="stGo" data-r="${r}" style="--c:${STR[r].c}">${stIco(r)}<span class="stt"><b>${T.stR[r][0]}</b><small>${r==='post'&&P.mus.length?T.stPostFor(P.mus.map(mn).join(', ')):T.stR[r][1]}</small>
+     <em>${stMin(r)} ${T.cdMin} · ${T.stN2(l.length)}</em></span>${heatFig(load,'stf')}</button>`}).join('')}</div>`)}
+let sp=null,spRaf=0,spWl=null;
+function spState(){const s=sp.steps[sp.i];return{s,x:STX[s.k],next:sp.steps[sp.i+1]}}
+function spStart(r){const steps=stSteps(r);sp={r,steps,i:0,ph:'ready',left:5e3,run:true,last:performance.now(),t0:Date.now(),done:0,lastSec:-1};
+  try{if(navigator.wakeLock&&!spWl)navigator.wakeLock.request('screen').then(w=>{spWl=w}).catch(()=>{})}catch{}
+  openSp();spLoop()}
+function spEnd(){cancelAnimationFrame(spRaf);sp=null;try{spWl?.release()}catch{}spWl=null}
+const spTone=(f,d=.12)=>{if(st.tSound!==false){try{ac();tone(f,0,d)}catch{}}};
+function spLoop(){cancelAnimationFrame(spRaf);const tick=now=>{if(!sp)return;if(!mOpen||!$('spr')){spEnd();return}
+  const dt=now-sp.last;sp.last=now;if(sp.run){sp.left-=dt;const sec=Math.ceil(sp.left/1000);
+    if(sec!==sp.lastSec){sp.lastSec=sec;if(sec<=3&&sec>0)spTone(sp.ph==='ready'?660:520,.08)}
+    if(sp.left<=0){if(sp.ph==='ready'){sp.ph='go';sp.left=sp.steps[sp.i].sec*1e3;spTone(990,.2);try{navigator.vibrate?.(30)}catch{}}
+      else{sp.done=Math.max(sp.done,sp.i+1);if(sp.i>=sp.steps.length-1){spFinish();return}const prev=sp.steps[sp.i];sp.i++;sp.ph='ready';sp.left=(sp.steps[sp.i].k===prev.k?3:5)*1e3;spTone(784,.15);try{navigator.vibrate?.([20,60,20])}catch{}}
+      spPaint(true)}}
+  spPaint(false);spRaf=requestAnimationFrame(tick)};spRaf=requestAnimationFrame(tick)}
+function openSp(){const n=sp.steps.length;
+  openM(`<div class="spl" id="spr" style="--c:${STR[sp.r].c}"><div class="row sph"><div class="grow"><p class="eyebrow">${T.stR[sp.r][0]}</p><b id="spn">${sp.i+1}/${n}</b></div><button class="ghost" data-act="spQuit">${T.close}</button></div>
+   <div class="spbar">${sp.steps.map((s,i)=>`<i data-i="${i}"><u></u></i>`).join('')}</div>
+   <div class="spstage"><div class="spfig" id="spfig"></div><div class="spring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="t"/><circle cx="60" cy="60" r="54" class="b" id="sparc" pathLength="100"/></svg><div class="spbreath" aria-hidden="true"></div><b id="spsec" aria-live="off">5</b><span id="spph"></span></div></div>
+   <div class="sptxt"><div class="spname"><h2 id="spname"></h2><em id="spside"></em></div><p id="spcue"></p><p class="spnext" id="spnext"></p></div>
+   <div class="spctl"><button class="icon spb" data-act="spPrev" aria-label="${T.stPrev}"><i class="chv p"></i></button><button class="pri sppp" data-act="spPP" aria-label="${T.cdPause}"><i id="sppi" class="cdpause"></i></button><button class="icon spb" data-act="spNext" aria-label="${T.stNext}"><i class="chv n"></i></button></div>
+   <div class="spquit" role="alertdialog" aria-label="${T.stQuit}"><b>${T.stQuit}</b><p>${T.stQuitP}</p><div class="row"><button class="ghost" id="spqy" data-act="spQuitY">${T.stQuitY}</button><button class="pri" data-act="spQuitN">${T.stKeep}</button></div></div></div>`);
+  spPaint(true)}
+function spPaint(full){if(!sp||!$('spr'))return;const{s,x,next}=spState(),tot=sp.ph==='ready'?(sp.i&&sp.steps[sp.i-1].k===s.k?3:5)*1e3:s.sec*1e3,f=Math.max(0,Math.min(1,sp.left/tot));
+  $('sparc').style.strokeDashoffset=(100-f*100).toFixed(2);$('spsec').textContent=Math.max(0,Math.ceil(sp.left/1000));
+  const bar=document.querySelector(`.spbar [data-i="${sp.i}"] u`);if(bar)bar.style.width=(sp.ph==='go'?(1-f)*100:0).toFixed(1)+'%';
+  if(!full)return;const r=$('spr');r.classList.toggle('sprd',sp.ph==='ready');r.classList.toggle('sppa',!sp.run);r.classList.toggle('spdy',!!x.d);
+  document.querySelectorAll('.spbar i').forEach((b,i)=>{b.classList.toggle('done',i<sp.i);b.classList.toggle('on',i===sp.i);if(i!==sp.i)b.querySelector('u').style.width=i<sp.i?'100%':'0%'});
+  $('spn').textContent=`${sp.i+1}/${sp.steps.length}`;
+  const load={};x.m.forEach((m,j)=>load[m]=j?1:2);$('spfig').innerHTML=heatFig(load,'spf');
+  $('spname').textContent=T.stN[s.k][0];$('spside').textContent=s.side?T.stSide[s.side-1]:'';$('spside').hidden=!s.side;
+  $('spcue').textContent=T.stN[s.k][1];
+  $('spph').textContent=!sp.run?T.cdPaused:sp.ph==='ready'?(sp.i&&sp.steps[sp.i-1].k===s.k?T.stSwitch:T.stReady):x.d?T.stMove:T.stBreathe;
+  $('spnext').innerHTML=next?`${T.stNextUp}: <b>${esc(T.stN[next.k][0])}${next.side?' · '+T.stSide[next.side-1]:''}</b>`:T.stLast;
+  $('sppi').className=sp.run?'cdpause':'cdplay';document.querySelector('.sppp').setAttribute('aria-label',sp.run?T.cdPause:T.cdResume)}
+function spFinish(){const r=sp.r,dur=Date.now()-sp.t0,n=new Set(sp.steps.map(s=>s.k)).size,load={};sp.steps.forEach(s=>STX[s.k].m.forEach(m=>load[m]=(load[m]||0)+1));
+  stLog.push({id:uid(),t:sp.t0,r,dur,n});saveSt2();spEnd();try{navigator.vibrate?.([30,80,30,80,60])}catch{}spTone(1318.5,.5);
+  openM(`<div class="spdone" style="--c:${STR[r].c}"><div class="spok" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
+   <h2>${T.stDone}</h2><p class="sub">${T.stR[r][0]}</p>
+   <div class="sumgrid">${heatFig(load,'big')}<div class="kpis">${kpi(fmtDur(dur),T.kDur)}${kpi(n,T.stCount)}${kpi(stLog.filter(x=>x.t>=weekStart(Date.now())).length,T.stThisWk)}</div></div>
+   <button class="pri wide1" data-act="close">${T.close}</button></div>`);render()}
+function stItem(x){return `<li class="hw stw">${stIco(x.r,'hic')}<div class="hb"><div class="hd"><b>${T.stH} · ${T.stR[x.r][0]}</b><small>${esc(fmtD(x.t))} · ${fmtDur(x.dur)} · ${T.stN2(x.n)}</small></div>
+  <div class="row ha"><button class="ghost sm" data-act="stGo" data-r="${x.r}">${T.cdAgain}</button><span class="sp"></span><button class="x" data-act="stDel" data-id="${esc(x.id)}">${T.del}</button></div></div></li>`}
+function stSection(){const now=Date.now(),L=stLog.filter(x=>x.t>now-30*DAY),cw=weekStart(now);
+  const days=[];for(let i=6;i>=0;i--){const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const k=dayKey(d.getTime());days.push({d,on:stLog.some(x=>dayKey(x.t)===k)})}
+  let streak=0;for(let i=0;;i++){const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const k=dayKey(d.getTime());if(stLog.some(x=>dayKey(x.t)===k))streak++;else if(i)break}
+  const head=`<div class="achh"><h3 id="sth">${T.stH}</h3><button class="pri sm" data-act="stOpen">${T.stNew}</button></div>`;
+  if(!stLog.length)return head+`<button class="stempty" data-act="stOpen">${stIco('post')}<span>${T.stNone}</span></button>`;
+  return head+`<div class="ststat"><div class="stdays">${days.map(x=>`<div class="${x.on?'on':''}"><i></i><span>${x.d.toLocaleDateString(loc(),{weekday:'narrow'})}</span></div>`).join('')}</div>
+   <div class="cdk">${kpi(stLog.filter(x=>x.t>=cw).length,T.stThisWk)}${kpi(streak,T.stStreak)}${kpi(L.length,T.cdSess)}${kpi(L.reduce((a,x)=>a+Math.round(x.dur/6e4),0),T.cdMin)}</div><p class="note">${T.stNote}</p></div>`}
+const ST_ACT={
+  stOpen:()=>openStHub(),
+  stGo:d=>{if(STR[d.r])spStart(d.r)},
+  spPP:()=>{if(!sp)return;sp.run=!sp.run;sp.last=performance.now();spPaint(true)},
+  spNext:()=>{if(!sp)return;if(sp.ph==='ready'){sp.ph='go';sp.left=sp.steps[sp.i].sec*1e3}else if(sp.i<sp.steps.length-1){sp.done=Math.max(sp.done,sp.i+1);sp.i++;sp.ph='ready';sp.left=3e3}else{spFinish();return}sp.lastSec=-1;spPaint(true)},
+  spPrev:()=>{if(!sp)return;if(sp.ph==='go'&&sp.left<sp.steps[sp.i].sec*1e3-3e3){sp.left=sp.steps[sp.i].sec*1e3}else if(sp.i>0){sp.i--;sp.ph='ready';sp.left=3e3}else{sp.ph='ready';sp.left=5e3}sp.lastSec=-1;spPaint(true)},
+  spQuit:()=>{if(!sp){closeM();return}if(sp.i===0&&sp.ph==='ready'){spEnd();closeM();render();return}sp.run=false;spPaint(true);$('spr').classList.add('quit');$('spqy').focus()},
+  spQuitY:()=>{spEnd();closeM();render()},
+  spQuitN:()=>{if(!sp)return;$('spr').classList.remove('quit');sp.run=true;sp.last=performance.now();spPaint(true)},
+  stDel:d=>{const x=stLog.find(y=>y.id===d.id);if(!x)return;stLog=stLog.filter(y=>y!==x);saveSt2();render();toast(T.stDeleted,()=>{stLog.push(x);saveSt2();render()})}};
+function cleanSt(a){return(Array.isArray(a)?a:[]).slice(0,5000).map(x=>x&&x.id&&STR[x.r]&&isNum(+x.t,0,Date.now()+DAY)&&isNum(+x.dur,0,36e5)?{id:String(x.id).slice(0,40),t:+x.t,r:x.r,dur:+x.dur,n:isNum(+x.n,1,40)?+x.n:1}:null).filter(Boolean)}
+
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
-const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio});
+const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio,stretch:stLog});
 const isNum=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b;
 function cleanSettings(o){const out={};if(!o||typeof o!=='object')return out;
   if(RESTS.includes(o.rest))out.rest=o.rest;if([20,15,10].includes(o.bar))out.bar=o.bar;
@@ -1002,7 +1103,7 @@ function cleanProg(p){if(!p||typeof p!=='object'||!isNum(p.lvl,0,2)||!isNum(p.go
   const ex=new Set(ALL_EX()),item=x=>x&&ex.has(x.n)&&RECH[x.k]&&isNum(x.s,1,10)&&/^\d{1,2}(-\d{1,2})?$/.test(String(x.r))&&isNum(x.rest,15,600)?{n:x.n,k:x.k,c:x.c?1:0,s:x.s,r:String(x.r),rest:x.rest}:null;
   const days=p.days.slice(0,7).map(d=>d&&isNum(d.dow,0,6)&&TPL[d.t]&&Array.isArray(d.A)&&Array.isArray(d.B)?{dow:d.dow,t:d.t,A:d.A.slice(0,12).map(item).filter(Boolean),B:d.B.slice(0,12).map(item).filter(Boolean)}:null).filter(d=>d&&d.A.length&&d.B.length);
   return days.length?{lvl:p.lvl,goal:p.goal,split:p.split,days,created:isNum(p.created,0,Date.now()+DAY)?p.created:Date.now()}:null}
-function restoreExtra(o){let n=0;{const add=cleanCd(o.cardio).filter(x=>!cardio.some(y=>y.id===x.id));if(add.length){cardio.push(...add);saveCd();n++}}if(Array.isArray(o.meas)){const add=o.meas.slice(0,2000).map(x=>{if(!x||!x.id||!isNum(+x.t,0,Date.now()+DAY)||!x.v||typeof x.v!=='object')return null;const v={};for(const k of MSK){const c=+x.v[k];if(isNum(c,MSR[k][0],MSR[k][1]))v[k]=Math.round(c*10)/10}return Object.keys(v).length?{id:String(x.id).slice(0,40),t:+x.t,v}:null}).filter(x=>x&&!ms.some(m=>m.id===x.id));if(add.length){ms.push(...add);saveMs();n++}}const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
+function restoreExtra(o){let n=0;{const add=cleanSt(o.stretch).filter(x=>!stLog.some(y=>y.id===x.id));if(add.length){stLog.push(...add);saveSt2();n++}}{const add=cleanCd(o.cardio).filter(x=>!cardio.some(y=>y.id===x.id));if(add.length){cardio.push(...add);saveCd();n++}}if(Array.isArray(o.meas)){const add=o.meas.slice(0,2000).map(x=>{if(!x||!x.id||!isNum(+x.t,0,Date.now()+DAY)||!x.v||typeof x.v!=='object')return null;const v={};for(const k of MSK){const c=+x.v[k];if(isNum(c,MSR[k][0],MSR[k][1]))v[k]=Math.round(c*10)/10}return Object.keys(v).length?{id:String(x.id).slice(0,40),t:+x.t,v}:null}).filter(x=>x&&!ms.some(m=>m.id===x.id));if(add.length){ms.push(...add);saveMs();n++}}const c=cleanSettings(o.settings);if(Object.keys(c).length){Object.assign(st,c);saveSt();n++}
   const pg=cleanProg(o.program);if(pg&&o.program.dl===false)pg.dl=false;if(pg){prog=pg;saveProg();n++}
   if(LANGS.some(l=>l.k===o.lang)&&o.lang!==lang){lang=o.lang;ls.set('gym.lang',lang);applyLang()}
   return n}
@@ -1115,6 +1216,7 @@ async function finishNow(){
   <div class="sumgrid">${heatFig(muscleLoad([w]),'big')}<div><div class="kpis">${kpi(fmtDur(w.end-w.start),T.kDur)}${kpi(nSets(w),T.kSets)}${kpi(num(vol(w),0),T.kVol+' ('+T.kg+')')}</div>
   ${fresh.length?`<div class="newach">${confetti()}<h3>${T.achNew}</h3><div class="nag">${fresh.map(([a,l],i)=>`<button class="na" data-act="ach" data-k="${a.k}" style="--d:${i*120}ms">${medal(a,l,'pop')}<b>${T.achN[a.k]}</b><span style="color:${TIER[l-1]}">${T.achTiers[l-1]}</span></button>`).join('')}</div></div>`:''}
   ${prs.length?`<h3>${T.newPRs}</h3><ul class="prs">${prs.map(p=>`<li><b>${esc(nm(p.n))}</b><span>${p.k}: <strong>${num(p.v)} ${T.kg}</strong> (${T.before} ${num(p.a)})</span></li>`).join('')}</ul>`:''}</div></div>
+  <button class="stsug" data-act="stGo" data-r="post">${stIco('post')}<span><b>${T.stSug}</b><small>${T.stSugP(stMin('post'))}</small></span><i class="cdplay" aria-hidden="true"></i></button>
   <div class="row"><button class="ghost" data-act="saveRt" data-id="${esc(w.id)}">${T.saveAsRoutine}</button><span class="sp"></span><button class="pri" data-act="close">${T.close}</button></div>`);
 }
 
@@ -1123,6 +1225,7 @@ const ACT={
   setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
   settings:openSettings,
   ...CD_ACT,
+  ...ST_ACT,
   nav:()=>navOn?navClose():navOpen(),navClose:()=>navClose(),navGo:d=>navGo(d.go),
   close:()=>{closeM();render()},
   askY:()=>{const f=askFn;askFn=null;closeM();f?.()},
