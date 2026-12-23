@@ -21,9 +21,10 @@ function load3(){
 const GRIP={bench:{gw:.34,ew:.5},incline:{gw:.32,ew:.48},decline:{gw:.34,ew:.5},pullup:{gw:.42,ew:.62,cam:[-115,8]},pulldown:{gw:.42,ew:.62,cam:[-112,12]},
   row:{gw:.27,ew:.4},deadlift:{gw:.24,ew:.3},rdl:{gw:.24,ew:.3},squat:{gw:.4,ew:.55},hack:{gw:.3},ohp:{gw:.27,ew:.42},mpress:{gw:.3,ew:.5},
   curl:{gw:.2,ew:.22},skull:{gw:.13,ew:.2},crow:{gw:.07,ew:.25},pushdown:{gw:.1,ew:.22},cablecurl:{gw:.17,ew:.22},preacher:{gw:.17,ew:.24},
-  facepull:{gw:[.12,.3],ew:.55},pushup:{gw:.3,ew:.45},hipthrust:{gw:.36,ew:.45},dips:{gw:.27,ew:.3},tdips:{gw:.27,ew:.3},legraise:{gw:.36,ew:.5},abwheel:{gw:.18,ew:.25}};
+  facepull:{gw:[.12,.3],ew:.55},pushup:{gw:.3,ew:.45},hipthrust:{gw:.36,ew:.45},dips:{gw:.27,ew:.3},tdips:{gw:.27,ew:.3},legraise:{gw:.36,ew:.5},abwheel:{gw:.18,ew:.25},
+  goblet:{gw:.07,ew:.2},ohext:{gw:.06,ew:.14},pullover:{gw:.06,ew:.22}};
 const X3={
-  goblet:{one:'up'},pushup:{flat:1},
+  goblet:{one:'up',chest:1},pushup:{flat:1},
   crow:{cam:[-28,12],pat:{an:[[150,123]],A:{hip:[64,103],t:24,hand:[119,90],foot:[129,119],kb:-1,ft:15,seated:1},B:{hip:[64,103],t:-4,hand:[84,95],foot:[129,119],kb:-1,ft:15,eb:1,seated:1}}},pullover:{one:'lat'},backext:{flat:1,cam:[-30,12],pat:{A:{hip:[104,96],t:118,ar:[30,150],foot:[54,142],ft:150}}},
   facepull:{cam:[20,10]},hipthrust:{cam:[-25,14]},curl:{pr:.13},cablecurl:{cam:[20,10]},preacher:{pr:.11},pushdown:{cam:[20,10]},ohext:{one:'up'},skull:{pr:.11},
   plank:{flat:1},sideplank:{v3:'side',flat:1},ccrunch:{cam:[20,12]},twist:{v3:'twist',one:'lat'},crunch:{flat:.4,cam:[20,16]},bicycle:{flat:.4,cam:[24,22]},climber:{flat:1},
@@ -39,12 +40,18 @@ for(const k in GRIP)X3[k]={...GRIP[k],...X3[k],cam:X3[k]?.cam??GRIP[k].cam};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const sideP=(p,z)=>V((p[0]-100)*K3,(151-p[1])*K3,z);
 const frontP=(p,d=0)=>V(d,(151-p[1])*K3,(p[0]-100)*K3);
-function ik3(S,W,l1,l2,pole){
+function ik3(S,W,l1,l2,pole,bias){
   const d=W.clone().sub(S);let L=d.length();const m=l1+l2-.002;if(L>m){d.multiplyScalar(m/L);L=m}
-  const dn=d.clone().normalize();let pn=pole.clone().sub(dn.clone().multiplyScalar(pole.dot(dn)));
+  const dn=d.clone().normalize();
+  /* bend direction: the pole's part across the limb, plus a small fixed bias so a nearly straight limb
+     keeps a steady bend plane instead of flipping */
+  let pn=pole.clone().sub(dn.clone().multiplyScalar(pole.dot(dn)));
+  if(bias){const b=bias.clone().sub(dn.clone().multiplyScalar(bias.dot(dn)));pn.add(b.multiplyScalar(.06))}
   if(pn.lengthSq()<1e-8)pn=Math.abs(dn.y)<.9?V(0,1,0).cross(dn):V(1,0,0).cross(dn);pn.normalize();
   const a=Math.acos(Math.max(-1,Math.min(1,(l1*l1+L*L-l2*l2)/(2*l1*L))));
-  return[S.clone().add(dn.clone().multiplyScalar(l1*Math.cos(a))).add(pn.multiplyScalar(l1*Math.sin(a))),S.clone().add(d)];
+  /* side: across the upper bone, toward the lower bone (defined even when the limb is straight) */
+  const side=dn.clone().multiplyScalar(Math.sin(a)).sub(pn.clone().multiplyScalar(Math.cos(a)));
+  return[S.clone().add(dn.clone().multiplyScalar(l1*Math.cos(a))).add(pn.multiplyScalar(l1*Math.sin(a))),S.clone().add(d),side];
 }
 
 /* The 2D rig has a long torso and short legs; for the 3D model the hips move 9px toward the shoulders and the
@@ -96,6 +103,10 @@ function pose3(n,ph){
     o.knR=sideP(j.K,zl);o.anR=sideP(j.A,zl);o.toR=sideP(j.T,zl);
     o.knL=sideP(j.K2,-zl);o.anL=sideP(j.A2,-zl);o.toL=sideP(j.T2,-zl);
     if(pat.an)o.an=pat.an.map(a=>sideP(a,0));
+    if(x.chest){/* one weight held at the chest: hands under the chin, elbows down in front of the ribs */
+      const u=o.neckB.clone().sub(o.pel).normalize(),f=V(u.y,-u.x,0);
+      for(const[k,z]of[['R',1],['L',-1]]){o['wr'+k]=o.neckB.clone().add(f.clone().multiplyScalar(.2)).add(u.clone().multiplyScalar(-.1)).add(V(0,0,.045*z));
+        o['el'+k]=o.neckB.clone().add(f.clone().multiplyScalar(.13)).add(u.clone().multiplyScalar(-.34)).add(V(0,0,.14*z))}}
     if(x.back)for(const k in o)if(o[k]?.isVector3)o[k].z=-o[k].z;
     return o;
   }
@@ -380,16 +391,18 @@ function apply3(o){
   /* arms (model right = pose R): elbow bends toward the front of the upper arm */
   for(const[s,k]of[['Right','R'],['Left','L']]){
     const S=bwp(B[s+'Arm']),W=o['wr'+k];
-    const[E,W2]=ik3(S,W,F.L.ua,F.L.fa,o['el'+k].clone().sub(S));
-    aimFrame(B[s+'Arm'],B[s+'ForeArm'],E,toW(V(0,0,1)),W2.clone().sub(E));
+    /* elbows rest pointing back, a little out and down */
+    const zs=k==='R'?1:-1,eb=o.fwdB.clone().multiplyScalar(-1).add(o.latB.clone().multiplyScalar(.5*zs)).add(o.upB.clone().multiplyScalar(-.3));
+    const[E,W2,sd]=ik3(S,W,F.L.ua,F.L.fa,o['el'+k].clone().sub(S),eb);
+    aimFrame(B[s+'Arm'],B[s+'ForeArm'],E,toW(V(0,0,1)),sd);
     aimSwing(B[s+'ForeArm'],B[s+'Hand'],W2);
     if(o.x.sup){const ax=W2.clone().sub(E).normalize();setWorldQ(B[s+'ForeArm'],new THREE.Quaternion().setFromAxisAngle(ax,o.x.sup*(k==='R'?1:-1)).multiply(B[s+'ForeArm'].getWorldQuaternion(new THREE.Quaternion())))}
   }
   /* legs: knee bends toward the back of the thigh */
   for(const[s,k]of[['Right','R'],['Left','L']]){
     const H=bwp(B[s+'UpLeg']),A=o['an'+k].clone();A.y=Math.max(A.y,.075);
-    const[K,A2]=ik3(H,A,F.L.th,F.L.sh,o['kn'+k].clone().sub(H));
-    aimFrame(B[s+'UpLeg'],B[s+'Leg'],K,toW(V(0,0,-1)),A2.clone().sub(K));
+    const[K,A2,sd]=ik3(H,A,F.L.th,F.L.sh,o['kn'+k].clone().sub(H),o.fwdB);
+    aimFrame(B[s+'UpLeg'],B[s+'Leg'],K,toW(V(0,0,-1)),sd);
     aimSwing(B[s+'Leg'],B[s+'Foot'],A2);
     const fd=o['to'+k].clone().sub(o['an'+k]).normalize(),want=V(F.footRest.z,F.footRest.y,0).normalize().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(1,0,0),fd));
     aimSwing(B[s+'Foot'],B[s+'ToeBase'],bwp(B[s+'Foot']).add(want));
