@@ -29,6 +29,7 @@ const vol=w=>w.ex.reduce((a,e)=>a+doneSets(e).reduce((b,s)=>b+(+s.w||0)*(+s.r||0
 const nSets=w=>w.ex.reduce((a,e)=>a+doneSets(e).length,0);
 const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());return d.getTime()};
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
+const keyT=k=>{const[y,m,d]=String(k).split('-').map(Number);const t=new Date(y,m,d,12).getTime();return isFinite(t)?t:Date.now()};
 const kpi=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
 
 /* ---------- state ---------- */
@@ -1700,7 +1701,7 @@ function viewMe(){const n=hist.length,stk=streak(),kg=pKg(),P=prof||{};
   if(!profOk())return h+`<section class="pfsetup"><div><span class="eyebrow2">${T.nuH}</span><h3>${T.meSetH}</h3><p>${T.meSetP}</p></div><button class="pri" data-act="profEdit">${T.meSetBtn}</button></section>${meLinks()}`;
   const t=nTarget(),E=dayEntries(fDay),S=sumMac(E),isToday=fDay===dayKey(Date.now()),W=t.W,left=t.k-Math.round(S.k);
   h+=`<div class="seg goalseg" role="group" aria-label="${T.goalH}">${['cut','keep','bulk'].map(g=>`<button data-act="profGoal" data-v="${g}" aria-pressed="${P.goal===g}"><b>${T.goal3[g]}</b></button>`).join('')}</div>
-  <section class="nuday"><div class="nudn"><button class="icon" data-act="fDay" data-v="-1" aria-label="${T.prevDay}">‹</button><b>${isToday?T.todayW:esc(fmtD(new Date(fDay+'T12:00').getTime()))}</b><button class="icon" data-act="fDay" data-v="1" aria-label="${T.nextDay}" ${isToday?'disabled':''}>›</button></div>
+  <section class="nuday"><div class="nudn"><button class="icon" data-act="fDay" data-v="-1" aria-label="${T.prevDay}">‹</button><button class="nucal" data-act="fCal" aria-label="${T.calOpen}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><b>${isToday?T.todayW:esc(fmtD(keyT(fDay)))}</b></button><button class="icon" data-act="fDay" data-v="1" aria-label="${T.nextDay}" ${isToday?'disabled':''}>›</button></div>
    <div class="nutop"><div class="kwrap">${kcalRing(S.k,t.k)}<div class="kin"><b><bdi>${Math.round(S.k)}</bdi></b><span>${T.kcalOf(t.k)}</span></div></div>
     <div class="nuside"><p class="kleft ${left<0?'over':''}">${left>=0?T.kLeft(left):T.kOver(-left)}</p>
      ${t.tr?`<p class="trb"><i aria-hidden="true"></i>${T.trDay(t.tr)}</p>`:`<p class="trb rest">${T.restDayN}</p>`}
@@ -1754,6 +1755,18 @@ function amtSheet(){const r=FD(fAm.f),U=fUnits(r),u=U.find(x=>x.u===fAm.u),g=u?f
   <div class="row">${fAm.id?`<button class="ghost danger" data-act="amDel">${T.del}</button>`:''}<button class="pri grow" data-act="amSave">${fAm.id?T.save:T.fAddBtn}</button></div>`)}
 const amMac=(m,g)=>`<div><b><bdi>${Math.round(m.k)}</bdi></b><span>${T.kcal}</span></div><div><b><bdi>${num(m.p,1)}</bdi></b><span>${T.mProt}</span></div><div><b><bdi>${num(m.c,1)}</bdi></b><span>${T.mCarb}</span></div><div><b><bdi>${num(m.f,1)}</bdi></b><span>${T.mFat}</span></div><small>${num(g,0)} ${T.g}</small>`;
 const amG=()=>{const u=fUnits(FD(fAm.f)).find(x=>x.u===fAm.u);return Math.round((u?fAm.q*u.g:fAm.q)*10)/10};
+let fCalM=null;
+function openFCal(){const y=fCalM.getFullYear(),m=fCalM.getMonth(),first=lang==='ru'?1:0,lead=(new Date(y,m,1).getDay()-first+7)%7,n=new Date(y,m+1,0).getDate(),
+  now=new Date(),todayK=dayKey(now),wk=new Set(hist.map(w=>dayKey(w.start))),canNext=y<now.getFullYear()||(y===now.getFullYear()&&m<now.getMonth());
+  const cells=[];for(let i=0;i<lead;i++)cells.push('<span></span>');
+  for(let d=1;d<=n;d++){const t=new Date(y,m,d,12).getTime(),k=dayKey(t),fut=t>now.getTime()+DAY/2&&k!==todayK,has=(food[k]||[]).length,kc=has?Math.round(sumMac(dayEntries(k)).k):0;
+    cells.push(`<button data-act="fCalPick" data-k="${k}" ${fut?'disabled':''} class="${k===fDay?'sel':''} ${k===todayK?'tdy':''} ${wk.has(k)?'wk':''}" aria-label="${esc(fmtD(t))}${has?` · ${kc} ${T.kcal}`:''}" aria-pressed="${k===fDay}"><b>${d}</b>${has?'<i></i>':''}</button>`)}
+  openM(`<div class="row"><h2 class="grow">${T.calH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <div class="fcal"><div class="fcalh"><button class="icon" data-act="fCalM" data-v="-1" aria-label="${T.calPrev}">‹</button><b>${esc(new Date(y,m,15).toLocaleDateString(loc(),{month:'long',year:'numeric'}))}</b><button class="icon" data-act="fCalM" data-v="1" aria-label="${T.calNext}" ${canNext?'':'disabled'}>›</button></div>
+  <div class="fcalw">${[0,1,2,3,4,5,6].map(i=>`<span>${esc(dayName((i+first)%7).replace(/^יום\s*/,''))}</span>`).join('')}</div>
+  <div class="fcalg">${cells.join('')}</div>
+  <div class="fcall"><span><i class="lf"></i>${T.calFood}</span><span><i class="lw"></i>${T.calWk}</span></div></div>
+  <button class="ghost wide1" data-act="fCalToday">${T.calToday}</button>`)}
 function openMenu(){const M=menuGen(fDay);if(!M)return openProf();
   openM(`<div class="row"><h2 class="grow">${T.menuH}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.menuP(T.goal3[prof.goal||'keep'],M.t.k)}</p>
   <div class="mtot"><span><b><bdi>${Math.round(M.tot.k)}</bdi></b> ${T.kcal}</span><span>${T.mProt} <b><bdi>${Math.round(M.tot.p)}</bdi></b>${T.g}</span><span>${T.mCarb} <b><bdi>${Math.round(M.tot.c)}</bdi></b>${T.g}</span><span>${T.mFat} <b><bdi>${Math.round(M.tot.f)}</bdi></b>${T.g}</span></div>
@@ -1777,7 +1790,11 @@ const ME_ACT={
     if(Math.abs((bw[0]?.kg||0)-prof.w)>.05){const today=bw.find(x=>dayKey(x.t)===dayKey(Date.now()));put('b',{id:today?.id||uid(),t:Date.now(),kg:prof.w}).then(render)}
     closeM();render();toast(T.pfSaved)},
   profGoal:d=>{if(!prof)return;prof.goal=d.v;saveProf();renderKeep();toast(T.goalSet(T.goal3[d.v]))},
-  fDay:d=>{const t=new Date(fDay+'T12:00').getTime()+(+d.v)*DAY;if(t>Date.now()+DAY/2)return;fDay=dayKey(t);render()},
+  fDay:d=>{const t=keyT(fDay)+(+d.v)*DAY;if(t>Date.now()+DAY/2)return;fDay=dayKey(t);render()},
+  fCal:()=>{fCalM=new Date(keyT(fDay));fCalM.setDate(1);openFCal()},
+  fCalM:d=>{fCalM.setMonth(fCalM.getMonth()+(+d.v));openFCal()},
+  fCalPick:d=>{fDay=d.k;closeM();render()},
+  fCalToday:()=>{fDay=dayKey(Date.now());closeM();render()},
   nuWhy:()=>{const t=nTarget();openM(`<div class="row"><h2 class="grow">${T.nuWhyH}</h2><button class="ghost" data-act="close">${T.close}</button></div><ol class="nuwl">${T.nuWhyL(t,prof,pKg()).map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">${T.nuNote}</p>`)},
   fAdd:d=>openFood(d.m),
   fCat:d=>{fCtx.cat=fCtx.cat===d.c?'':d.c;$('fres').innerHTML=fRes()},

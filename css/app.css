@@ -1915,3 +1915,23 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 .pgtpick{margin-top:14px;padding:12px;border-radius:16px;background:rgb(255 107 26/.07);box-shadow:inset 0 0 0 1px rgb(255 107 26/.25);animation:fxin .3s var(--spring) both}
 .pgtpick .fl{margin-top:0}
 .pgtpick .chips small{font-weight:500;opacity:.75}
+/* v56: nutrition calendar */
+.nucal{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:var(--pill);background:rgb(255 255 255/.06);box-shadow:inset 0 0 0 1px var(--gedge);color:var(--ink);font:inherit}
+.nucal svg{width:18px;height:18px;fill:none;stroke:var(--acc-ink);stroke-width:1.8;stroke-linecap:round;flex:none}
+.nucal b{font-size:16px}
+.fcal{display:grid;gap:10px;margin-top:6px}
+.fcalh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fcalh b{font-size:17px;text-transform:capitalize}
+.fcalw,.fcalg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.fcalw span{font-size:12px;color:var(--mute);font-weight:600}
+.fcalg button{position:relative;aspect-ratio:1;min-height:0;padding:0;border-radius:14px;background:rgb(255 255 255/.04);color:var(--ink);display:grid;place-items:center;font-weight:600;font-size:15px}
+.fcalg button:disabled{opacity:.28;background:none}
+.fcalg button.wk{box-shadow:inset 0 0 0 1.5px var(--cyan)}
+.fcalg button.tdy b{color:var(--acc-ink)}
+.fcalg button.sel{background:var(--volt);color:#0A0A0C;box-shadow:0 0 18px -4px rgb(255 107 26/.6)}
+.fcalg button.sel b{color:#0A0A0C}
+.fcalg button i{position:absolute;bottom:6px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--acc-ink)}
+.fcalg button.sel i{background:#0A0A0C}
+.fcall{display:flex;gap:16px;justify-content:center;font-size:12.5px;color:var(--mute)}
+.fcall i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;vertical-align:0}
+.fcall .lf{background:var(--acc-ink)}.fcall .lw{box-shadow:inset 0 0 0 1.5px var(--cyan)}
