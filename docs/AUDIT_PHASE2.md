@@ -7,7 +7,7 @@ Date: 2026-12-23 · Branch: `develop` · Production (`main`) untouched at `a8ef1
 | Production baseline checkpoint | branch `checkpoint/v73-baseline` → `a8ef147` (verified on GitHub) |
 | Phase 2 start checkpoint (approved Phase 1 state) | branch `checkpoint/phase2-start` → `98261ad` (verified on GitHub) |
 | Phase 2 fixes commit | `6fbaad0` |
-| Phase 2 end checkpoint | branch `checkpoint/phase2-end` → the final Phase 2 commit, which adds these reports (recorded in `DEVELOPMENT_PROGRESS.md`) |
+| Phase 2 end checkpoint | branch `checkpoint/phase2-end` → `c9cd306` (fixes + these reports) |
 | New service-worker version | `gym-v74` (only on `develop`; not deployed) |
 
 No Git history was rewritten. No Firebase setting, authentication, security rule, data structure or storage key
