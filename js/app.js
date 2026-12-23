@@ -407,8 +407,12 @@ const chartRO=new ResizeObserver(()=>{paintChart();paintBw()});
 function render(){
   T=TX[lang];derive();
   for(const b of document.querySelectorAll('nav [data-t]'))b.setAttribute('aria-selected',String(b.dataset.t===(tab==='hist'?'now':tab)));
+  const hs={},V=$('view'),hk=e=>{const c=e.className,f=c.split(' ')[0];return c+'|'+[...V.getElementsByClassName(f)].indexOf(e)};
+  for(const e of V.querySelectorAll('*'))if(e.scrollLeft&&typeof e.className==='string'&&e.className)hs[hk(e)]=e.scrollLeft;
+  const sameTab=render.lt===tab;render.lt=tab;
   $('view').innerHTML=tab==='now'?(cur?viewWorkout():viewStart()):tab==='lib'?viewLib():tab==='pg'?viewPlan():tab==='me'?viewMe():tab==='hist'?viewHist():viewStats();
   for(const id of ['chart','bwchart']){const c=$(id);if(c)chartRO.observe(c)}
+  if(sameTab)for(const k in hs){const j=k.lastIndexOf('|'),c=k.slice(0,j),e=V.getElementsByClassName(c.split(' ')[0])[+k.slice(j+1)];if(e&&e.className===c)e.scrollLeft=hs[k]}
   cdSync();phHydrate();
 }
 function renderKeep(focusId){const a=focusId||document.activeElement?.id;render();if(a&&$(a))$(a).focus({preventScroll:true})}
