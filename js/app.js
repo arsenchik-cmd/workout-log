@@ -318,9 +318,11 @@ function viewLib(){
 }
 const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'||g.k==='easy'?' up':g.k==='hold'?' hold':g.k==='deload'?' dl':''}"><small>${T.sugL.replace(/[:：]\s*$/,'')}</small><b><bdi dir="ltr">${g.w?esc(wS(g.w))+' × ':''}${esc(g.r)}</bdi></b><em>${T['sug_'+g.k]}</em></span>`:''};
 function exCard(e,i){
+  /* body-weight exercises the lifter logged with body weight before start that way again */
+  if(e.bw===undefined&&st.bwEx?.[e.name]&&pKg()){e.bw=true;const k=String(pKg());e.sets.forEach(s=>{if(!s.done&&!s.wu&&s.w==='')s.w=k});saveCur()}
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
-  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}<button class="add dlink vbb" data-act="spot" data-i="${i}"><i class="spic" aria-hidden="true"></i>${T.spBtn}</button>${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
+  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)==='bw'?`<button class="add dlink bwb${e.bw?' bwon':''}" data-act="bwFill" data-i="${i}" aria-pressed="${!!e.bw}"><i class="bwic" aria-hidden="true"></i>${T.bwUse}${pKg()?` · <bdi>${nW(pKg())}</bdi> ${T.kg}`:''}</button>`:''}<button class="add dlink vbb" data-act="spot" data-i="${i}"><i class="spic" aria-hidden="true"></i>${T.spBtn}</button>${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
   <div class="exact"><button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button><button class="icon exdel" data-act="rmEx" data-i="${i}" aria-label="${T.removeEx}"><i aria-hidden="true"></i></button></div></div>
   ${p||suggest(e.name)?`<div class="exmeta">${p?`<span class="prev"><small>${T.prevL.replace(/[:：]\s*$/,'')}</small><bdi dir="ltr">${p.map(sx).join(' · ')}</bdi></span>`:''}${sugLine(e.name)}</div>`:''}
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
@@ -2185,7 +2187,7 @@ const ACT={
   dlStart:()=>{st.dlW=weekStart(Date.now());delete st.dlOff;saveSt();render();toast(T.dlStarted)},
   dlLater:()=>{st.dlSnz=Date.now()+7*DAY;saveSt();render();toast(T.dlSnoozed)},
   dlEnd:()=>{const cw=weekStart(Date.now());if(st.dlW===cw)delete st.dlW;else st.dlOff=cw;saveSt();render();toast(T.dlEnded)},
-  addSet:d=>{const e=cur.ex[d.i];e.sets.push({w:'',r:'',done:false});saveCur();renderKeep(`w-${d.i}-${e.sets.length-1}`)},
+  addSet:d=>{const e=cur.ex[d.i];e.sets.push({w:e.bw&&pKg()?String(pKg()):'',r:'',done:false});saveCur();renderKeep(`w-${d.i}-${e.sets.length-1}`)},
   rmSet:d=>{const i=+d.i,j=+d.j,s=cur.ex[i].sets.splice(j,1)[0];saveCur();render();toast(T.setDeleted,()=>{if(cur?.ex[i]){cur.ex[i].sets.splice(j,0,s);saveCur();render()}})},
   exMenu:d=>{const i=+d.i,e=cur.ex[i];openM(`<h2>${esc(nm(e.name))}</h2>${musTxt(e.name)}
     <label class="fl" for="exNote">${T.note}</label><textarea id="exNote" data-in="exNote" data-i="${i}" rows="2">${esc(e.note||'')}</textarea>
@@ -2193,6 +2195,10 @@ const ACT={
     <div class="mlist">${EQ(e.name)!=='bw'?`<button data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}<button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="rm" data-n="${esc(e.name)}">${T.rmH}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
     <button class="pri" data-act="close">${T.doneBtn}</button>`)},
   mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];ssNorm();saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
+  /* fill the open sets with the body weight from the profile / last weigh-in; tap again to clear */
+  bwFill:d=>{const e=cur?.ex[d.i];if(!e)return;const kg=pKg();if(!kg){toast(T.bwNeed);openProf();return}
+    e.bw=!e.bw;for(const s of e.sets){if(s.done||s.wu)continue;if(e.bw){if(s.w==='')s.w=String(kg)}else if(Math.abs(+s.w-kg)<.01)s.w=''}
+    st.bwEx={...(st.bwEx||{}),[e.name]:e.bw};if(!e.bw)delete st.bwEx[e.name];saveSt();saveCur();renderKeep();vib(8)},
   rmEx:d=>{const i=+d.i,e=cur.ex.splice(i,1)[0];ssNorm();saveCur();closeM();render();toast(T.exDeleted,()=>{if(cur){cur.ex.splice(i,0,e);saveCur();render()}})},
   plates:d=>openPlates(wS(d.w||'')),
   demo:d=>openDemo(d.n),
