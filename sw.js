@@ -1,8 +1,8 @@
 /* Offline support: app files are cached on install; bump VERSION on every release so phones pick up the update. */
-const VERSION='gym-v66';
+const VERSION='gym-v67';
 const SHELL=['./','index.html','css/app.css','js/data.js','js/food.js','js/body.js','js/i18n.js','js/i18n-ru.js','js/anim.js','js/anim3d.js','js/three.min.js','js/three-extras.js','models/body.glb','js/fb-config.js','js/vendor/firebase-app-compat.js','js/vendor/firebase-auth-compat.js','js/app.js','js/pwa.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/mark.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION&&!k.startsWith('gym-mp-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const req=e.request;if(req.method!=='GET')return;
   const url=new URL(req.url);
@@ -10,6 +10,9 @@ self.addEventListener('fetch',e=>{
   if(/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
     e.respondWith(caches.open(VERSION+'-fonts').then(async c=>{const hit=await c.match(req);if(hit)return hit;const res=await fetch(req);c.put(req,res.clone());return res}));return}
   if(url.origin!==location.origin)return;
+  /* Camera spotter engine (~20 MB): cache-first in its own cache that survives app updates, fetched only when the spotter is first used. */
+  if(url.pathname.includes('/js/vendor/mp/')){
+    e.respondWith(caches.open('gym-mp-1.5.0').then(async c=>{const hit=await c.match(req);if(hit)return hit;const res=await fetch(req);if(res.ok)c.put(req,res.clone());return res}));return}
   /* App files: network first (fresh when online), cache when offline. */
   e.respondWith(fetch(req).then(res=>{if(res.ok){const copy=res.clone();caches.open(VERSION).then(c=>c.put(req,copy))}return res})
     .catch(()=>caches.match(req,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));

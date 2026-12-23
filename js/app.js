@@ -301,7 +301,7 @@ const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'||g.k
 function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
-  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
+  <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}<button class="add dlink vbb" data-act="spot" data-i="${i}"><i class="spic" aria-hidden="true"></i>${T.spBtn}</button>${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
   <button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button></div>
   ${p||suggest(e.name)?`<div class="exmeta">${p?`<span class="prev"><small>${T.prevL.replace(/[:：]\s*$/,'')}</small><bdi dir="ltr">${p.map(sx).join(' · ')}</bdi></span>`:''}${sugLine(e.name)}</div>`:''}
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
@@ -491,6 +491,7 @@ function navPop(k){if(!navOK)return;const i=navStack.lastIndexOf(k);if(i<0)retur
 addEventListener('popstate',()=>{if(navSkip){navSkip--;if(!navSkip&&navQ.length){for(const q of navQ)history.pushState({tork:q},'');navQ=[]}return}const k=navStack.pop();
   if(k==='n'&&navOn){navClose(true);return}
   if(k==='c'&&cam.on){camClose(true);return}
+  if(k==='s'&&spot.on){spotClose(true);return}
   if(k==='m'&&mOpen){closeM(true);render()}else if(k==='g'&&gmOn){if(tBigOn)tBig(false);gmClose(true)}});
 /* ---------- modal, confirm, toast ---------- */
 let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
@@ -1287,6 +1288,116 @@ async function phCard(bId,xId){const [b,x]=[phs.find(p=>p.id===bId),phs.find(p=>
 async function phShareBlob(blob,name){const file=new File([blob],name,{type:blob.type});
   try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'HYPERIONX'});return}}catch(e){if(e?.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+/* ---------- camera spotter (beta): counts reps and measures rep speed with on-device pose tracking.
+   Nothing leaves the phone: the model and engine are served from this app and run in the browser. ---------- */
+const SPOT_DIR='js/vendor/mp/';
+let spot={on:false,i:-1,face:'user',stream:null,raf:0,lt:-1,err:'',ready:false,st:null};
+let spotLm=null,spotLoading=null,spotMk=null,spotDel='',spotMs=[];
+const vbAbs=p=>new URL(SPOT_DIR+p,location.href).href;
+/* lazily load the engine once per app session; GPU first, CPU if the GPU path is not available */
+function spotLoad(){if(spotLm)return Promise.resolve(spotLm);if(spotLoading)return spotLoading;
+  spotLoading=(async()=>{const {FilesetResolver,PoseLandmarker}=await import(vbAbs('vision_bundle.mjs'));const fs=await FilesetResolver.forVisionTasks(vbAbs('wasm'));
+    const mk=d=>PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:vbAbs('pose_landmarker_lite.task'),delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
+    spotMk=mk;if(window.__vbCPU){spotLm=await mk('CPU');spotDel='CPU'}else try{spotLm=await mk('GPU');spotDel='GPU'}catch{spotLm=await mk('CPU');spotDel='CPU'}return spotLm})();
+  spotLoading.catch(()=>{spotLoading=null});return spotLoading}
+/* exercises whose working (concentric) phase moves the tracked point down: pulldowns and pushdowns */
+const vbDown=n=>/pulldown|pushdown|pull-down|push-down/i.test(EX[n]||n);
+/* rep detector: follows the point that moves most (hips, shoulders or wrists), in torso lengths so distance to the camera does not matter.
+   A rep is one full cycle away from the rest position and back; its speed is taken from the phase that works against the load. */
+function vbReset(){spot.st={reps:[],R:null,c:null,cand:null,lock:false,hist:[],seen:0,last:0,warn:false,ready:null,ema:{},out:0}}
+function vbFeed(lm,t,vw,vh){const S=spot.st;const P=k=>lm[k],ok=k=>(P(k).visibility??1)>.5;
+  const mid=(a,b)=>ok(a)&&ok(b)?{x:(P(a).x+P(b).x)/2,y:(P(a).y+P(b).y)/2}:ok(a)?P(a):ok(b)?P(b):null;
+  const sh=mid(11,12),hp=mid(23,24),wr=mid(15,16);if(!sh||!hp){S.seen=0;return}
+  const torso=Math.hypot((sh.x-hp.x)*vw,(sh.y-hp.y)*vh)/vh;if(torso<.05){S.seen=0;return}
+  S.seen++;S.last=t;
+  /* body scale: torso length while not mid-rep (leaning forward shortens it on screen, so it is frozen during a rep) */
+  if(!S.c)S.scale=S.scale==null?torso:S.scale+(torso-S.scale)*.1;const sc=S.scale;
+  const raw={hp:hp.y/sc,sh:sh.y/sc,...(wr?{wr:wr.y/sc}:{})};
+  /* a single bad frame (tracking glitch) is ignored; a jump that holds for 3 frames is real */
+  const jump=Object.keys(raw).some(k=>S.ema[k]!=null&&Math.abs(raw[k]-S.ema[k])>1.2);if(jump&&++S.out<3)return;S.out=0;
+  for(const k in raw)S.ema[k]=S.ema[k]==null||jump?raw[k]:S.ema[k]+(raw[k]-S.ema[k])*.5;
+  S.hist.push({t,...S.ema});while(S.hist.length&&t-S.hist[0].t>2500)S.hist.shift();
+  /* pick the point to follow while idle: the one that moved most in the last 2.5 s */
+  if(!S.lock&&!S.c){let best=S.cand,br=0;for(const k of['hp','sh','wr']){const v=S.hist.map(h=>h[k]).filter(x=>x!=null);if(v.length<5)continue;const r=Math.max(...v)-Math.min(...v);if(r>br+.05){br=r;best=k}}
+    if(best!==S.cand){S.cand=best;S.R=null}}
+  const k=S.cand||'hp',s=S.ema[k];if(s==null)return;
+  if(window.__vbLog)window.__vbLog.push([Math.round(t),k,+s.toFixed(3),S.R==null?null:+S.R.toFixed(3),S.c?1:0]);
+  const THR=.2,MIN=.3;
+  if(S.c&&t-S.c.t0>8000){S.c=null;S.R=null}
+  if(!S.c){
+    /* the rest position is where the body holds still for ~0.4 s; after a rep the body must come back near it before the next one can start */
+    const w=S.hist.filter(h=>t-h.t<=400&&h[k]!=null).map(h=>h[k]);
+    if(w.length>=3&&Math.max(...w)-Math.min(...w)<.12){S.R=w.reduce((a,b)=>a+b)/w.length;S.t0=t;S.arm=true}
+    if(S.R!=null&&Math.abs(s-S.R)<THR*.5){S.arm=true;S.t0=t}
+    if(S.R!=null&&S.arm&&Math.abs(s-S.R)>THR)S.c={t0:S.t0??t,E:s,tE:t,dir:Math.sign(s-S.R),pts:[]};
+    if(!S.c)return}
+  const c=S.c;c.pts.push([t,s]);if((s-S.R)*c.dir>(c.E-S.R)*c.dir){c.E=s;c.tE=t}
+  const amp=Math.abs(c.E-S.R);
+  if(Math.abs(s-S.R)<.35*amp||(s-S.R)*c.dir<0){
+    if(amp>=MIN&&amp<=3.5&&t-c.t0>400){
+      /* speed of the working phase, timed over the middle of its travel so pauses at either end do not count */
+      const up=vbDown(cur?.ex[spot.i]?.name)?c.dir<0:c.dir>0;/* dir>0: it first moved down, so the return trip was upward */
+      const seg=up?c.pts.filter(p=>p[0]>=c.tE).map(p=>[p[0],Math.abs(c.E-p[1])/amp]):c.pts.filter(p=>p[0]<=c.tE).map(p=>[p[0],Math.abs(p[1]-S.R)/amp]);
+      const at=f=>{for(let i=1;i<seg.length;i++)if(seg[i][1]>=f){const [t1,f1]=seg[i-1],[t2,f2]=seg[i];return t1+(t2-t1)*((f-f1)/Math.max(1e-6,f2-f1))}return null};
+      const lo=.15,hi=up?.6:.85,ta=at(lo),tb=at(hi);
+      const v=ta!=null&&tb!=null&&tb>ta?(hi-lo)*amp/((tb-ta)/1e3):amp/Math.max(.1,((up?t-c.tE:c.tE-c.t0))/1e3);
+      if(v>8){S.c=null;S.arm=false;return}/* impossible speed: a tracking jump, not a rep */
+      S.reps.push({v,amp});S.lock=true;if(window.__vbLog)window.__vbLog.push(['rep',Math.round(t),+v.toFixed(3),+amp.toFixed(2)]);vbRep()}
+    S.c=null;S.arm=false;S.t0=t}}
+function vbLoss(){const r=spot.st.reps;if(r.length<2)return 0;const b=Math.max(...r.map(x=>x.v));return Math.max(0,Math.round((1-r[r.length-1].v/b)*100))}
+/* first-rep speed at the same weight, compared with earlier sets of this exercise */
+function vbTarget(){const e=cur?.ex[spot.i];if(!e)return null;const j=e.sets.findIndex(s=>!s.done&&!s.wu);return {e,j}}
+function vbW(){const x=vbTarget();if(!x)return '';const s=x.j>=0?x.e.sets[x.j]:null;return s?(s.w!==''?s.w:ph(x.e,x.j).w):(ph(x.e,x.e.sets.length-1)?.w??'')}
+function vbRep(){const S=spot.st,n=S.reps.length;try{navigator.vibrate?.(20)}catch{}spTone(n>1&&vbLoss()>=25?520:980,.07);
+  if(n===1){const nm0=cur?.ex[spot.i]?.name,w=String(vbW()),all=ls.get('gym.vbt',{}),L=(all[nm0]||[]).filter(x=>String(x.w)===w&&w!=='');
+    if(L.length>=2){const m=[...L.map(x=>x.v)].sort((a,b)=>a-b)[L.length>>1];S.ready=Math.round((S.reps[0].v/m-1)*100)}}
+  if(n>=2&&vbLoss()>=25&&!S.warn){S.warn=true;try{navigator.vibrate?.([60,60,60])}catch{}}
+  vbHud()}
+function vbSaveVbt(){const S=spot.st,e=cur?.ex[spot.i];if(!e||!S.reps.length)return;const all=ls.get('gym.vbt',{}),w=vbW();
+  (all[e.name]=all[e.name]||[]).push({t:Date.now(),w,v:+S.reps[0].v.toFixed(3)});all[e.name]=all[e.name].slice(-12);ls.set('gym.vbt',all)}
+function vbHud(){const el=$('sphud');if(!el)return;const S=spot.st,n=S.reps.length,loss=vbLoss(),mx=Math.max(1e-6,...S.reps.map(r=>r.v));
+  const msg=spot.err?spot.err:!spot.ready?T.spLoad:!S.seen?T.spFind:n?(loss>=25?T.spStop(loss):T.spLoss(loss)):T.spReady;
+  el.innerHTML=`<div class="spn"><b dir="ltr">${n}</b><small>${T.spReps}</small></div>
+   <div class="spbars" aria-hidden="true">${S.reps.map((r,i)=>`<i style="height:${Math.max(12,Math.round(r.v/mx*100))}%" class="${i&&(1-r.v/mx)>=.25?'lo':''}"></i>`).join('')}</div>
+   <p class="spmsg${loss>=25?' warn':''}" role="status">${msg}</p>${S.ready!=null?`<p class="spready ${S.ready>=0?'up':'dn'}">${S.ready>=0?T.spFaster(Math.abs(S.ready)):T.spSlower(Math.abs(S.ready))}</p>`:''}
+   <div class="spbtns"><button class="ghost" data-act="vbReset" ${n?'':'disabled'}>${T.spReset}</button><button class="pri" data-act="spSave" ${n?'':'disabled'}>${T.spSave(n)}</button></div>`}
+function vbPaint(){const el=$('spot');if(!el)return;const e=cur?.ex[spot.i];
+  el.classList.toggle('mir',spot.face==='user');
+  el.innerHTML=`<div class="spf"><video id="spv" playsinline muted autoplay></video><canvas id="spc"></canvas></div>
+  <div class="sptop"><button class="camx" data-act="spClose" aria-label="${T.close}"></button><div class="spt"><b>${e?esc(nm(e.name)):''}</b><small>${T.spBeta} · ${T.spPriv}</small></div><button class="camfl" data-act="spFlip" aria-label="${T.phFlip}"></button></div>
+  <div class="sphud" id="sphud"></div>`;
+  const v=$('spv');if(v&&spot.stream){v.srcObject=spot.stream;v.play().catch(()=>{})}vbHud()}
+async function spotOpen(i){if(!cur?.ex[i])return;if(!navigator.mediaDevices?.getUserMedia){toast(T.spErr);return}
+  if(mOpen)closeM();spot.on=true;spot.i=+i;spot.err='';spot.ready=!!spotLm;vbReset();
+  let el=$('spot');if(!el){el=document.createElement('div');el.id='spot';el.className='spot';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.append(el)}
+  vbPaint();navPush('s');await vbStart();
+  spotLoad().then(()=>{if(!spot.on)return;spot.ready=true;vbHud();vbLoop()},()=>{spot.err=T.spFail;vbHud()})}
+async function vbStart(){vbStop();try{spot.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:spot.face,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
+  const v=$('spv');if(v){v.srcObject=spot.stream;await v.play().catch(()=>{})}}catch{spot.err=T.spErr;vbHud()}}
+function vbStop(){cancelAnimationFrame(spot.raf);spot.stream?.getTracks().forEach(t=>t.stop());spot.stream=null}
+function vbLoop(){cancelAnimationFrame(spot.raf);const v=$('spv'),c=$('spc');spot.lt=-1;
+  const tick=()=>{if(!spot.on)return;spot.raf=requestAnimationFrame(tick);if(!v||!v.videoWidth||v.currentTime===spot.lt||!spotLm)return;spot.lt=v.currentTime;
+    const now=performance.now();let res;try{res=spotLm.detectForVideo(v,now)}catch{return}if(window.__vbLog)window.__vbLog.push(['ms',Math.round(performance.now()-now)]);
+    /* some phones run the GPU path slower than the CPU one: measure the first frames and switch once if needed */
+    if(spotDel==='GPU'&&spotMs.length<20){spotMs.push(performance.now()-now);if(spotMs.length===20&&[...spotMs].sort((a,b)=>a-b)[10]>60){spotDel='CPU';const old=spotLm;spotMk('CPU').then(l=>{spotLm=l;try{old.close()}catch{}}).catch(()=>{spotDel='GPU'})}}const lm=res?.landmarks?.[0];
+    const had=spot.st.seen;if(lm)vbFeed(lm,now,v.videoWidth,v.videoHeight);else spot.st.seen=0;if(!!had!==!!spot.st.seen)vbHud();vbDraw(c,v,lm)};tick()}
+/* skeleton overlay, mapped through the same object-fit:cover crop as the video */
+const VB_BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function vbDraw(c,v,lm){if(!c)return;const W=c.clientWidth,H=c.clientHeight,d=devicePixelRatio||1;if(c.width!==Math.round(W*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);if(!lm)return;
+  const s=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*s)/2,oy=(H-v.videoHeight*s)/2,X=p=>ox+p.x*v.videoWidth*s,Y=p=>oy+p.y*v.videoHeight*s;
+  g.lineWidth=4;g.lineCap='round';g.strokeStyle='rgba(255,107,26,.9)';for(const[a,b]of VB_BONES){if((lm[a].visibility??1)<.5||(lm[b].visibility??1)<.5)continue;g.beginPath();g.moveTo(X(lm[a]),Y(lm[a]));g.lineTo(X(lm[b]),Y(lm[b]));g.stroke()}
+  const k=spot.st.cand,pt=k==='wr'?[15,16]:k==='sh'?[11,12]:[23,24];g.fillStyle='#1EA7FF';for(const i of pt){if((lm[i].visibility??1)<.5)continue;g.beginPath();g.arc(X(lm[i]),Y(lm[i]),7,0,7);g.fill()}}
+function spotClose(fromBack){if(!spot.on)return;spot.on=false;vbStop();$('spot')?.remove();if(!fromBack)navPop('s')}
+const SP_ACT={
+  spot:d=>spotOpen(+d.i),
+  spClose:()=>spotClose(),
+  spFlip:async()=>{spot.face=spot.face==='user'?'environment':'user';vbPaint();await vbStart();if(spot.ready)vbLoop()},
+  vbReset:()=>{vbReset();vbHud()},
+  /* write the counted reps into the next open set and tick it, as if done by hand */
+  spSave:()=>{const S=spot.st,x=vbTarget();if(!x||!S.reps.length)return;vbSaveVbt();const n=S.reps.length,i=spot.i;let j=x.j;
+    if(j<0){x.e.sets.push({w:'',r:'',done:false});j=x.e.sets.length-1}x.e.sets[j].r=String(n);saveCur();spotClose();renderKeep();ACT.done({i:String(i),j:String(j)})},
+};
 const PH_ACT={
   phOpen:()=>openPh(),
   phAdd:()=>openPhChoose(),
@@ -2014,6 +2125,7 @@ const ACT={
   ...CD_ACT,
   ...ST_ACT,
   ...PH_ACT,
+  ...SP_ACT,
   ...SY_ACT,
   ...CW_ACT,
   ...XS_ACT,
@@ -2200,7 +2312,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const f=IN[e.target.dataset?.in];if(f)f(e.target)});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&cam.on){camClose();return}
+  if(e.key==='Escape'&&cam.on){camClose();return}if(e.key==='Escape'&&spot.on){spotClose();return}
   if(e.key==='Escape'&&navOn){navClose();$('hmenu').focus();return}
   if(e.key==='Escape'&&tBigOn){tBig(false);return}
   if(e.key==='Escape'&&gmOn&&!mOpen){gmClose();return}
@@ -2242,7 +2354,7 @@ connect();
 /* ---------- scroll lock: while a sheet, the menu, gym mode, the big timer or the camera is open, the page behind stays put.
    overscroll-behavior alone does not stop iPhone from scrolling the page when the sheet has nothing to scroll. ---------- */
 (()=>{let lockY=0,locked=false,q=0;
-  const open=()=>!!(document.querySelector('#m.on,#nav.on')||['gym','tbig'].some(id=>{const e=document.getElementById(id);return e&&!e.hidden})||document.getElementById('cam'));
+  const open=()=>!!(document.querySelector('#m.on,#nav.on')||['gym','tbig'].some(id=>{const e=document.getElementById(id);return e&&!e.hidden})||document.getElementById('cam')||document.getElementById('spot'));
   const sync=()=>{q=0;const want=open();if(want===locked)return;const b=document.body;
     if(want){lockY=scrollY;Object.assign(b.style,{position:'fixed',top:-lockY+'px',left:'0',right:'0',width:'100%'});b.classList.add('locked')}
     else{Object.assign(b.style,{position:'',top:'',left:'',right:'',width:''});b.classList.remove('locked');scrollTo(0,lockY)}
