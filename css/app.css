@@ -1986,3 +1986,7 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 #achH,#cdh,#sth,#rmh,#prh,#bwh,#phh{scroll-margin-top:calc(var(--hdr-h,64px) + 64px)}
 /* v59: no entrance animations replay when the same tab redraws */
 #view.still *:not(.pgday.open>div):not(.pgtpick):not(.fcal *),#view.still *::before,#view.still *::after{animation:none!important}
+/* v62: stats pages */
+.jmp.sub button[aria-selected=true]{background:var(--volt);color:#0A0A0C;box-shadow:0 6px 18px -8px rgb(255 107 26/.7)}
+.stpage>h3:first-child,.stpage>.achh:first-child{margin-top:4px}
+.stpage{min-height:50vh}

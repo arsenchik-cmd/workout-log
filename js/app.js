@@ -356,36 +356,41 @@ function heatCal(){
   for(let i=0;i<84;i++){const t=d.getTime(),c=counts[dayKey(t)]||0;out+=`<i class="${t>now?'f':c>1?'c2':c?'c1':''}" title="${esc(fmtS(t))}${c?' · '+c:''}"></i>`;d.setDate(d.getDate()+1)}
   return `<div class="cal" aria-hidden="true">${out}</div><p class="note">${T.calNote}</p>`;
 }
+/* stats is split into pages: one topic at a time, tabs at the top */
+const SUBS=['sum','ach','str','cd','st','body'];let stSub=SUBS.includes(ls.get('gym.stsub','sum'))?ls.get('gym.stsub','sum'):'sum';
 function viewStats(){
-  chartPts=[];
-  if(!hist.length)return `<h2>${T.stats}</h2><p class="sub es es-s">${T.statsEmpty}</p>${achSection(achState())}${cdSection()}${stSection()}<div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>${bwSection()}${msSection()}${phSection()}`;
-  const now=Date.now(),load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY));
-  const keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
-  const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
-  if(!names.includes(progEx))progEx=names[0];
-  const pts=chartPts=series(progEx),b=bests[progEx]||{w:0,rm:0},ch=pts.length>1?pts.at(-1).rm-pts[0].rm:0;
-  const top=names.map(n=>[n,bests[n]?.rm||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const J=[['#achH',T.jmp.ach],['#cdh',T.jmp.cd],['#sth',T.jmp.st],['#rmh',T.jmp.rm],['#prh',T.jmp.pr],['#bwh',T.jmp.body],['#phh',T.jmp.ph]];
-  return `<h2>${T.stats}</h2>
-  <nav class="jmp" aria-label="${T.stats}">${J.map(([s_,l])=>`<button data-act="jump" data-s="${s_}">${l}</button>`).join('')}</nav>
-  ${wkCard()}
+  chartPts=[];const now=Date.now(),has=hist.length>0;
+  const nav=`<nav class="jmp sub" role="tablist" aria-label="${T.stats}">${SUBS.map(k=>`<button role="tab" data-act="stSub" data-v="${k}" aria-selected="${stSub===k}">${T.sub[k]}</button>`).join('')}</nav>`;
+  let body='';
+  if(stSub==='sum'){
+    if(!has)body=`<p class="sub es es-s">${T.statsEmpty}</p>`;
+    else{const load7=muscleLoad(hist.filter(w=>w.start>now-7*DAY)),keys=Object.keys(MN).filter(k=>load7[k]>0).sort((a,b)=>load7[b]-load7[a]),rest=Object.keys(MN).filter(k=>!(load7[k]>0)),maxL=Math.max(1,...keys.map(k=>load7[k]));
+      body=`${wkCard()}
   <div class="kpis">${kpi(hist.length,T.kTotal)}${kpi(hist.filter(w=>w.start>now-30*DAY).length,T.k30)}${kpi(streak(),T.kStreak)}</div>
-  ${achSection(achState())}
-  ${cdSection()}
-  ${stSection()}
-  <div class="achh"><h3 id="rmh">${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
-  <div class="rml">${top.map(([n,v])=>`<button data-act="rm" data-n="${esc(n)}">${exFig(n,'rmf')}<span>${esc(nm(n))}</span><b><bdi>${num(v,0)}</bdi> ${T.kg}</b></button>`).join('')}</div>
   <h3>${T.consistency}</h3>${heatCal()}
   <h3>${T.muscles7}</h3>
   <div class="mgrid">${heatFig(load7,'big')}<div class="bars">${keys.map(k=>`<div class="br"><span>${esc(mn(k))}</span><span class="trk"><i style="width:${load7[k]/maxL*100}%"></i></span><em>${num(load7[k])}</em></div>`).join('')||`<p class="sub">${T.none}</p>`}${rest.length?`<p class="note">${T.untrained}: ${rest.map(k=>esc(mn(k))).join(' · ')}</p>`:''}</div></div>
-  <p class="note">${T.setsNote}</p>
-  <h3 id="prh">${T.exProgress}</h3>
+  <p class="note">${T.setsNote}</p>`}}
+  else if(stSub==='ach')body=achSection(achState());
+  else if(stSub==='cd')body=cdSection();
+  else if(stSub==='st')body=stSection();
+  else if(stSub==='body')body=bwSection()+msSection()+phSection();
+  else if(stSub==='str'){
+    if(!has)body=`<p class="sub es es-s">${T.statsEmpty}</p><div class="row" style="margin-top:18px"><button class="ghost" data-act="rm" data-n="-">${T.rmH}</button></div>`;
+    else{const names=[...new Set(hist.flatMap(w=>w.ex.filter(e=>doneSets(e).length).map(e=>e.name)))];
+      if(!names.includes(progEx))progEx=names[0];
+      const pts=chartPts=series(progEx),b=bests[progEx]||{w:0,rm:0},ch=pts.length>1?pts.at(-1).rm-pts[0].rm:0;
+      const top=names.map(n=>[n,bests[n]?.rm||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      body=`<div class="achh"><h3>${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
+  <div class="rml">${top.map(([n,v])=>`<button data-act="rm" data-n="${esc(n)}">${exFig(n,'rmf')}<span>${esc(nm(n))}</span><b><bdi>${num(v,0)}</bdi> ${T.kg}</b></button>`).join('')}</div>
+  <h3>${T.exProgress}</h3>
   <select id="pex" data-in="pex" aria-label="${T.exProgress}">${names.map(n=>`<option value="${esc(n)}" ${n===progEx?'selected':''}>${esc(nm(n))}</option>`).join('')}</select>
   <div class="kpis" style="margin-top:14px">${kpi(num(b.w)+' '+T.kg,T.prW)}${kpi(num(b.rm)+' '+T.kg,T.rmL)}${kpi(`<bdi dir="ltr">${ch>0?'+':''}${num(ch)}</bdi> ${T.kg}`,T.rmChange)}</div>
   ${pts.length>1?`<svg id="chart" class="chart" role="img" aria-label="${T.chartA}"></svg><div class="clg"><span><i></i>${T.legRm}</span><span><i class="w"></i>${T.legW}</span></div>`:`<p class="sub">${T.needMore}</p>`}
   <table class="ptab"><thead><tr><th>${T.date}</th><th>${T.topSet}</th><th>${T.rmL}</th><th>${T.volL}</th></tr></thead>
   <tbody>${pts.slice(-8).reverse().map(p=>`<tr><td>${fmtS(p.t)}</td><td>${sx(p)}</td><td>${num(p.rm)}</td><td>${num(p.vol,0)}</td></tr>`).join('')}</tbody></table>
-  <p class="note">${T.epley}</p>${bwSection()}${msSection()}${phSection()}`;
+  <p class="note">${T.epley}</p>`}}
+  return `<h2>${T.stats}</h2>${nav}<div class="stpage" id="stpage">${body}</div>`;
 }
 /* ---------- body weight ---------- */
 function bwSection(){
@@ -461,10 +466,10 @@ function navOpen(){if(navOn)return;if(mOpen){closeM();render()}const n=$('nav');
   $('hmenu').setAttribute('aria-expanded','true');navPush('n');n.querySelector('.nvrow.on,.nvrow')?.focus({preventScroll:true})}
 function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove('on');navOn=false;$('hmenu').setAttribute('aria-expanded','false');
   setTimeout(()=>{if(!navOn){n.hidden=true;n.innerHTML=''}},320);if(!fromBack)navPop('n')}
-function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
+function navGo(k){navClose();const toStats=(sel,sub)=>{if(sub){stSub=sub;ls.set('gym.stsub',sub)}goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380))};
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),pg:()=>ACT.tab({t:'pg'}),hist:()=>ACT.tab({t:'hist'}),me:()=>ACT.tab({t:'me'}),nutri:()=>goTab('me',()=>setTimeout(()=>{const e=document.querySelector('.goalseg,.pfsetup');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380)),stats:()=>ACT.tab({t:'stats'}),
     random:()=>ACT.random(),cardio:()=>openCd(),stretch:()=>openStHub(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
-    ach:()=>toStats('.achh'),ms:()=>toStats('#bwh'),ph:()=>openPh(),coach:()=>openCoach(),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
+    ach:()=>toStats('#stpage','ach'),ms:()=>toStats('#msh','body'),ph:()=>openPh(),coach:()=>openCoach(),bw:()=>toStats('#bwh','body'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
 /* ---------- screen transitions ---------- */
@@ -1025,7 +1030,7 @@ function cdItem(x){return `<li class="hw cdw">${cdIco(x.k,'hic')}<div class="hb"
   <div class="cdtags"><span>${T.cdInts[x.int]}</span>${x.hr?`<span>♥ <bdi dir="ltr">${x.hr}</bdi> bpm</span>`:''}${cdPaceTxt(x)?`<span>${cdPaceTxt(x)}</span>`:''}</div>
   <div class="row ha"><button class="ghost sm" data-act="cdAgain" data-k="${x.k}" data-i="${x.int}">${T.cdAgain}</button><span class="sp"></span><button class="x" data-act="cdDel" data-id="${esc(x.id)}">${T.del}</button></div></div></li>`}
 function cdSection(){const now=Date.now(),cw=weekStart(now),m=cdWeekMin(cw),f=Math.min(1,m/150),L=cardio.filter(x=>x.t>now-30*DAY);
-  const head=`<div class="achh"><h3 id="cdh">${T.cdH}</h3><button class="pri sm" data-act="cdOpen">${T.cdNew}</button></div>`;
+  const head=`<div class="achh"><h3 id="cdsec">${T.cdH}</h3><button class="pri sm" data-act="cdOpen">${T.cdNew}</button></div>`;
   if(!cardio.length)return head+`<button class="cdempty" data-act="cdOpen">${cdIco('heart')}<span>${T.cdNone}</span></button>`;
   const wk=[];for(let i=7;i>=0;i--){const ws=weekStart(cw-i*7*DAY+DAY);wk.push({ws,m:cdWeekMin(ws)})}const mx=Math.max(150,...wk.map(w=>w.m));
   const by={};for(const x of L){by[x.k]=by[x.k]||{n:0,m:0};by[x.k].n++;by[x.k].m+=cdMin(x.dur)}const bk=Object.keys(by).sort((a,b)=>by[b].m-by[a].m),bm=Math.max(1,...bk.map(k=>by[k].m));
@@ -2101,6 +2106,7 @@ const ACT={
   pgDlT:()=>{if(!pgDraft)return;pgDraft.dl=pgDraft.dl===false;$('pgdl').setAttribute('aria-checked',String(pgDraft.dl!==false))},
   pgDay:d=>openPgDay(+d.i),
   gsHide:()=>{ls.set('gym.gsx',1);render()},
+  stSub:d=>{if(!SUBS.includes(d.v))return;stSub=d.v;ls.set('gym.stsub',stSub);render();scrollTo({top:0});requestAnimationFrame(()=>document.querySelector('.jmp.sub [aria-selected=true]')?.scrollIntoView({inline:'center',block:'nearest'}));document.querySelector('.jmp.sub [aria-selected=true]')?.focus({preventScroll:true})},
   jump:d=>{const e=document.querySelector(d.s);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},
   pgFold:d=>{const i=+d.i,cur_=prog.days.map((_,j)=>j).filter(pgIsOpen);pgOpen=cur_.includes(i)?cur_.filter(j=>j!==i):[...cur_,i];ls.set('gym.pgopen',pgOpen);const y=scrollY;render();scrollTo(0,y);
     requestAnimationFrame(()=>{const b=document.querySelector(`[data-act=pgFold][data-i="${i}"]`);if(b){b.focus({preventScroll:true});if(pgOpen.includes(i)){const r=b.closest('.pgday').getBoundingClientRect();if(r.bottom>innerHeight-80)b.closest('.pgday').scrollIntoView({block:'start',behavior:'smooth'})}}})},
