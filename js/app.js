@@ -1329,9 +1329,10 @@ const sySave=()=>{try{localStorage.setItem('gym.sync',JSON.stringify(sy))}catch{
 const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length.toString(36)};
 const _lsSet=ls.set.bind(ls);
 ls.set=(k,v)=>{_lsSet(k,v);if(!syApplying&&(SY_ARR[k]||SY_KV.includes(k))){syDirty.add(k);if(sy.uid){clearTimeout(syT);syT=setTimeout(syRun,1200)}}};
+let syA=null;
 function syLoadSdk(){if(!syOK())return Promise.resolve(null);return syLoad||(syLoad=new Promise((res,rej)=>{const add=s=>new Promise((r,j)=>{const e=document.createElement('script');e.src=s;e.onload=r;e.onerror=j;document.head.append(e)});
   add('js/vendor/firebase-app-compat.js').then(()=>add('js/vendor/firebase-auth-compat.js')).then(()=>{const app=firebase.apps[0]||firebase.initializeApp(window.HX_FB);const a=firebase.auth();
-    a.onAuthStateChanged(u=>{syUser=u;if(u){const fresh=sy.uid!==u.uid;if(fresh){sy={uid:u.uid,email:u.email||'',name:u.displayName||'',last:'',snap:{},kvU:{},phUp:{},at:0}}else{sy.email=u.email||sy.email;sy.name=u.displayName||sy.name}sySave();syRun(true)}
+    syA=a;a.onAuthStateChanged(u=>{syUser=u;if(u){const fresh=sy.uid!==u.uid;if(fresh){sy={uid:u.uid,email:u.email||'',name:u.displayName||'',last:'',snap:{},kvU:{},phUp:{},at:0}}else{sy.email=u.email||sy.email;sy.name=u.displayName||sy.name}sySave();syRun(true)}
       else if(sy.uid){sy.uid='';sySave()}syPaint()});res(a)}).catch(e=>{syLoad=null;rej(e)})}))}
 const syBase=()=>`https://firestore.googleapis.com/v1/projects/${window.HX_FB.projectId}/databases/(default)/documents`;
 const syDoc=(c,id)=>`projects/${window.HX_FB.projectId}/databases/(default)/documents/users/${sy.uid}/${c}/${String(id).replace(/\//g,'_')}`;
@@ -1398,6 +1399,7 @@ const syAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return !t?'':m<1?T.syNow:
 function syCard(){if(!syOK())return'';
   if(sy.uid)return `<div class="sycard on" id="sycard"><div class="syh"><span class="syav">${esc((sy.name||sy.email||'?').trim()[0]?.toUpperCase()||'?')}</span><div><b>${esc(sy.name||sy.email)}</b><small id="syst">${syStatus()}</small></div></div>
    <p class="note">${T.syOnP}</p><div class="row"><button class="ghost sm" data-act="syNow">${T.syNowB}</button><span class="sp"></span><button class="x" data-act="syOut">${T.syOut}</button></div></div>`;
+  if(!syA)setTimeout(()=>syLoadSdk().catch(()=>{}),0);
   return `<div class="sycard" id="sycard"><div class="syh"><i class="sycl" aria-hidden="true"></i><div><b>${T.syH}</b><small>${T.syP}</small></div></div>
    <button class="sygo" data-act="syGoogle"><i class="syg" aria-hidden="true"></i>${T.syGoogle}</button>
    <details class="syem" ${syErr==='email'?'open':''}><summary>${T.syEmail}</summary><form id="syf" onsubmit="return false">
@@ -1414,7 +1416,9 @@ function syBanner(){if(!syOK()||sy.uid||ls.get('gym.syHide',0)>Date.now()||!(his
 const SY_ACT={
   syOpen:()=>{openSettings();setTimeout(()=>$('sycard')?.scrollIntoView({block:'start'}),60)},
   syHide:()=>{ls.set('gym.syHide',Date.now()+14*DAY);render()},
-  syGoogle:async()=>{syMsg('');try{const a=await syLoadSdk();await a.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){syMsg(syAuthErr(e));const d=document.querySelector('.syem');if(d)d.open=true}},
+  /* the popup must open inside the tap itself, or the browser blocks it: the SDK is preloaded when the card shows */
+  syGoogle:()=>{syMsg('');const bad=e=>{syMsg(syAuthErr(e));const d=document.querySelector('.syem');if(d)d.open=true},go=a=>a.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(bad);
+    if(syA){go(syA);return}syMsg(T.syBusy);syLoadSdk().then(a=>{syMsg('');go(a)},bad)},
   syIn:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}syMsg(T.syBusy);try{const a=await syLoadSdk();await a.signInWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
   syUp:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}syMsg(T.syBusy);try{const a=await syLoadSdk();await a.createUserWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
   syReset:async()=>{const e=$('sye').value.trim();if(!e){syMsg(T.syBadEmail);$('sye').focus();return}try{const a=await syLoadSdk();await a.sendPasswordResetEmail(e);syMsg(T.syResetSent)}catch(x){syMsg(syAuthErr(x))}},
