@@ -578,9 +578,9 @@ const saveProg=()=>ls.set('gym.program',prog);
 const DOWS={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5],6:[0,1,2,3,4,5]};
 const pgVar=()=>prog?(Math.floor((weekStart(Date.now())-weekStart(prog.created))/(7*DAY))%2?'B':'A'):'A';
 function buildProg(d){const types=SPLITS[d.lvl][d.n],avoid=recentNames(10),days=[];
-  d.dows.slice().sort((a,b)=>a-b).forEach((dow,i)=>{const t=types[i%types.length];const A=genSession(t,d.lvl,d.goal,NEX[d.lvl],avoid);A.forEach(x=>avoid.add(x.n));
+  let cus=false;d.dows.slice().sort((a,b)=>a-b).forEach((dow,i)=>{const rec=types[i%types.length],t=d.ov&&TPL[d.ov[dow]]?d.ov[dow]:rec;if(t!==rec)cus=true;const A=genSession(t,d.lvl,d.goal,NEX[d.lvl],avoid);A.forEach(x=>avoid.add(x.n));
     const B=genSession(t,d.lvl,d.goal,NEX[d.lvl],new Set([...avoid,...A.map(x=>x.n)]));days.push({dow,t,A,B})});
-  return{lvl:d.lvl,goal:d.goal,split:splitKey(d.lvl,d.n),days,created:Date.now(),dl:d.dl!==false}}
+  return{lvl:d.lvl,goal:d.goal,split:cus?'custom':splitKey(d.lvl,d.n),days,created:Date.now(),dl:d.dl!==false}}
 function exRow(x,act){const L=exLine(x);
   return `<li class="pex">${exFig(x.n,'pf')}<div><b>${esc(nm(x.n))}</b><span><bdi dir="ltr">${L.txt}</bdi>${L.e?` · <bdi>${L.e.own?'':'~'}${num(L.e.w,1)}</bdi> ${T.kg}`:''} · ${T.pgRestL(clock(x.rest*1e3))}</span></div>${act||''}</li>`}
 function pgCard(inTab){
@@ -606,9 +606,11 @@ function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
   <ol class="pexl">${L.map((x,k)=>exRow(x,`<button class="icon swap" data-act="pgSwap" data-i="${i}" data-k="${k}" aria-label="${T.pgSwap}"></button>`)).join('')}</ol>
   <p class="note">${T.pgFromYou}</p><button class="pri" data-act="pgStart" data-i="${i}">${T.pgStart}</button>`)}
 /* builder sheet */
-function pgOut(){const d=pgDraft,types=SPLITS[d.lvl][d.n];
-  return `<div class="pgprev"><b>${T.splitN[splitKey(d.lvl,d.n)]}</b><div class="pgtl">${d.dows.slice().sort((a,b)=>a-b).map((w,i)=>`<span><small>${esc(dayName(w))}</small>${T.split[types[i%types.length]]}</span>`).join('')}</div></div>`}
-function openPgNew(l){pgDraft={dl:prog?prog.dl!==false:true,lvl:+l||0,goal:prog?.goal??1,n:prog?.days.length||[3,4,5][+l||0]};pgDraft.dows=prog&&prog.days.length===pgDraft.n?prog.days.map(d=>d.dow):DOWS[pgDraft.n].slice();pgSheet()}
+const PGT=['full','upper','lower','push','pull','legs','chest','back','shoulders','arms'];
+function pgOut(){const d=pgDraft,types=SPLITS[d.lvl][d.n],ov=d.ov||{},ds=d.dows.slice().sort((a,b)=>a-b),rec=w=>types[ds.indexOf(w)%types.length],tOf=w=>TPL[ov[w]]?ov[w]:rec(w),cus=ds.some(w=>tOf(w)!==rec(w));
+  return `<div class="pgprev"><b>${T.splitN[cus?'custom':splitKey(d.lvl,d.n)]}</b><p class="pghint">${T.pgTapDay}</p><div class="pgtl">${ds.map(w=>`<button data-act="pgDayT" data-w="${w}" aria-pressed="${d.ed===w}" class="${tOf(w)!==rec(w)?'ov':''}"><small>${esc(dayName(w))}</small>${T.split[tOf(w)]}</button>`).join('')}</div>
+  ${ds.includes(d.ed)?`<div class="pgtpick"><span class="fl">${T.pgPickH(esc(dayName(d.ed)))}</span><div class="chips">${PGT.map(t=>`<button data-act="pgPickT" data-t="${t}" aria-pressed="${tOf(d.ed)===t}">${T.split[t]}${t===rec(d.ed)?` <small>· ${T.pgRec}</small>`:''}</button>`).join('')}</div></div>`:''}</div>`}
+function openPgNew(l){pgDraft={dl:prog?prog.dl!==false:true,lvl:+l||0,goal:prog?.goal??1,n:prog?.days.length||[3,4,5][+l||0]};pgDraft.dows=prog&&prog.days.length===pgDraft.n?prog.days.map(d=>d.dow):DOWS[pgDraft.n].slice();pgDraft.ov={};if(prog&&prog.split==='custom'&&prog.days.length===pgDraft.n)prog.days.forEach(d=>pgDraft.ov[d.dow]=d.t);pgSheet()}
 function pgSheet(){const d=pgDraft;openM(`<div class="row"><h2 class="grow">${T.pgBuild}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.pgP}</p>
   <span class="fl">${T.pgLvl}</span><div class="lvls lvsel">${T.lvls.map((l,i)=>`<button id="pl-${i}" data-act="pgSet" data-f="lvl" data-v="${i}" aria-pressed="${d.lvl===i}"><i class="lvd l${i}"></i><b>${l}</b><span>${T.lvlP[i]}</span></button>`).join('')}</div>
   <span class="fl">${T.pgGoal}</span><div class="seg">${T.goals.map((g,i)=>`<button id="pg-${i}" data-act="pgSet" data-f="goal" data-v="${i}" aria-pressed="${d.goal===i}">${g}</button>`).join('')}</div>
@@ -2045,11 +2047,13 @@ const ACT={
   rm:d=>openRM(d.n),
   pgNew:d=>openPgNew(d.l),
   pgSet:(d,el)=>{const f=d.f,v=+d.v,x=pgDraft;if(!x)return;
-    if(f==='lvl'){x.lvl=v}else if(f==='goal'){x.goal=v}else if(f==='n'){x.n=v;x.dows=DOWS[v].slice()}
-    else if(f==='dow'){if(x.dows.includes(v))x.dows=x.dows.filter(w=>w!==v);else if(x.dows.length<x.n)x.dows.push(v);else{x.dows.shift();x.dows.push(v)}}
+    if(f==='lvl'){x.lvl=v}else if(f==='goal'){x.goal=v}else if(f==='n'){x.n=v;x.dows=DOWS[v].slice();x.ov={};x.ed=null}
+    else if(f==='dow'){if(x.dows.includes(v))x.dows=x.dows.filter(w=>w!==v);else if(x.dows.length<x.n)x.dows.push(v);else{x.dows.shift();x.dows.push(v)}if(x.ov)for(const k in x.ov)if(!x.dows.includes(+k))delete x.ov[k]}
     pgSheet();$(el.id)?.focus({preventScroll:true})},
   pgCreate:()=>{const x=pgDraft;if(!x||x.dows.length!==x.n)return;prog=buildProg(x);saveProg();
     const plan={};[0,1,2,3,4,5,6].forEach(w=>plan[w]=[]);prog.days.forEach(d=>plan[d.dow]=TGRP[d.t].slice());st.plan=plan;saveSt();closeM();goTab('pg');toast(T.pgCreated)},
+  pgDayT:(d,el)=>{const x=pgDraft;if(!x)return;const w=+d.w;x.ed=x.ed===w?null:w;const y=$('mp').scrollTop;pgSheet();$('mp').scrollTop=y;requestAnimationFrame(()=>document.querySelector('.pgtpick')?.scrollIntoView({block:'nearest',behavior:'smooth'}))},
+  pgPickT:d=>{const x=pgDraft;if(!x||x.ed==null)return;x.ov=x.ov||{};x.ov[x.ed]=d.t;x.ed=null;const y=$('mp').scrollTop;pgSheet();$('mp').scrollTop=y},
   pgDlT:()=>{if(!pgDraft)return;pgDraft.dl=pgDraft.dl===false;$('pgdl').setAttribute('aria-checked',String(pgDraft.dl!==false))},
   pgDay:d=>openPgDay(+d.i),
   pgStart:d=>startProgDay(+d.i),
