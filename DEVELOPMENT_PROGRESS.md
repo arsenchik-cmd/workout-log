@@ -25,6 +25,7 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 |---|---|---|---|---|
 | 1 | Code audit and backup | Complete | `checkpoint/v73-baseline` | Approved 2026-12-23 |
 | 2 | Bug fixes and system stability | Complete, waiting for approval | `checkpoint/phase2-start` (before), `checkpoint/phase2-end` (after) | Pending |
+| 2.1 | Final data-recovery verification | Complete, waiting for approval | `checkpoint/phase2.1-start` (before), `checkpoint/phase2.1-end` (after) | Pending |
 | 3–10 | — | Not started | — | — |
 
 ## Completed tasks
@@ -40,8 +41,18 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
   - Rest: the exercise menu shows and changes the rest the countdown uses.
   - Recovery: new users see "no data" instead of 100%.
   - 10 new automated tests; 21/21 passing.
+- Phase 2.1 (`docs/AUDIT_PHASE2.md` section 8, code commit `3e41347`):
+  - The open workout can be exported while storage is full or blocked, with no backup-format change.
+  - Restoring or finishing afterwards never duplicates or overwrites.
+  - A leftover open copy is closed when history already saved it.
+  - "Try again" is exact per failed key and completes an unsaved finish.
+  - 7 new tests; 28/28 passing.
 
 ## Test results
+
+Phase 2.1, `node tests/baseline.js` on `develop`: **28/28 PASS**. The 7 new tests (recoveryExportFull,
+recoveryExportBlocked, recoveryImport, clearFails, noDuplicates, retryHonest, retryOtherData) all failed on the Phase 2
+code `3cbd105`.
 
 Phase 2, `node tests/baseline.js` on `develop` after the fixes: **21/21 PASS** (original 11 + new: swVersion,
 storageFull, storageFullDuringWorkout, storageBlocked, restTimer, newUserRecovery, interrupted, offlineFallback,
@@ -78,7 +89,9 @@ From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
 - B1: fixed on develop in Phase 2 (not deployed). Not tested on real iOS/Android devices.
 - S1 (Medium): Firestore security rules are not in the repo and cannot be reviewed or tested from here.
 - B2: release check added in Phase 2. It must be run before a release; there is no CI.
-- Phase 2 tests run in Chromium only; iOS Safari not covered.
+- Phase 2 / 2.1 tests run in desktop Chromium only, with simulated storage failures. They do **not** prove real-device behaviour.
+- **Mandatory before any production release:** real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app), listed in `docs/AUDIT_PHASE2.md` section 9. Status: **not done**.
+- The recovery backup holds logged sets only (not planned-but-undone sets); details in `docs/AUDIT_PHASE2.md` section 8.
 - T3: Git history is about 270 MB, mostly old test screenshots.
 - T4: README out of date; asset credits inconsistent between README and source files.
 
@@ -107,6 +120,13 @@ git revert --no-edit checkpoint/v73-baseline..HEAD   # one revert commit per cha
 git push origin main                                # GitHub Pages redeploys in ~1–2 minutes
 ```
 Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
+
+Discard only Phase 2.1:
+```
+git checkout develop
+git reset --hard checkpoint/phase2.1-start
+git push --force-with-lease origin develop
+```
 
 Discard unapproved Phase 2 work (back to the approved Phase 1 state):
 ```
@@ -140,3 +160,6 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | 2 | tests/baseline.js | 10 new tests |
 | 2 | tests/check-sw-version.js | Created (release check) |
 | 2 | tests/README.md, docs/AUDIT_PHASE2.md | Documentation |
+| 2.1 | js/app.js | Per-key failed-write tracking, exact retry, recovery export of the open workout, leftover cleanup |
+| 2.1 | tests/baseline.js | 7 new tests, per-key failure simulator |
+| 2.1 | docs/AUDIT_PHASE2.md, DEVELOPMENT_PROGRESS.md, tests/README.md | Results, limitations, real-device checklist |

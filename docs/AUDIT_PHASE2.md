@@ -1,4 +1,4 @@
-# HYPERIONX — Phase 2 report: bug fixes and system stability
+# HYPERIONX — Phase 2 report: bug fixes and system stability (including Phase 2.1)
 
 Date: 2026-12-23 · Branch: `develop` · Production (`main`) untouched at `a8ef147` (`gym-v73`)
 
@@ -8,7 +8,10 @@ Date: 2026-12-23 · Branch: `develop` · Production (`main`) untouched at `a8ef1
 | Phase 2 start checkpoint (approved Phase 1 state) | branch `checkpoint/phase2-start` → `98261ad` (verified on GitHub) |
 | Phase 2 fixes commit | `6fbaad0` |
 | Phase 2 end checkpoint | branch `checkpoint/phase2-end` → `c9cd306` (fixes + these reports) |
-| New service-worker version | `gym-v74` (only on `develop`; not deployed) |
+| Phase 2.1 start checkpoint | branch `checkpoint/phase2.1-start` → `3cbd105` (verified on GitHub) |
+| Phase 2.1 code commit | `3e41347` |
+| Phase 2.1 end checkpoint | branch `checkpoint/phase2.1-end` → see `DEVELOPMENT_PROGRESS.md` (the commit that adds this text) |
+| New service-worker version | `gym-v74` (only on `develop`; not deployed; Phase 2.1 keeps v74 because v74 was never released) |
 
 No Git history was rewritten. No Firebase setting, authentication, security rule, data structure or storage key
 was changed. All tests use isolated browser profiles with generated data. No real user record was read or written.
@@ -169,17 +172,85 @@ What the full suite covers:
 
 - **Tested only in Chromium.** iOS Safari behaves differently: storage limits, private mode, service-worker updates and file downloads. The B1 warning and the backup download were **not** tested on a real iPhone or Android device.
 - Storage failures were simulated by overriding `setItem`. Real quota behaviour, for example when the browser evicts data, was not tested.
-- B1 cannot save what does not fit. While storage stays full, changes made during a workout survive only as long as the app stays open. The user is warned and can download a backup. The backup file includes an unfinished workout only after "Finish workout" was tapped, because an in-progress workout is not part of the backup format, which was not changed.
+- B1 cannot save what does not fit. While storage stays full, changes made during a workout survive only as long as the app stays open. The user is warned and can download a backup. Since Phase 2.1 that backup includes the open workout without finishing it (see section 8).
 - Progress photos (IndexedDB) and cloud sync errors are outside B1. Cloud mode keeps its existing "saved on this device only" message.
 - The Claude-artifact copy of the app was not changed or tested in this phase.
 - `swUpgrade` and `offlineFallback` cannot block outside requests (Playwright routing disables service workers), so those two tests may request Google Fonts. They never load Firebase.
 - The release check needs to be run (or the suite run) before a release. There is no CI to enforce it automatically.
 - Still open from Phase 1: S1 (Firestore rules not in the repo), S2–S4, B4 (spotter not tested on a real camera), B5, and T1–T6.
 
-## 7. Rollback
+## 8. Phase 2.1 — final data-recovery verification
+
+### Issues addressed
+
+| # | Requirement | Finding on Phase 2 code (`3cbd105`) | Change |
+|---|---|---|---|
+| 1 | Export an open workout while storage is full or blocked, without finishing | **Not possible**: the backup did not contain the open workout (tests `recoveryExportFull`, `recoveryExportBlocked` failed) | While saving is failing, the backup adds the open workout as a normal workout record: same id, done sets only, exactly what "Finish workout" would save |
+| 2 | Restore safely: no overwrite, no duplicates | Restore already skipped ids it has; the open workout was simply missing from the file | No change to restore. Because the exported record has the workout's own id, restoring it twice, restoring it where the finished version exists, or finishing the workout afterwards never duplicates or overwrites (`recoveryImport`) |
+| 3 | History saves but clearing the open workout fails | **Defect**: after reopening, the finished workout appeared still in progress | At start-up, an open workout whose logged sets are identical to the history record with the same id is closed. One with more logged sets is kept (`clearFails`) |
+| 4 | Repeated save attempts never duplicate | Saving uses the workout id, so no duplicates were possible; now tested end to end (`noDuplicates`) | — |
+| 5 | Retry must not report false success | **Defect**: "Try again" rewrote only workouts, routines, body weight, the open workout and settings, so it said "Saved" while, for example, a failed food-log save was still unsaved (`retryOtherData` failed). After a failed finish, retry also left the workout open | Every failed write is remembered per key with its latest value. "Try again" rewrites all of them and reports success only when none is left. Then it completes the unsaved finish ("Well done" appears only once history is saved). A later successful write of the same key also clears it |
+| 6 | Backup compatibility | — | **No backup-format change**: same `app`, same `v:2`, same fields. The added record has the same shape as every finished workout. Old backups restore as before (`oldBackup`, `backup`). No storage key added or renamed |
+
+A backward-compatible format extension was **not** needed and was **not** implemented. An optional top-level `cur`
+field would also carry an open workout's *planned but not yet done* sets. That would need your approval, and those
+sets are targets, not logged data.
+
+### Modified files (Phase 2.1)
+
+| File | Change | Reason |
+|---|---|---|
+| `js/app.js` (+25 / −11 lines) | Per-key pending writes (`lsPend`), `lsBad()`, `lsProbe`, exact `lsRetry` that completes an unsaved finish, `lsDone`; `curRec()` shared by finish and backup; `bkData` adds the open workout while saving fails; start-up closing of an identical leftover open workout | Requirements 1, 3, 5 |
+| `tests/baseline.js` (+101 / −3 lines) | 7 new tests; per-key write-failure switch in the simulator; `storageFull` now expects "Try again" to complete the finish | Requirement 7 |
+
+### Test results (actual)
+
+| Run | Result |
+|---|---|
+| 7 new tests on Phase 2 code (`3cbd105`) | **0/7 pass**. Each fails on its scenario, except `retryHonest`: there the false-success check passed and the test failed at "finish not completed". `retryOtherData` is the test that exposes the old false success |
+| Full suite on Phase 2.1 code | **28/28 PASS** (21 existing + 7 new) |
+| Release check | OK |
+
+New tests: `recoveryExportFull`, `recoveryExportBlocked`, `recoveryImport`, `clearFails`, `noDuplicates`,
+`retryHonest`, `retryOtherData`.
+
+### Remaining limitations (Phase 2.1)
+
+- The recovery backup holds the open workout's **logged** sets only, not its planned-but-undone sets (no format change).
+- If the user restores the recovery file on the same device and then logs nothing more, the restored record and the open workout are identical. On the next start the open copy is closed; only its undone planned sets disappear.
+- A recovery record restored on a device that later receives a fuller backup of the same workout keeps the partial version, because restore never overwrites an existing id (by design).
+- "Try again" rewrites the latest value of each failed key. Writes made outside `ls.set` (cloud-sync bookkeeping in `gym.sync`, the install hint) are not tracked.
+- All storage failures are simulated in Chromium (see section 9).
+
+## 9. Mandatory pre-release verification on real devices
+
+Simulated tests in desktop Chromium do **not** prove that this works on phones. Before Phase 2 / 2.1 is released to
+production, these checks must be done by hand on real devices, and the results recorded in `DEVELOPMENT_PROGRESS.md`:
+
+| # | Check | iPhone, Safari and installed to Home Screen (current iOS) | Android, Chrome and installed app |
+|---|---|---|---|
+| D1 | Update from installed gym-v73 to the new version during a workout: no reload, workout and timer kept, new version after reopening | Required | Required |
+| D2 | Full storage (fill with a large test file or many progress photos on a test install): warning bar appears; finishing shows "Workout not saved yet"; nothing lost after reopening | Required | Required |
+| D3 | "Download backup" from the warning bar actually saves a file the user can find (iOS Files / Android Downloads) and it contains the open workout | Required (iOS download handling differs) | Required |
+| D4 | That file restores on another device with no duplicates | Required | Required |
+| D5 | Private browsing / blocked storage: blocked warning appears and backup still downloads | Required (Safari private mode) | Required (Incognito) |
+| D6 | Offline: open the installed app in airplane mode; log a set; reconnect | Required | Required |
+| D7 | Rest timer: program rest shown in the exercise menu equals the countdown; changing it applies; with the screen locked | Required | Required |
+| D8 | New user (fresh install): readiness shows "No data yet" | Required | Required |
+| D9 | Hebrew (RTL), English and Russian layouts of the warning bar on a small phone | Required | Required |
+
+Use test data on a test install. Never use a real user's phone data for D2 or D5.
+
+## 10. Rollback
 
 Production is unaffected; nothing was merged or deployed.
 
+Discard only Phase 2.1 (back to the reviewed Phase 2 state):
+```
+git checkout develop
+git reset --hard checkpoint/phase2.1-start
+git push --force-with-lease origin develop
+```
 Discard all Phase 2 work and return `develop` to the approved Phase 1 state:
 ```
 git checkout develop

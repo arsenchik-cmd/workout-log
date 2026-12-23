@@ -5,7 +5,7 @@ headless Chromium (Playwright) and checks existing features. Firebase, Google Fo
 blocked, so a test run never reads or writes production data.
 
 ```
-node tests/baseline.js                 # all tests (~2.5 minutes)
+node tests/baseline.js                 # all tests (~3 minutes)
 node tests/check-sw-version.js         # release check: app files changed => sw.js VERSION raised
 node tests/baseline.js workout backup  # selected tests
 JSON_OUT=result.json node tests/baseline.js
@@ -36,6 +36,16 @@ Requirement: `require('playwright')` must resolve, with its Chromium installed.
 | offlineFallback (P2) | Offline: uncached files fail cleanly; app and navigation still work |
 | swUpgrade (P2) | Production gym-v73 updates to the new version mid-workout without reload or data loss |
 | oldBackup (P2) | A backup made by gym-v73 restores fully |
+| recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
+| recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
+| recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |
+| clearFails (P2.1) | History saves but clearing the open workout fails: no duplicate, not shown as open after reopening |
+| noDuplicates (P2.1) | Repeated failed finishes and retries create exactly one record |
+| retryHonest (P2.1) | Partial recovery keeps the warning; success only when workout and settings are saved |
+| retryOtherData (P2.1) | A failed food-log save keeps the warning until it is really saved |
+
+These run in desktop Chromium with simulated storage failures. They do not replace the real-device checks in
+`docs/AUDIT_PHASE2.md` section 9.
 
 The service-worker tests cannot block outside requests (Playwright routing disables service workers), so they may
 request Google Fonts. They never load Firebase. `swUpgrade` and `oldBackup` extract `checkpoint/v73-baseline` to a
