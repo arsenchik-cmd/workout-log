@@ -592,13 +592,17 @@ function pgCard(inTab){
   return `<section class="pgcard"><div class="pgh"><div><span class="eyebrow2">${T.pgH} · ${T.pgWk(progWeekN())} · ${T.pgWeek(v)}${isDeload()?` · ${T.dlOn}`:''}</span><h3>${T.splitN[prog.split]}</h3><p>${T.lvls[prog.lvl]} · ${T.goals[prog.goal]} · ${T.pgDaysN(prog.days.length)}</p></div>
    <div class="pgbtns"><button class="ghost sm" data-act="coachPlan">${T.cwBtnShort}</button><button class="ghost sm" data-act="pgNew" data-l="${prog.lvl}">${T.pgRebuild}</button></div></div>
    ${inTab?(prog.coach?`<div class="pgchips"><span>${T.rnMin(prog.coach.len)}</span>${prog.coach.foc.map(i=>`<span>${T.cwFoc[i]}</span>`).join('')}<span>${T.cwEx[prog.coach.ex]}</span></div>`:'')+'</section>':`<div class="pgdays">${prog.days.map((d,i)=>`<button data-act="pgDay" data-i="${i}" class="${d.dow===today?'tdy':''}">${heatFig(loadOf(d[v].map(x=>x.n)),'rf')}<span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b><small>${T.pgEx(d[v].length)}</small></button>`).join('')}</div></section>`}`}
+/* which program days are expanded: the user's choice, else today's (or the next) workout */
+let pgOpen=ls.get('gym.pgopen',null);
+function pgIsOpen(i){if(Array.isArray(pgOpen)&&pgOpen.length<=7&&pgOpen.every(x=>Number.isInteger(x)))return pgOpen.includes(i);
+  const td=new Date().getDay(),ds=prog.days;let best=0,bd=9;ds.forEach((d,j)=>{const dd=(d.dow-td+7)%7;if(dd<bd){bd=dd;best=j}});return i===best}
 function viewPlan(){if(!prog)return `<h2>${T.tabPg}</h2>${pgCard()}<p class="note pgempty">${T.pgTabEmpty}</p>`;
   const v=pgVar(),today=new Date().getDay();
   return `<h2>${T.tabPg}</h2>${pgCard(1)}
   <h3 class="pgwh">${T.pgThisWeek(v)}</h3>
-  <div class="pgfull">${prog.days.map((d,i)=>{const t=d.dow===today;return `<section class="pgday${t?' tdy':''}"><header><span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b>${t?`<em class="pgtd">${T.pgToday}</em>`:''}<small>${T.pgEx(d[v].length)}</small></header>
-   <ol class="pexl">${d[v].map((x,k)=>exRow(x,`<button class="icon swap" data-act="pgSwap" data-i="${i}" data-k="${k}" data-from="tab" aria-label="${T.pgSwap}"></button>`)).join('')}</ol>
-   <button class="${t?'pri':'ghost'} pgstart" data-act="pgStart" data-i="${i}">${T.pgStart}</button></section>`}).join('')}</div>
+  <div class="pgfull">${prog.days.map((d,i)=>{const t=d.dow===today,op=pgIsOpen(i);return `<section class="pgday${t?' tdy':''}${op?' open':''}"><button class="pghd" data-act="pgFold" data-i="${i}" aria-expanded="${op}" aria-controls="pgb-${i}">${op?'':heatFig(loadOf(d[v].map(x=>x.n)),'pgmini')}<span class="pghm"><span class="pghl"><span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b>${t?`<em class="pgtd">${T.pgToday}</em>`:''}</span>${op?'':`<small class="pgnames">${d[v].map(x=>esc(nm(x.n))).join(' · ')}</small>`}</span><small class="pgcnt">${T.pgEx(d[v].length)}</small><i class="pgchev" aria-hidden="true"></i></button>
+   ${op?`<div id="pgb-${i}"><ol class="pexl">${d[v].map((x,k)=>exRow(x,`<button class="icon swap" data-act="pgSwap" data-i="${i}" data-k="${k}" data-from="tab" aria-label="${T.pgSwap}"></button>`)).join('')}</ol>
+   <button class="${t?'pri':'ghost'} pgstart" data-act="pgStart" data-i="${i}">${T.pgStart}</button></div>`:''}</section>`}).join('')}</div>
   <p class="note">${T.pgFromYou}</p>
   <button class="ghost pgdel" data-act="pgDel">${T.pgDel}</button>`}
 function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
@@ -2067,12 +2071,14 @@ const ACT={
     if(f==='lvl'){x.lvl=v}else if(f==='goal'){x.goal=v}else if(f==='n'){x.n=v;x.dows=DOWS[v].slice();x.ov={};x.ed=null}
     else if(f==='dow'){if(x.dows.includes(v))x.dows=x.dows.filter(w=>w!==v);else if(x.dows.length<x.n)x.dows.push(v);else{x.dows.shift();x.dows.push(v)}if(x.ov)for(const k in x.ov)if(!x.dows.includes(+k))delete x.ov[k]}
     pgSheet();$(el.id)?.focus({preventScroll:true})},
-  pgCreate:()=>{const x=pgDraft;if(!x||x.dows.length!==x.n)return;prog=buildProg(x);saveProg();
+  pgCreate:()=>{const x=pgDraft;if(!x||x.dows.length!==x.n)return;prog=buildProg(x);saveProg();pgOpen=null;ls.set('gym.pgopen',null);
     const plan={};[0,1,2,3,4,5,6].forEach(w=>plan[w]=[]);prog.days.forEach(d=>plan[d.dow]=TGRP[d.t].slice());st.plan=plan;saveSt();closeM();goTab('pg');toast(T.pgCreated)},
   pgDayT:(d,el)=>{const x=pgDraft;if(!x)return;const w=+d.w;x.ed=x.ed===w?null:w;const y=$('mp').scrollTop;pgSheet();$('mp').scrollTop=y;requestAnimationFrame(()=>document.querySelector('.pgtpick')?.scrollIntoView({block:'nearest',behavior:'smooth'}))},
   pgPickT:d=>{const x=pgDraft;if(!x||x.ed==null)return;x.ov=x.ov||{};x.ov[x.ed]=d.t;x.ed=null;const y=$('mp').scrollTop;pgSheet();$('mp').scrollTop=y},
   pgDlT:()=>{if(!pgDraft)return;pgDraft.dl=pgDraft.dl===false;$('pgdl').setAttribute('aria-checked',String(pgDraft.dl!==false))},
   pgDay:d=>openPgDay(+d.i),
+  pgFold:d=>{const i=+d.i,cur_=prog.days.map((_,j)=>j).filter(pgIsOpen);pgOpen=cur_.includes(i)?cur_.filter(j=>j!==i):[...cur_,i];ls.set('gym.pgopen',pgOpen);const y=scrollY;render();scrollTo(0,y);
+    requestAnimationFrame(()=>{const b=document.querySelector(`[data-act=pgFold][data-i="${i}"]`);if(b){b.focus({preventScroll:true});if(pgOpen.includes(i)){const r=b.closest('.pgday').getBoundingClientRect();if(r.bottom>innerHeight-80)b.closest('.pgday').scrollIntoView({block:'start',behavior:'smooth'})}}})},
   pgStart:d=>startProgDay(+d.i),
   pgSwap:d=>{const day=prog?.days[+d.i];if(!day)return;const L=day[pgVar()],x=L[+d.k],used=new Set(L.map(y=>y.n));
     const alt=pickFor(x.k,x.c,prog.lvl,used,new Set([x.n]));if(!alt){return}L[+d.k]={...x,n:alt,...dose(x.c&&CMP(alt),prog.lvl,prog.goal)};saveProg();if(d.from!=='tab')openPgDay(+d.i);toast(T.pgSwapped);render()},

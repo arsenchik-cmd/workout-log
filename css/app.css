@@ -1935,3 +1935,20 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 .fcall{display:flex;gap:16px;justify-content:center;font-size:12.5px;color:var(--mute)}
 .fcall i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;vertical-align:0}
 .fcall .lf{background:var(--acc-ink)}.fcall .lw{box-shadow:inset 0 0 0 1.5px var(--cyan)}
+/* v57: collapsible program days */
+.pgfull{display:grid;gap:10px}
+.pgday{padding:6px}
+.pgday.open{padding:6px 14px 14px}
+.pghd{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px;margin:0;background:none;border-radius:calc(var(--r-lg) - 6px);color:var(--ink);text-align:start;font:inherit;box-shadow:none}
+.pgday.open .pghd{padding:8px 0 10px;min-height:52px}
+.pghd:hover:not(:disabled){background:rgb(255 255 255/.04)}
+.pghm{display:grid;gap:3px;min-width:0;flex:1}
+.pghl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pghl b{font-size:17px}
+.pgnames{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgcnt{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.pgchev{flex:none;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s var(--spring)}
+.pgday.open .pgchev{transform:rotate(-135deg) translate(-2px,-2px)}
+.fig.pgmini{width:46px;flex:none}
+.pgday.open>div{animation:fxin .3s var(--spring) both}
+@media(max-width:380px){.pgcnt{display:none}}
