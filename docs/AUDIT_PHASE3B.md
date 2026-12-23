@@ -150,6 +150,7 @@ Test environment limits, stated honestly:
 - B4 and B5 from the Phase 1 audit.
 - Run `node tests/check-sw-version.js` before any release.
 - Phase 3B adds real-device checks of the tab bar and the action dock: safe areas, dynamic viewport height, and that the start button stays above the iPhone home indicator.
+- Step 4 adds real-device checks of the active workout: Done set and the spotter button above the home indicator, the steppers with real touch and the numeric keypad, and the rest timer bar on a real narrow phone.
 
 ## 8. Rollback
 
@@ -157,6 +158,7 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before step 4 (active workout) | `checkpoint/phase3b-step4-start` (= gym-v78, `36a1f90`) |
 | Before step 3 | `checkpoint/phase3b-step2` |
 | Before step 2 | `checkpoint/phase3b-step1` |
 | Before Phase 3B | `checkpoint/phase3b-start` |
