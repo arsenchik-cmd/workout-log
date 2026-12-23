@@ -2056,3 +2056,61 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
   background:var(--bad,#c62828);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px;line-height:1.4}
 .lswarn b{font-size:15px}.lswarn .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .lswarn button.ghost{color:#fff;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.7);box-shadow:none;text-shadow:none}
+
+/* ==========================================================================
+   Phase 3B · step 1 · shared design tokens (approved in Phase 3A)
+   New names only (--hx-*): nothing above reads them, so adding this block changes no screen.
+   Screens move to these tokens one by one in later steps. Colours use light-dark(), so they follow
+   both the system theme and the in-app theme switch (data-theme sets color-scheme).
+   ========================================================================== */
+:root{
+  /* surfaces and text */
+  --hx-bg:light-dark(#F4F4F6,#0A0A0C);            /* Chalk White / Obsidian */
+  --hx-s1:light-dark(#FFFFFF,#151518);            /* card, tab bar */
+  --hx-s2:light-dark(#EBEBEF,#1F1F24);            /* control inside a card (Carbon Steel) */
+  --hx-line:light-dark(#DEDEE3,#2A2A31);
+  --hx-ink:light-dark(#0A0A0C,#F4F4F6);           /* text: 18:1 */
+  --hx-mu:light-dark(#55555D,#A1A1AA);            /* secondary text: ≥6.7:1 */
+  /* brand accent: Hyper Orange is a fill with Obsidian text (6.9:1); as text use --hx-acc-ink */
+  --hx-acc:#FF6B1A;--hx-on-acc:#0A0A0C;
+  --hx-acc-ink:light-dark(#B8410A,#FF7A2E);       /* ≥5.0:1 */
+  --hx-info:light-dark(#0B6FB0,#1EA7FF);          /* Pulse Blue: data lines, links */
+  /* status, also recovery: always shown with a word or number, never colour alone.
+     Text contrast ≥4.5:1 on --hx-bg and --hx-s1 in both themes. */
+  --hx-ok:light-dark(#1A7A43,#3DD68C);            /* recovered / done (green) */
+  --hx-warn:light-dark(#A35A00,#FFB020);          /* recovering (amber) */
+  --hx-bad:light-dark(#C81D32,#FF5A6B);           /* fatigued / error (red) */
+  --hx-none:light-dark(#6B6B73,#8E8E98);          /* not enough data (neutral) */
+  --hx-focus:light-dark(#0B6FB0,#7CC8FF);
+
+  /* type: system font first (San Francisco on Apple, Segoe UI on Windows, then Heebo, Roboto),
+     so Latin, Hebrew and Cyrillic come from one family on each device */
+  --hx-font:var(--sys);
+  --hx-font-num:Archivo,var(--sys);
+  --hx-fs-display:44px;--hx-fs-t1:30px;--hx-fs-t2:24px;--hx-fs-head:17px;--hx-fs-body:15px;--hx-fs-cap:13px;
+  --hx-fs-input:16px;                             /* 16px stops iPhone Safari zooming into fields */
+  --hx-fs-tab:11px;                               /* tab-bar labels: smallest text in the app */
+
+  /* space: 4-point grid */
+  --hx-1:4px;--hx-2:8px;--hx-3:12px;--hx-4:16px;--hx-5:20px;--hx-6:24px;--hx-8:32px;--hx-12:48px;
+  --hx-gut:20px;
+
+  /* shape */
+  --hx-r-chip:999px;--hx-r-ctl:14px;--hx-r-card:20px;--hx-r-hero:24px;
+
+  /* touch targets */
+  --hx-tap:44px;--hx-tap-set:48px;--hx-tap-primary:56px;--hx-tap-done:64px;
+
+  /* motion */
+  --hx-dur:.18s;--hx-ease:cubic-bezier(.2,.8,.2,1);
+
+  /* layout: safe areas and the real visible height (dvh shrinks with the browser bars) */
+  --hx-safe-t:env(safe-area-inset-top,0px);--hx-safe-b:env(safe-area-inset-bottom,0px);
+  --hx-safe-l:env(safe-area-inset-left,0px);--hx-safe-r:env(safe-area-inset-right,0px);
+  --hx-vh:100vh;
+  --hx-tabbar:0px;                                /* height of the bottom tab bar (phones only) */
+  --hx-dock:0px;                                  /* height of the action dock while one is shown */
+  --hx-z-dock:23;--hx-z-nav:24;
+}
+@supports(height:100dvh){:root{--hx-vh:100dvh}}
+@media(prefers-reduced-motion:reduce){:root{--hx-dur:0s}}

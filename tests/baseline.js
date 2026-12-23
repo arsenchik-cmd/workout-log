@@ -320,14 +320,16 @@ const TESTS={
     await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-act=done]')].find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,500);
     let navs=0;p.on('framenavigated',f=>{if(f===p.mainFrame())navs++});
     srv.root=ROOT;await p.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
-    for(let i=0;i<60;i++){const k=await p.evaluate(()=>caches.keys());if(k.includes('gym-v74')&&!k.includes('gym-v73'))break;await wait(p,500)}
-    const keys=await p.evaluate(()=>caches.keys());assert(keys.includes('gym-v74')&&!keys.includes('gym-v73'),'update did not activate: '+keys);
+    const NEW=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8').match(/VERSION='([^']+)'/)[1];/* the version in this checkout */
+    assert(NEW!=='gym-v73','this checkout still has the production version');
+    for(let i=0;i<60;i++){const k=await p.evaluate(()=>caches.keys());if(k.includes(NEW)&&!k.includes('gym-v73'))break;await wait(p,500)}
+    const keys=await p.evaluate(()=>caches.keys());assert(keys.includes(NEW)&&!keys.includes('gym-v73'),'update did not activate: '+keys);
     assert(keys.includes('gym-mp-1.5.0'),'spotter engine cache was deleted by the update');assert(navs===0,'the page was reloaded by the update');
     let c=await store(p,'gym.cur');assert(c&&c.ex[0].sets.filter(s=>s.done).length===2,'workout changed during the update');
     assert(await store(p,'gym.timer'),'rest timer was lost during the update');
     await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-act=done]')].find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,400);
     await p.reload();await wait(p,1200);c=await store(p,'gym.cur');assert(c&&c.ex[0].sets.filter(s=>s.done).length===3,'workout not kept after reopening on the new version');
-    const swSrc=await p.evaluate(()=>fetch('sw.js').then(r=>r.text()));assert(/gym-v74/.test(swSrc),'new version not served');
+    const swSrc=await p.evaluate(()=>fetch('sw.js').then(r=>r.text()));assert(swSrc.includes("VERSION='"+NEW+"'"),'new version not served');
     assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close();srv.close()},
   /* Backup files made by the production version (gym-v73) restore into this version. */
   async oldBackup(){const srv=await serve(oldTree()),base='http://127.0.0.1:'+srv.address().port;
