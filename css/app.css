@@ -1896,3 +1896,11 @@ mark{background:color-mix(in srgb,var(--volt) 30%,transparent);color:inherit;bor
 /* v52: anatomical figures (styles reach the shared sprite through variables) */
 .bfig{--sil2:light-dark(#bdbdb6,#26262b);--bst:light-dark(rgb(255 255 255/.85),rgb(12 12 16/.8));--bsw:3}
 .figx{--bsw:3.6}
+body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
+/* v54: segments always fit the screen, however long the words */
+.thseg,.goalseg{display:flex;width:100%;max-width:100%;box-sizing:border-box}
+.thseg button,.goalseg button{flex:1 1 auto;min-width:0;padding-inline:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:380px){.thseg button,.goalseg button{font-size:13.5px;padding-inline:5px}.thseg button{gap:5px}.thseg .thi{width:16px;height:16px}}
+body:has(#m.on) #cdpill{visibility:hidden;pointer-events:none}
+body:has(#cdpill){padding-bottom:calc(var(--nav-h) + 112px)}
+body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}

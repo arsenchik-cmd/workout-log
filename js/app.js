@@ -1865,7 +1865,7 @@ function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</
   <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`)}
 const cleanW=w=>({id:String(w.id).slice(0,40),name:String(w.name??'').slice(0,80),start:+w.start,end:+w.end||+w.start,
   ex:(Array.isArray(w.ex)?w.ex:[]).slice(0,60).map(e=>({name:String(e?.name??'').slice(0,80),note:String(e?.note??'').slice(0,500),...(e?.sg?{sg:String(e.sg).slice(0,16)}:{}),
-    sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:String(s?.w??'').slice(0,8),r:String(s?.r??'').slice(0,6),done:!!s?.done,...(s?.wu?{wu:true}:{}),...([1,2,3].includes(+s?.f)?{f:+s.f}:{})}))})),...(w.dl?{dl:true}:{})});
+    sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:isFinite(+s?.w)&&+s.w>=0&&+s.w<=650&&s?.w!==''&&s?.w!=null?String(+s.w).slice(0,8):'',r:isFinite(+s?.r)&&+s.r>=0&&+s.r<=200&&s?.r!==''&&s?.r!=null?String(Math.round(+s.r)):'',done:!!s?.done,...(s?.wu?{wu:true}:{}),...([1,2,3].includes(+s?.f)?{f:+s.f}:{})}))})),...(w.dl?{dl:true}:{})});
 const cleanR=r=>({id:String(r.id).slice(0,40),name:String(r.name??'').slice(0,80),created:+r.created||Date.now(),ex:(Array.isArray(r.ex)?r.ex:[]).slice(0,60).map(n=>String(n).slice(0,80))});
 
 /* ---------- rest timer: in-app pill and full-screen view, lock-screen media controls, background notification ---------- */
@@ -1992,6 +1992,7 @@ const ACT={
     if(s.done){s.done=false;delete s.f;if(fq&&fq[0]==d.i&&fq[1]==d.j)fq=null;saveCur();renderKeep();return}
     const h=ph(e,+d.j);if(s.w==='')s.w=h.w;if(s.r==='')s.r=h.r;
     if(!(+s.r>0)){saveCur();renderKeep(`r-${d.i}-${d.j}`);toast(T.needReps);return}
+    if(!(+s.w>=0)||+s.w>650||+s.r>200){saveCur();renderKeep(+s.r>200?`r-${d.i}-${d.j}`:`w-${d.i}-${d.j}`);toast(T.setBad);return}
     s.done=true;fq=s.wu?fq:[+d.i,+d.j];saveCur();renderKeep();if(!gmOn)requestAnimationFrame(()=>$(`ex-${d.i}`)?.querySelector('.frow')?.scrollIntoView({block:'nearest',behavior:'smooth'}));return afterSet(+d.i,+d.j)},
   feel:d=>{const s=cur?.ex[d.i]?.sets[d.j];if(!s)return;s.f=+d.v;fq=null;saveCur();vib(10);if(tBigOn)$('tfeel').innerHTML='';if(gmOn)gymRender();renderKeep()},
   feelOpen:d=>{fq=[+d.i,+d.j];render();$(`ex-${d.i}`)?.querySelector('.frow')?.scrollIntoView({block:'nearest',behavior:'smooth'})},
@@ -2101,7 +2102,7 @@ const ACT={
     try{navigator.clipboard.writeText(data).then(()=>done(T.copied),()=>{$('bk').value=data;$('bk').select();done(T.copyManual)})}catch{$('bk').value=data;$('bk').select();done(T.copyManual)}},
   importB:async()=>{let o;try{o=JSON.parse($('bk').value)}catch{}
     if(!o||o.app!=='gym-log'||!Array.isArray(o.hist)){$('bkmsg').textContent=T.badBackup;return}
-    const ws=o.hist.filter(w=>w&&w.id&&isFinite(+w.start)).map(cleanW).filter(w=>!hist.some(h=>h.id===w.id));
+    const ws=o.hist.filter(w=>w&&w.id&&isFinite(+w.start)).map(cleanW).filter(w=>w.ex.some(e=>e.name&&e.sets.length)&&!hist.some(h=>h.id===w.id));
     const rs=(Array.isArray(o.routines)?o.routines:[]).filter(r=>r&&r.id).map(cleanR).filter(r=>!routines.some(x=>x.id===r.id));
     const bs=(Array.isArray(o.bw)?o.bw:[]).filter(x=>x&&x.id&&+x.t&&+x.kg>0&&+x.kg<500).map(x=>({id:String(x.id).slice(0,40),t:+x.t,kg:+x.kg})).filter(x=>!bw.some(b=>b.id===x.id));
     for(const w of ws)await put('w',w);for(const r of rs)await put('r',r);for(const b of bs)await put('b',b);
@@ -2112,7 +2113,7 @@ const IN={
   ...PH_IN,
   ...ME_IN,
   wname:el=>{cur.name=el.value;saveCur()},
-  set:el=>{const d=el.dataset;cur.ex[d.i].sets[d.j][d.f]=el.value.replace(',','.').trim();saveCur()},
+  set:el=>{const d=el.dataset;let v=el.value.replace(',','.').trim();const c=d.f==='r'?v.replace(/\D/g,''):v.replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1');if(c!==v){v=c;el.value=c}cur.ex[d.i].sets[d.j][d.f]=v;saveCur()},
   exNote:el=>{cur.ex[el.dataset.i].note=el.value.slice(0,500);saveCur()},
   exRest:el=>{st.restBy[cur.ex[el.dataset.i].name]=+el.value;saveSt()},
   pq:drawPick,
