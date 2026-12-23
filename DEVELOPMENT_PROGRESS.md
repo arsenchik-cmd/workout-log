@@ -14,7 +14,7 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 
 ## Baseline (before Phase 1)
 
-- Checkpoint tag: `checkpoint-v73-baseline` → commit `a8ef147` on `main`
+- Checkpoint: branch `checkpoint/v73-baseline` → commit `a8ef147` (production `main` at the start). A local tag `checkpoint-v73-baseline` also exists; pushing tags is refused by this environment, so checkpoints are kept as branches.
 - Service-worker cache version in production: `gym-v73`
 - User data lives in the browser (`localStorage`, keys `gym.*`) and, when signed in with Google, in Firebase.
   Data is stored in kg regardless of the display unit. No phase may rename or drop these keys without a migration.
@@ -28,7 +28,7 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 
 ## Completed tasks
 
-- Setup: baseline checkpoint tag, `develop` branch, this file. No application code changed.
+- Setup: baseline checkpoint branch, `develop` branch, this file. No application code changed.
 
 ## Test results
 
@@ -63,7 +63,7 @@ Baseline (last run on production code `a8ef147`, local Chromium via Playwright):
 Production (`main`) back to the baseline, keeping history:
 ```
 git checkout main
-git revert --no-edit checkpoint-v73-baseline..HEAD   # one revert commit per change since the baseline
+git revert --no-edit checkpoint/v73-baseline..HEAD   # one revert commit per change since the baseline
 git push origin main                                # GitHub Pages redeploys in ~1–2 minutes
 ```
 Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
@@ -71,7 +71,7 @@ Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
 Discard unapproved development work:
 ```
 git checkout develop
-git reset --hard checkpoint-v73-baseline   # or the phase's checkpoint tag
+git reset --hard checkpoint/v73-baseline   # or the phase checkpoint branch
 git push --force-with-lease origin develop
 ```
 User data is not touched by a code rollback (it lives in the browser and Firebase).
