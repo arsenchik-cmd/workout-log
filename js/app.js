@@ -13,7 +13,9 @@ const first=(...a)=>a.find(x=>x!==undefined&&x!==null&&x!=='')??'';
 let lang=LANGS.some(l=>l.k===ls.get('gym.lang','he'))?ls.get('gym.lang','he'):'he',T=TX[lang];
 const L1=()=>LANGS.find(l=>l.k===lang);
 const loc=()=>L1().loc;
-const nm=n=>lang==='he'?n:lang==='ru'?(EXR[n]||EX[n]||n):(EX[n]||n);
+/* names saved in English (e.g. a workout started while the app was in English) still show in the current language */
+const REV1={};for(const[h,e]of Object.entries(EX)){const k=e.toLowerCase();if(!(k in REV1))REV1[k]=h}
+const nm=n=>{const k=EX[n]?n:(REV1[String(n).toLowerCase()]||n);return lang==='he'?k:lang==='ru'?(EXR[k]||EX[k]||n):(EX[k]||n)};
 const mn=k=>MN[k][{he:0,en:1,ru:2}[lang]]||MN[k][1];
 const tipOf=n=>lang==='ru'?TIPR[n]||'':TIP[n]?.[lang==='en'?1:0]||'';
 const num=(n,d=1)=>(+n||0).toLocaleString(loc(),{maximumFractionDigits:d});

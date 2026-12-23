@@ -1990,3 +1990,11 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 .jmp.sub button[aria-selected=true]{background:var(--volt);color:#0A0A0C;box-shadow:0 6px 18px -8px rgb(255 107 26/.7)}
 .stpage>h3:first-child,.stpage>.achh:first-child{margin-top:4px}
 .stpage{min-height:50vh}
+/* v64: every button surface is glossy */
+[hidden]{display:none!important}
+.hiscta,.gsl button,.nucal,.madd,.sslink button,.ssg .sslink button,#mp>.row:first-child [data-act=close],label.btn.ghost{
+  background:var(--gbg),var(--gfill);box-shadow:inset 0 0 0 1px var(--gedge),inset 0 1px 0 var(--ghi),0 6px 16px -10px var(--gshc);
+  -webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8)}
+.gsl button.ok{background:var(--gbg),var(--gfill)}
+.madd{box-shadow:inset 0 0 0 1px var(--gedge),inset 0 1px 0 var(--ghi)}
+.hiscta:hover:not(:disabled),.gsl button:hover:not(:disabled){background:var(--gbg),light-dark(rgb(255 255 255/.75),rgb(48 48 56/.5))}
