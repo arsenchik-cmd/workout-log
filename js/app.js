@@ -5,7 +5,9 @@
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){lsFail++;lsBad=true;lsErr=e&&e.name||'';setTimeout(()=>lsWarn());return false}}};
+/* B1: a write that fails (storage full or blocked) is counted and shown; nothing already saved is touched, because a failed setItem leaves the old value in place */
+let lsFail=0,lsBad=false,lsErr='';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DAY=864e5,RESTS=[30,45,60,90,120,150,180,240,300],PLATES=[25,20,15,10,5,2.5,1.25];
 const first=(...a)=>a.find(x=>x!==undefined&&x!==null&&x!=='')??'';
@@ -143,6 +145,8 @@ function fatigue(t,ws){const f={};
   for(const[w,load]of ws){const h=(t-(w.end||w.start))/36e5;if(h<0||h>110)continue;
     for(const k in load){if(!RECH[k]||!load[k])continue;const R=RECH[k]*(.6+.4*Math.min(1,load[k]/8)),rem=1-h/R;if(rem>0)f[k]=Math.min(1,(f[k]||0)+Math.min(1,.3+load[k]*.12)*rem)}}
   return f}
+/* with no workout logged yet there is nothing to base a readiness score on, so screens show "no data" instead of 100% */
+const recNo=()=>!hist.length&&!(cur&&nSets(cur));
 function recovery(){const t=Date.now(),ws=[...(cur?[cur]:[]),...hist.filter(w=>w.start>t-6*DAY)].map(w=>[w,muscleLoad([w])]),f0=fatigue(t,ws),r={},eta={};
   for(const k in RECH)r[k]=Math.round(100*(1-(f0[k]||0)));
   const open=Object.keys(r).filter(k=>r[k]<90);
@@ -161,13 +165,13 @@ function mapCard(last7){
     return `<div class="mapcard">${seg}<div class="bmx">${bmStat(last7.length,T.bmWk)}${figHero(ks=>{const v=Math.max(0,...ks.map(k=>kv(ld,k)||0));return v?`color-mix(in srgb,var(--hi) ${Math.round(35+65*v/max)}%,var(--mus))`:'var(--mus)'},lab)}${bmStat(sets,T.bmSets)}</div>${bmSide()}<p class="bmtip" aria-live="polite">${T.bmTap}</p><p class="cap">${T.weekMap}</p></div>`}
   const{r,eta}=recovery(),low=Object.keys(r).filter(k=>r[k]<90).sort((a,b)=>r[a]-r[b]),groups=Object.keys(LIB).filter(g=>g!=='בטן').map(g=>[g,grpReady(r,g)]).sort((a,b)=>b[1]-a[1]);
   const lastT=hist.length?Math.max(...hist.map(w=>w.end||w.start)):0,hrs=lastT?(Date.now()-lastT)/36e5:0,ready=Object.keys(RECH).filter(k=>r[k]>=90).length;
-  mapInfo=x=>{const k=BREG[x]?.find(q=>kv(r,q)!=null);if(!k||!MN[k])return'';const v=kv(r,k);return`${mn(k)} · ${T.recPct(v)}${v<90&&eta[k]?' · '+T.recIn(eta[k]):''}`};
+  const nd=recNo();mapInfo=x=>{const k=BREG[x]?.find(q=>kv(r,q)!=null);if(!k||!MN[k])return'';const v=kv(r,k);if(nd)return`${mn(k)} · ${T.hRdNone}`;return`${mn(k)} · ${T.recPct(v)}${v<90&&eta[k]?' · '+T.recIn(eta[k]):''}`};
   const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}%`).join(', ');
-  return `<div class="mapcard">${seg}<div class="bmx">${lastT?(hrs<48?bmStat(Math.max(0,Math.round(hrs)),T.bmHours):bmStat(Math.floor(hrs/24),T.bmDays)):bmStat('–',T.bmDays)}${figHero(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(!vs.length)return'var(--mus)';const v=Math.min(...vs);return v>=90?'color-mix(in srgb,var(--ok) 42%,var(--mus))':recCol(v)},lab)}${bmStat(`${ready}/${Object.keys(RECH).length}`,T.bmReady)}</div>${bmSide()}<p class="bmtip" aria-live="polite">${T.bmTap}</p>
+  return `<div class="mapcard">${seg}<div class="bmx">${lastT?(hrs<48?bmStat(Math.max(0,Math.round(hrs)),T.bmHours):bmStat(Math.floor(hrs/24),T.bmDays)):bmStat('–',T.bmDays)}${figHero(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(nd||!vs.length)return'var(--mus)';const v=Math.min(...vs);return v>=90?'color-mix(in srgb,var(--ok) 42%,var(--mus))':recCol(v)},lab)}${bmStat(nd?'–':`${ready}/${Object.keys(RECH).length}`,T.bmReady)}</div>${bmSide()}<p class="bmtip" aria-live="polite">${T.bmTap}</p>
    <div class="rleg">${T.recLeg.map((l,i)=>`<span><i class="l${i}"></i>${l}</span>`).join('')}</div>
-   ${low.length?`<ul class="rlist">${low.slice(0,4).map(k=>`<li><span>${esc(mn(k))}</span><span class="trk"><i style="width:${Math.max(4,r[k])}%;background:${recCol(r[k])}"></i></span><em>${T.recIn(eta[k]||'110+')}</em></li>`).join('')}</ul>`:`<p class="cap">${T.recAll}</p>`}
-   <p class="rbest">${T.recBest}</p>
-   <div class="rgroups">${groups.slice(0,3).map(([g,v])=>`<button data-act="libGo" data-g="${esc(g)}">${exFig(g,'rg')}<b>${esc(nm(g))}</b><span style="--rc:${recCol(v)}">${T.recPct(v)}</span></button>`).join('')}</div>
+   ${low.length?`<ul class="rlist">${low.slice(0,4).map(k=>`<li><span>${esc(mn(k))}</span><span class="trk"><i style="width:${Math.max(4,r[k])}%;background:${recCol(r[k])}"></i></span><em>${T.recIn(eta[k]||'110+')}</em></li>`).join('')}</ul>`:`<p class="cap">${nd?T.recNone:T.recAll}</p>`}
+   ${nd?'':`<p class="rbest">${T.recBest}</p>`}
+   <div class="rgroups">${nd?'':groups.slice(0,3).map(([g,v])=>`<button data-act="libGo" data-g="${esc(g)}">${exFig(g,'rg')}<b>${esc(nm(g))}</b><span style="--rc:${recCol(v)}">${T.recPct(v)}</span></button>`).join('')}</div>
    <p class="note">${T.recP}</p></div>`}
 const loadOf=names=>{const m={};names.forEach(n=>{const mm=MUS[n];if(mm){mm[0].forEach(k=>m[k]=(m[k]||0)+1);mm[1].forEach(k=>m[k]=(m[k]||0)+.5)}});return m};
 function streak(){const has=new Set(hist.map(h=>weekStart(h.start)));let w=weekStart(Date.now());if(!has.has(w))w=weekStart(w-1);let n=0;while(has.has(w)){n++;w=weekStart(w-1)}return n}
@@ -272,7 +276,7 @@ function glowRing(f){const C=2*Math.PI*50,c2=2*Math.PI*38;
   return `<svg class="gring" viewBox="0 0 124 124" aria-hidden="true"><circle cx="62" cy="62" r="50" class="gtr"/><circle cx="62" cy="62" r="50" class="gar" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C*(1-Math.max(.02,f))).toFixed(1)}"/>
   <circle cx="62" cy="62" r="38" class="gin" style="stroke-dasharray:${(c2*.86).toFixed(1)} ${(c2*.14).toFixed(1)}"/></svg>`}
 function dash(S,wk){
-  const{r}=recovery(),ks=Object.keys(r),avg=Math.round(ks.reduce((a,k)=>a+r[k],0)/ks.length),rd=ks.filter(k=>r[k]>=90).length,lv=avg>=85?0:avg>=60?1:2,last=hist[0];
+  const nd=recNo(),{r}=recovery(),ks=Object.keys(r),avg=Math.round(ks.reduce((a,k)=>a+r[k],0)/ks.length),rd=ks.filter(k=>r[k]>=90).length,lv=avg>=85?0:avg>=60?1:2,last=hist[0];
   const days=last?Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-new Date(last.start).setHours(0,0,0,0))/DAY)):0;
   /* session forecast: last volume of each planned exercise, planned sets, typical duration */
   const est=S.ex.reduce((a,n)=>a+(series(n).at(-1)?.vol||0),0),recent=hist.slice(0,10),vmax=Math.max(est,...recent.map(vol),1);
@@ -285,9 +289,9 @@ function dash(S,wk){
   const wkc=[6,5,4,3,2,1].map(i=>{const a=weekStart(ws0-i*7*DAY+DAY*3);return hist.filter(w=>weekStart(w.start)===a).length});
   const cons=Math.round(100*wkc.slice(2).reduce((a,c)=>a+Math.min(c,goal),0)/(goal*4)),cs=spark(wkc,110,44,4);
   return `<section class="dash">
-  <div class="gcard ready"><div class="rdtx"><span class="glab">${T.hReady}</span><b class="rdn" dir="ltr">${avg}</b><span class="rdst">${T.hRdSt[lv]}</span>
-    <small>${last?T.hLast(days):T.hNoLast}</small><small>${T.hMus(rd,ks.length)}</small></div>${glowRing(avg/100)}
-    <p class="rdft">${T.hRdTip[lv]}</p></div>
+  <div class="gcard ready"><div class="rdtx"><span class="glab">${T.hReady}</span><b class="rdn" dir="ltr">${nd?'–':avg}</b><span class="rdst">${nd?T.hRdNone:T.hRdSt[lv]}</span>
+    <small>${last?T.hLast(days):T.hNoLast}</small>${nd?'':`<small>${T.hMus(rd,ks.length)}</small>`}</div>${glowRing(nd?0:avg/100)}
+    <p class="rdft">${nd?T.hRdNoneTip:T.hRdTip[lv]}</p></div>
   <div class="gcard sess"><span class="glab2">${T.hSess}${S.sub?` · ${esc(S.sub)}`:''}</span><b class="sst">${esc(S.t)}</b>
     ${S.warn?`<p class="rwarn">${S.warn}</p>`:''}
     <div class="sbody"><div class="obars"><span class="glab">${T.hOut}</span>
@@ -328,7 +332,7 @@ function viewLib(){
   if(libQ.trim())return `<h2>${T.lib}</h2>${libSearchBox()}`;
   return `<h2>${T.lib}</h2>${libSearchBox()}
   <div class="gtabs" role="tablist" aria-label="${T.lib}">${G.map((g,i)=>`<button role="tab" id="gt-${i}" data-act="libG" data-g="${esc(g)}" aria-selected="${g===libG}">${exFig(g,'tf')}<span>${esc(nm(g))}</span></button>`).join('')}</div>
-  <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}${(v=>` <span class="rchip" style="--rc:${recCol(v)}">${T.recPct(v)}</span>`)(grpReady(recovery().r,libG))}</p>
+  <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}${recNo()?'':(v=>` <span class="rchip" style="--rc:${recCol(v)}">${T.recPct(v)}</span>`)(grpReady(recovery().r,libG))}</p>
     <button class="pri" data-act="startGroup" data-g="${esc(libG)}">${T.startGroup(nm(libG))}</button><p class="note">${T.startGroupP}</p></div></section>
   <div class="chips lvf">${[-1,0,1,2].map(l=>`<button id="lf-${l+1}" data-act="lvF" data-v="${l}" aria-pressed="${lvF===l}">${l<0?T.lvlAll:`<i class="lvd l${l}"></i>${T.lvls[l]}`}</button>`).join('')}</div>
   ${lvF>=0&&!LIB[libG].some(n=>LVL(n)===lvF+1)?`<p class="sub es">${T.noMatch}</p>`:''}
@@ -541,7 +545,13 @@ let mOpen=false,lastFocus=null,askFn=null,toastT=null,undoFn=null;
 function openM(html){cancelAnimationFrame(demoRaf);$('toast').classList.remove('on');if(!mOpen){lastFocus=document.activeElement;navPush('m')}$('mp').innerHTML=html;$('m').classList.add('on');mOpen=true;$('mp').scrollTop=0;$('mp').focus()}
 function closeM(fromBack){if(mOpen&&!fromBack)navPop('m');cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';setTimeout(cdSync);try{lastFocus?.focus?.({preventScroll:true})}catch{}}
 function ask(title,text,yes,fn){askFn=fn;openM(`<h2>${esc(title)}</h2><p class="sub">${esc(text)}</p><div class="row"><button class="pri" data-act="askY">${esc(yes)}</button><button class="ghost" data-act="close">${T.no}</button></div>`)}
-function toast(msg,undo){$('toastm').textContent=msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
+/* B1: persistent warning while saving fails; offers a backup file and a retry */
+function lsWarn(){if(!lsBad||typeof T==='undefined')return;let el=$('lswarn');
+  if(!el){el=document.createElement('div');el.id='lswarn';el.className='lswarn';el.setAttribute('role','alert');document.body.append(el)}
+  el.innerHTML=`<b>${lsErr==='SecurityError'?T.lsBlockedH:T.lsFullH}</b><span>${lsErr==='SecurityError'?T.lsBlockedP:T.lsFullP}</span><div class="row"><button class="pri sm" data-act="bkFile">${T.lsBackup}</button><button class="ghost sm" data-act="lsRetry">${T.lsRetry}</button></div>`}
+function lsRetry(){lsBad=false;const f0=lsFail;if(!colOf('w'))persistLocal();saveCur();saveSt();
+  if(lsFail===f0){$('lswarn')?.remove();toast(T.lsOk)}else lsWarn()}
+function toast(msg,undo){$('toastm').textContent=lsBad?T.lsToast:msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
 
 /* ---------- animated exercise demo (js/anim.js) ---------- */
 let demoRaf=0,demoName='',demoT0=0,demoPaused=false,demoSlow=false,demoPhase=0,demoMode='',d3=false;
@@ -2152,7 +2162,9 @@ async function finishNow(){
   const w={id:cur.id,name:cur.name,start:cur.start,end:Date.now(),ex:cur.ex.map(e=>({name:e.name,note:e.note||'',sets:doneSets(e).map(s=>({w:s.w,r:s.r,done:true,...(s.f?{f:s.f}:{})}))})).filter(e=>e.sets.length),...(isDeload()?{dl:true}:{})};
   const prs=w.ex.map(e=>{const b=old[e.name];if(!b)return null;const top=Math.max(...e.sets.map(s=>+s.w||0)),rm=Math.max(...e.sets.map(s=>e1rm(+s.w||0,+s.r)));
     return top>b.w?{n:e.name,k:T.prW,a:b.w,v:top}:rm>b.rm?{n:e.name,k:T.prRm,a:b.rm,v:rm}:null}).filter(Boolean);
-  cur=null;saveCur();stopT();unwake();await put('w',w);tab='now';render();
+  const f0=lsFail;await put('w',w);
+  if(lsFail>f0){render();lsWarn();openM(`<h2>${T.lsNoSaveH}</h2><p class="sub">${T.lsNoSaveP}</p><div class="row"><button class="pri" data-act="bkFile">${T.lsBackup}</button><span class="sp"></span><button class="ghost" data-act="close">${T.close}</button></div>`);return}
+  cur=null;saveCur();stopT();unwake();tab='now';render();
   const fresh=achState().filter(a=>a.lv&&a.ats[a.lv-1]===w.end).map(a=>[a,a.lv]);
   openM(`<h2>${T.wellDone}</h2><p class="sub">${esc(nm(w.name))} · ${esc(fmtD(w.start))}</p>
   <div class="sumgrid">${heatFig(muscleLoad([w]),'big')}<div><div class="kpis">${kpi(fmtDur(w.end-w.start),T.kDur)}${kpi(nSets(w),T.kSets)}${kpi(nW(vol(w),0),T.kVol+' ('+T.kg+')')}</div>
@@ -2164,7 +2176,7 @@ async function finishNow(){
 
 const ACT={
   tab:d=>goTab(d.t),
-  setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();if(mOpen)openSettings()},
+  setLang:d=>{if(!LANGS.some(l=>l.k===d.l))return;lang=d.l;ls.set('gym.lang',lang);applyLang();render();lsWarn();if(mOpen)openSettings()},
   settings:openSettings,
   ...CD_ACT,
   ...ST_ACT,
@@ -2213,7 +2225,7 @@ const ACT={
   rmSet:d=>{const i=+d.i,j=+d.j,s=cur.ex[i].sets.splice(j,1)[0];saveCur();render();toast(T.setDeleted,()=>{if(cur?.ex[i]){cur.ex[i].sets.splice(j,0,s);saveCur();render()}})},
   exMenu:d=>{const i=+d.i,e=cur.ex[i];openM(`<h2>${esc(nm(e.name))}</h2>${musTxt(e.name)}
     <label class="fl" for="exNote">${T.note}</label><textarea id="exNote" data-in="exNote" data-i="${i}" rows="2">${esc(e.note||'')}</textarea>
-    <label class="fl" for="exRest">${T.restTime}</label><select id="exRest" data-in="exRest" data-i="${i}">${RESTS.map(s=>`<option value="${s}" ${s===restFor(e.name)?'selected':''}>${clock(s*1e3)}</option>`).join('')}</select>
+    <label class="fl" for="exRest">${T.restTime}</label><select id="exRest" data-in="exRest" data-i="${i}">${(R=>[...new Set([...RESTS,R])].sort((a,b)=>a-b).map(s=>`<option value="${s}" ${s===R?'selected':''}>${clock(s*1e3)}</option>`).join(''))(e.rest||restFor(e.name))}</select>
     <div class="mlist">${EQ(e.name)!=='bw'?`<button data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}<button data-act="plates" data-w="${esc(lastW(e))}">${T.plates}</button><button data-act="rm" data-n="${esc(e.name)}">${T.rmH}</button><button data-act="mv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>${T.up}</button><button data-act="mv" data-i="${i}" data-d="1" ${i<cur.ex.length-1?'':'disabled'}>${T.down}</button><button class="danger" data-act="rmEx" data-i="${i}">${T.removeEx}</button></div>
     <button class="pri" data-act="close">${T.doneBtn}</button>`)},
   mv:d=>{const i=+d.i,k=i+ +d.d;if(k<0||k>=cur.ex.length)return;[cur.ex[i],cur.ex[k]]=[cur.ex[k],cur.ex[i]];ssNorm();saveCur();closeM();render();$('ex-'+k)?.scrollIntoView({block:'center'})},
@@ -2321,8 +2333,9 @@ const ACT={
     document.querySelectorAll(`.bmface path[data-r="${d.r}"]`).forEach(p=>p.classList.add('sel'));const tip=document.querySelector('.bmtip');if(tip&&t)tip.textContent=t},
   mapMode:(d,el)=>{mapMode=d.m==='week'?'week':'rec';ls.set('gym.map',mapMode);renderKeep(el.id)},
   libGo:d=>{if(LIB[d.g])libG=d.g;ACT.tab({t:'lib'})},
-  bkFile:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bkData()],{type:'application/json'}));a.download=`tork-backup-${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);bkMark();$('bkmsg').textContent=T.achSaved},
+  bkFile:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bkData()],{type:'application/json'}));a.download=`tork-backup-${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);bkMark();if($('bkmsg'))$('bkmsg').textContent=T.achSaved},
   persist:async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch{}$('perbox').innerHTML=perBox(ok,!ok)},
+  lsRetry,
   copyB:()=>{const data=bkData();bkMark();const done=m=>{$('bkmsg').textContent=m};
     try{navigator.clipboard.writeText(data).then(()=>done(T.copied),()=>{$('bk').value=data;$('bk').select();done(T.copyManual)})}catch{$('bk').value=data;$('bk').select();done(T.copyManual)}},
   importB:async()=>{let o;try{o=JSON.parse($('bk').value)}catch{}
@@ -2340,7 +2353,7 @@ const IN={
   wname:el=>{cur.name=el.value;saveCur()},
   set:el=>{const d=el.dataset;let v=el.value.replace(',','.').trim();const c=d.f==='r'?v.replace(/\D/g,''):v.replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1');if(c!==v){v=c;el.value=c}cur.ex[d.i].sets[d.j][d.f]=d.f==='w'?wIn(v):v;saveCur()},
   exNote:el=>{cur.ex[el.dataset.i].note=el.value.slice(0,500);saveCur()},
-  exRest:el=>{st.restBy[cur.ex[el.dataset.i].name]=+el.value;saveSt()},
+  exRest:el=>{const e=cur.ex[el.dataset.i];st.restBy[e.name]=+el.value;saveSt();if(e.rest){e.rest=+el.value;saveCur()}},
   pq:drawPick,
   hq:el=>{hq=el.value;$('hlist').innerHTML=histList()},
   pex:el=>{progEx=el.value;render()},
@@ -2402,6 +2415,8 @@ hot?.snapshot?.(()=>({tab,libG}));
 const boot=d=>{if(d&&TABS.includes(d.tab))tab=d.tab;if(d&&LIB[d.libG])libG=d.libG;render();if(tm)runT();wake()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 connect();
+/* B1: find out at start whether this browser lets the app save at all (rewrites one existing key with its own value; adds nothing) */
+try{const k=['gym.settings','gym.lang','gym.hist','gym.cur'].find(k=>localStorage.getItem(k)!=null);if(k)localStorage.setItem(k,localStorage.getItem(k));else void localStorage.length}catch(e){lsFail++;lsBad=true;lsErr=e&&e.name||'';lsWarn()}
 }
 
 /* ---------- scroll lock: while a sheet, the menu, gym mode, the big timer or the camera is open, the page behind stays put.

@@ -1,18 +1,21 @@
 'use strict';
-/* HYPERIONX baseline tests (Phase 1).
-   Runs the app from this checkout in headless Chromium and checks the existing features.
+/* HYPERIONX tests: the Phase 1 baseline (existing features) and Phase 2 regression tests (fixed bugs).
+   Runs the app from this checkout in headless Chromium.
    Usage:  node tests/baseline.js            (all tests)
            node tests/baseline.js boot xss  (only the named tests)
    Needs:  Playwright with Chromium (require('playwright') must resolve). No network access is needed:
-           Firebase and Google Fonts requests are blocked so tests never touch production data. */
+           Firebase and Google Fonts requests are blocked so tests never touch production data. The service-worker
+           tests (offlineFallback, swUpgrade, oldBackup) cannot block requests (Playwright routing disables service
+           workers), so there the page may request Google Fonts; Firebase is never loaded by them. */
 const http=require('http'),fs=require('fs'),path=require('path');
 const {chromium}=require('playwright');
 const ROOT=path.resolve(__dirname,'..');
 const TYPES={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json',
   '.png':'image/png','.glb':'model/gltf-binary','.wasm':'application/wasm','.task':'application/octet-stream'};
-function serve(){return new Promise(ok=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';
-  const f=path.join(ROOT,p);if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return}
-  r.writeHead(200,{'Content-Type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0,'127.0.0.1',()=>ok(s))})}
+/* static server; s.root can be switched while running (used to replace the app version under a live page) */
+function serve(root=ROOT){return new Promise(ok=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';
+  const R=s.root,f=path.join(R,p);if(!f.startsWith(R)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return}
+  r.writeHead(200,{'Content-Type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0,'127.0.0.1',()=>ok(s));s.root=root})}
 
 const DAY=864e5;
 function seedHist(){const now=Date.now(),H=[];let id=0;
@@ -30,13 +33,27 @@ let BASE='',browser=null;
 async function page(o={}){
   const ctx=await browser.newContext({viewport:{width:o.w||390,height:o.h||844},colorScheme:o.scheme||'dark',permissions:o.perm||[],
     ...(o.ctx||{})});
-  await ctx.route(/firebase|googleapis|gstatic|youtube/,r=>r.abort());
+  if(!o.sw)await ctx.route(/firebase|googleapis|gstatic|youtube/,r=>r.abort());
+  if(o.quota)await ctx.addInitScript(QUOTA);
   const data=o.data===undefined?SEED():o.data;
-  await ctx.addInitScript(([lang,data,extra])=>{if(sessionStorage.__seeded)return;sessionStorage.__seeded=1;localStorage.clear();
+  await ctx.addInitScript(([lang,data,extra])=>{if(location.protocol==='about:'||sessionStorage.__seeded)return;sessionStorage.__seeded=1;localStorage.clear();
     localStorage.setItem('gym.lang',JSON.stringify(lang));for(const k in data)localStorage.setItem(k,JSON.stringify(data[k]));Object.assign(window,extra||{})},[o.lang||'he',data||{},o.win]);
   const p=await ctx.newPage();p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'&&!/net::ERR|Failed to load resource|firebase|ERR_FAILED/i.test(m.text()))p.errors.push('console: '+m.text())});
-  await p.goto(BASE+'/index.html');await p.waitForTimeout(1000);p.ctx=ctx;return p}
+  await p.goto((o.base||BASE)+'/index.html');await p.waitForTimeout(1000);p.ctx=ctx;return p}
+/* Simulated storage limit: once window.__quota is set, a localStorage write that would push the total past it throws
+   QuotaExceededError, exactly like a full phone. window.__lsFail counts refused writes. */
+const QUOTA=`(()=>{const P=Storage.prototype,set=P.setItem;window.__lsFail=0;
+  P.setItem=function(k,v){if(this===window.localStorage&&window.__quota){let t=0;for(let i=0;i<this.length;i++){const kk=this.key(i);if(kk!==k)t+=kk.length+(this.getItem(kk)||'').length}
+    if(t+k.length+String(v).length>window.__quota){window.__lsFail++;throw new DOMException('quota','QuotaExceededError')}}return set.call(this,k,v)}})()`;
+const fillStorage=(p,margin=0)=>p.evaluate(m=>{let t=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);t+=k.length+localStorage.getItem(k).length}window.__quota=t+m},margin);
+const store=(p,k)=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),k);
+const swReady=async p=>{await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await p.waitForTimeout(1200);
+  assert(await p.evaluate(()=>!!navigator.serviceWorker.controller),'service worker does not control the page')};
+const CUR=(n=3,done=0)=>({id:'cur1',name:'Today',start:Date.now()-18e5,ex:[{name:'לחיצת חזה במוט',note:'',sets:Array.from({length:n},(_,i)=>({w:'80',r:'5',done:i<done}))}]});
+let OLD=null;/* checkout of the production baseline, for upgrade and backup-format tests */
+function oldTree(){if(OLD)return OLD;const os=require('os'),{execSync}=require('child_process');OLD=fs.mkdtempSync(path.join(os.tmpdir(),'hx-v73-'));
+  execSync(`git archive checkpoint/v73-baseline -- . ':!js/vendor/mp' ':!docs' | tar -x -C "${OLD}"`,{cwd:ROOT,shell:'/bin/bash'});return OLD}
 const wait=(p,ms=400)=>p.waitForTimeout(ms);
 const click=(p,sel)=>p.$eval(sel,x=>x.click());
 function assert(c,msg){if(!c)throw new Error(msg)}
@@ -127,7 +144,102 @@ const TESTS={
     const p=await page({data:{}});const keys=await p.evaluate(()=>{const o={};for(const l of['he','en','ru'])o[l]=Object.keys(TX[l]||{});return o}).catch(()=>null);await p.ctx.close();
     if(keys){for(const a of['en','ru']){const miss=keys.he.filter(k=>!keys[a].includes(k));if(miss.length)out.push(`${a} is missing ${miss.length} text keys: ${miss.slice(0,12).join(', ')}`)}
       const extra=keys.en.filter(k=>!keys.he.includes(k));if(extra.length)out.push(`he is missing ${extra.length} text keys present in en: ${extra.slice(0,12).join(', ')}`)}
-    else out.push('could not read the text tables (TX is not global)');return out}
+    else out.push('could not read the text tables (TX is not global)');return out},
+
+  /* ---------- Phase 2 regression tests ---------- */
+  /* B2: application files changed since production must come with a higher sw.js VERSION. */
+  async swVersion(){const r=require('./check-sw-version.js').check();assert(!r.problems.length,r.problems.join(' | '));return[`base ${r.base} gym-v${r.was} → gym-v${r.now}, ${r.app.length} app file(s) changed`]},
+  /* B1: storage full while finishing: no "well done", workout kept, old records untouched, backup holds the workout, retry saves it. */
+  async storageFull(){const seed=SEED(),p=await page({lang:'en',quota:true,data:{...seed,'gym.cur':CUR(3,3)}});
+    const before=await p.evaluate(()=>localStorage.getItem('gym.hist'));await fillStorage(p,0);
+    await click(p,'[data-act=finish]');await wait(p,500);const y=await p.$('[data-act=askY]');if(y)await y.evaluate(x=>x.click());await wait(p,1000);
+    const h2=await p.$eval('#m.on h2',x=>x.textContent).catch(()=>'');assert(/not saved/i.test(h2),'finish under a full storage showed: '+h2);
+    assert(await p.$('#lswarn'),'no storage warning shown');
+    const [dl]=await Promise.all([p.waitForEvent('download'),click(p,'#m.on [data-act=bkFile]')]);const bk=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
+    assert(bk.app==='gym-log'&&bk.hist.some(w=>w.id==='cur1'),'backup file does not contain the unsaved workout');
+    await click(p,'#m.on [data-act=close]');await wait(p,300);
+    await p.evaluate(()=>document.querySelector('[data-act=addSet]')?.click());await wait(p,300);
+    const t=await p.$eval('#toastm',x=>x.textContent).catch(()=>'');assert(!t||/not saved/i.test(t),'a success message was shown while saving fails: '+t);
+    assert(await p.evaluate(()=>localStorage.getItem('gym.hist'))===before,'saved history changed while storage was full');
+    assert((await store(p,'gym.cur'))?.id==='cur1','in-progress workout lost from storage');
+    await p.evaluate(()=>window.__quota=0);await click(p,'#lswarn [data-act=lsRetry]');await wait(p,500);
+    assert(!await p.$('#lswarn'),'warning still shown after space was freed and Try again tapped');
+    await click(p,'[data-act=finish]');await wait(p,500);const y2=await p.$('[data-act=askY]');if(y2)await y2.evaluate(x=>x.click());await wait(p,1200);
+    const H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length+1&&H.some(w=>w.id==='cur1'),'workout not saved after retry');
+    assert(!await store(p,'gym.cur'),'workout still in progress after a successful finish');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* B1: storage full during a workout (marking a set): warning appears at once. */
+  async storageFullDuringWorkout(){const p=await page({lang:'ru',quota:true,data:{'gym.cur':CUR(3,0)}});await fillStorage(p,0);
+    await click(p,'[data-act=addSet]');await wait(p,500);const w=await p.$eval('#lswarn',x=>x.innerText).catch(()=>'');
+    assert(/Данные не сохраняются/.test(w),'no Russian storage warning: '+w);assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* B1: storage blocked by the browser: the app still opens and says that nothing will be kept. */
+  async storageBlocked(){const ctx=await browser.newContext({viewport:{width:1280,height:900}});await ctx.route(/firebase|googleapis|gstatic|youtube/,r=>r.abort());
+    await ctx.addInitScript(()=>{Object.defineProperty(window,'localStorage',{configurable:true,get(){throw new DOMException('denied','SecurityError')}})});
+    const p=await ctx.newPage();const E=[];p.on('pageerror',e=>E.push(e.message));await p.goto(BASE+'/index.html');await wait(p,1200);
+    assert(await p.evaluate(()=>document.getElementById('view').children.length>0),'app did not render');
+    const w=await p.$eval('#lswarn',x=>x.innerText).catch(()=>'');assert(/חוסם/.test(w),'no blocked-storage warning: '+w);
+    assert(!E.length,E.join(' | '));await ctx.close()},
+  /* Rest: the exercise menu shows the rest the countdown uses, and changing it changes the countdown. */
+  async restTimer(){const cur={...CUR(3,0)};cur.ex[0].rest=120;const p=await page({lang:'en',data:{'gym.cur':cur}});
+    const menu=async()=>{await click(p,'[data-act=exMenu]');await wait(p,400);return p.$eval('#exRest',x=>+x.value)};
+    const next=async()=>{await p.evaluate(()=>{const L=[...document.querySelectorAll('[data-act=done]')];const x=L.find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,600);return(await store(p,'gym.timer'))?.len};
+    assert(await menu()===120,'menu does not show the prescribed 2:00');await click(p,'#m.on [data-act=close]');await wait(p,300);
+    assert(await next()===120,'countdown is not 2:00');
+    await menu();await p.selectOption('#exRest','60');await wait(p,200);await click(p,'#m.on [data-act=close]');await wait(p,300);
+    assert(await next()===60,'countdown ignores the rest chosen in the menu');assert(await menu()===60,'menu does not show the chosen rest');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* Recovery: a new user sees "no data", not 100%; a user with history still sees a number. */
+  async newUserRecovery(){const out=[];
+    for(const lang of['he','en','ru']){const p=await page({lang,data:{}});
+      const card=await p.$eval('.gcard.ready .rdn',x=>x.textContent);assert(card==='–',`${lang}: readiness shows ${card} with no workouts`);
+      const pct=await p.$eval('.mapcard',x=>(x.innerText.match(/\d+%/g)||[]).length);assert(!pct,`${lang}: body map shows percentages with no workouts`);
+      await click(p,'#t-lib');await wait(p,400);assert(!await p.$('.rchip'),`${lang}: library shows a readiness chip with no workouts`);await p.ctx.close()}
+    const q=await page({lang:'en'});const n=await q.$eval('.gcard.ready .rdn',x=>x.textContent);assert(/^\d+$/.test(n),'user with history lost the readiness number: '+n);
+    assert(await q.$eval('.mapcard',x=>/\d+%/.test(x.innerText)),'user with history lost the body map percentages');await q.ctx.close();return out},
+  /* Interrupted workout: reload or leave mid-workout and come back: the workout and its done sets are still there. */
+  async interrupted(){const p=await page({data:{...SEED(),'gym.cur':CUR(4,0)}});
+    for(let i=0;i<2;i++){await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-act=done]')].find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,300)}
+    await p.reload();await wait(p,900);let c=await store(p,'gym.cur');assert(c&&c.ex[0].sets.filter(s=>s.done).length===2,'done sets lost on reload');
+    await p.goto('about:blank');await p.goto(BASE+'/index.html');await wait(p,900);c=await store(p,'gym.cur');
+    assert(c&&c.ex[0].sets.filter(s=>s.done).length===2,'workout lost after leaving the app');assert(await p.$('[data-act=finish]'),'workout screen not restored');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* B3: offline, a file that is not cached fails cleanly (no HTML in its place); the app itself still opens offline. */
+  async offlineFallback(){const p=await page({sw:true,data:SEED()});await swReady(p);await p.ctx.setOffline(true);
+    const r=await p.evaluate(async()=>{try{const x=await fetch('js/not-cached.js');return 'got '+x.status+' '+x.headers.get('content-type')}catch(e){return 'error'}});
+    assert(r==='error','missing script offline returned: '+r);
+    const tag=await p.evaluate(()=>new Promise(ok=>{const s=document.createElement('script');s.src='js/not-cached-2.js';window.onerror=m=>{ok('ran: '+m);return true};s.onload=()=>ok('loaded');s.onerror=()=>ok('clean');document.head.append(s)}));
+    assert(tag==='clean','missing script tag offline: '+tag);
+    await p.reload();await wait(p,1200);assert(await p.evaluate(()=>document.getElementById('view').children.length>0),'app does not open offline');
+    assert((await store(p,'gym.hist')).length===SEED()['gym.hist'].length,'data changed offline');
+    const q=await p.ctx.newPage();await q.goto(BASE+'/a/deep/link');await wait(q,1000);assert(await q.$('#view'),'offline navigation did not fall back to the app');
+    await p.ctx.close()},
+  /* B2: a phone on production gym-v73 in the middle of a workout receives the new version: no reload, workout and timer kept,
+     the spotter engine cache kept, old caches removed; after reopening, the new version runs with the same workout. */
+  async swUpgrade(){const srv=await serve(oldTree()),base='http://127.0.0.1:'+srv.address().port;
+    const p=await page({sw:true,base,lang:'en',data:{...SEED(),'gym.cur':CUR(4,1)}});await swReady(p);
+    assert((await p.evaluate(()=>caches.keys())).includes('gym-v73'),'old version not installed');
+    await p.evaluate(()=>caches.open('gym-mp-1.5.0').then(c=>c.put('/js/vendor/mp/marker',new Response('x'))));
+    await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-act=done]')].find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,500);
+    let navs=0;p.on('framenavigated',f=>{if(f===p.mainFrame())navs++});
+    srv.root=ROOT;await p.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
+    for(let i=0;i<60;i++){const k=await p.evaluate(()=>caches.keys());if(k.includes('gym-v74')&&!k.includes('gym-v73'))break;await wait(p,500)}
+    const keys=await p.evaluate(()=>caches.keys());assert(keys.includes('gym-v74')&&!keys.includes('gym-v73'),'update did not activate: '+keys);
+    assert(keys.includes('gym-mp-1.5.0'),'spotter engine cache was deleted by the update');assert(navs===0,'the page was reloaded by the update');
+    let c=await store(p,'gym.cur');assert(c&&c.ex[0].sets.filter(s=>s.done).length===2,'workout changed during the update');
+    assert(await store(p,'gym.timer'),'rest timer was lost during the update');
+    await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-act=done]')].find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,400);
+    await p.reload();await wait(p,1200);c=await store(p,'gym.cur');assert(c&&c.ex[0].sets.filter(s=>s.done).length===3,'workout not kept after reopening on the new version');
+    const swSrc=await p.evaluate(()=>fetch('sw.js').then(r=>r.text()));assert(/gym-v74/.test(swSrc),'new version not served');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close();srv.close()},
+  /* Backup files made by the production version (gym-v73) restore into this version. */
+  async oldBackup(){const srv=await serve(oldTree()),base='http://127.0.0.1:'+srv.address().port;
+    const p=await page({base,perm:['clipboard-read','clipboard-write']});await click(p,'#hset');await wait(p,600);await click(p,'[data-act=copyB]');await wait(p,600);
+    const text=await p.evaluate(()=>navigator.clipboard.readText());const o=JSON.parse(text);await p.ctx.close();srv.close();
+    const q=await page({data:{}});await click(q,'#hset');await wait(q,600);await q.fill('#bk',text);await click(q,'[data-act=importB]');await wait(q,800);
+    const got={hist:(await store(q,'gym.hist'))||[],routines:(await store(q,'gym.routines'))||[],bw:(await store(q,'gym.bw'))||[],meas:(await store(q,'gym.meas'))||[]};
+    for(const k of['hist','routines','bw','meas'])assert(got[k].length===(o[k]||[]).length,`${k}: restored ${got[k].length} of ${(o[k]||[]).length}`);
+    assert(JSON.stringify(got.hist.map(w=>w.id).sort())===JSON.stringify(o.hist.map(w=>w.id).sort()),'restored workouts differ');
+    assert(!q.errors.length,q.errors.join(' | '));await q.ctx.close()}
 };
 
 (async()=>{const srv=await serve();BASE='http://127.0.0.1:'+srv.address().port;
@@ -136,5 +248,5 @@ const TESTS={
   for(const [name,fn] of Object.entries(TESTS)){if(only.length&&!only.includes(name))continue;const t0=Date.now();
     try{const notes=await fn()||[];res.push({name,ok:true,ms:Date.now()-t0,notes})}catch(e){res.push({name,ok:false,ms:Date.now()-t0,err:e.message.split('\n')[0]})}
     const r=res.at(-1);console.log(`${r.ok?'PASS':'FAIL'}  ${name.padEnd(14)} ${(r.ms/1000).toFixed(1)}s${r.err?'  '+r.err:''}`);(r.notes||[]).forEach(n=>console.log('      note: '+n))}
-  await browser.close();srv.close();const bad=res.filter(r=>!r.ok).length;console.log(`\n${res.length-bad}/${res.length} passed`);
+  await browser.close();srv.close();if(OLD)fs.rmSync(OLD,{recursive:true,force:true});const bad=res.filter(r=>!r.ok).length;console.log(`\n${res.length-bad}/${res.length} passed`);
   if(process.env.JSON_OUT)fs.writeFileSync(process.env.JSON_OUT,JSON.stringify(res,null,1));process.exit(bad?1:0)})();
