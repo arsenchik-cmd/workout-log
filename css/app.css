@@ -1998,3 +1998,7 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 .gsl button.ok{background:var(--gbg),var(--gfill)}
 .madd{box-shadow:inset 0 0 0 1px var(--gedge),inset 0 1px 0 var(--ghi)}
 .hiscta:hover:not(:disabled),.gsl button:hover:not(:disabled){background:var(--gbg),light-dark(rgb(255 255 255/.75),rgb(48 48 56/.5))}
+/* v65: the avatar size classes (.sm/.lg) share names with button sizes; keep the avatar a fixed square */
+.coav{padding:0!important;min-height:0!important;min-width:0;font-size:0;line-height:0}
+.coav.sm{height:30px}.coav.lg{height:54px}
+.lchev{border-color:var(--mute)}

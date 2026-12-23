@@ -1485,7 +1485,7 @@ function coInsights(){const out=[],now=Date.now();if(hist.length<3)return out;
   return out.slice(0,6)}
 const CO_IC={win:'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',warn:'M12 4l9 16H3zM12 10v4M12 17v.5',tip:'M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.6.5-1 1.2-1 2.1H9.5c0-.9-.4-1.6-1-2.1A6 6 0 0 1 12 3z'};
 const coIco=k=>`<i class="coic ${k}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${CO_IC[k]}"/></svg></i>`;
-const coAv=(cls='')=>`<i class="coav ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 18.5V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-4 2.5zM9 9.5h6M9 12.5h4"/></svg></i>`;
+const coAv=(cls='')=>`<i class="coav ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.5 4.5h9A3.5 3.5 0 0 1 20 8v5a3.5 3.5 0 0 1-3.5 3.5H14l-2 2.75-2-2.75H7.5A3.5 3.5 0 0 1 4 13V8a3.5 3.5 0 0 1 3.5-3.5zM8.5 9h7M10 12.5h4"/></svg></i>`;
 function coCard(){const b=coBrief();return `<button class="cocta" data-act="coach">${coAv()}<span><small class="colab">${T.coH}</small><b>${b.h}</b><em>${b.p}</em></span><i class="lchev" aria-hidden="true"></i></button>`}
 function openCoach(){const b=coBrief(),ins=coInsights(),c=coCtx(),hr=new Date().getHours();
   openM(`<div class="row"><h2 class="grow">${T.coH}</h2><button class="ghost" data-act="close">${T.close}</button></div>
