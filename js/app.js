@@ -455,7 +455,7 @@ function navHTML(){
   <div class="nvduo"><button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button><button class="nvcd nvst" data-act="navGo" data-go="stretch">${stIco('post')}<span><b>${T.stH}</b><small>${T.stNavSub}</small></span></button></div>
   <div class="nvgrid">${tile('coach',T.coH)}${tile('nutri',T.nuH)}${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('ph',T.phH)}</div>
   ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
-  <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
+  <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${sy.uid?'':row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
 let navAway=false;
 function navOpen(){if(navOn)return;if(mOpen){closeM();render()}const n=$('nav');n.innerHTML=navHTML();n.hidden=false;requestAnimationFrame(()=>n.classList.add('on'));navOn=true;
   $('hmenu').setAttribute('aria-expanded','true');navPush('n');n.querySelector('.nvrow.on,.nvrow')?.focus({preventScroll:true})}
@@ -1333,7 +1333,9 @@ let syA=null;
 function syLoadSdk(){if(!syOK())return Promise.resolve(null);return syLoad||(syLoad=new Promise((res,rej)=>{const add=s=>new Promise((r,j)=>{const e=document.createElement('script');e.src=s;e.onload=r;e.onerror=j;document.head.append(e)});
   add('js/vendor/firebase-app-compat.js').then(()=>add('js/vendor/firebase-auth-compat.js')).then(()=>{const app=firebase.apps[0]||firebase.initializeApp(window.HX_FB);const a=firebase.auth();
     syA=a;a.onAuthStateChanged(u=>{syUser=u;if(u){const fresh=sy.uid!==u.uid;if(fresh){sy={uid:u.uid,email:u.email||'',name:u.displayName||'',last:'',snap:{},kvU:{},phUp:{},at:0}}else{sy.email=u.email||sy.email;sy.name=u.displayName||sy.name}sySave();syRun(true)}
-      else if(sy.uid){sy.uid='';sySave()}syPaint()});res(a)}).catch(e=>{syLoad=null;rej(e)})}))}
+      else if(sy.uid){sy.uid='';sySave()}syPaint();
+      /* settings open while signing in or out: redraw it, since the manual backup section shows only when signed out */
+      const card=$('sycard');if(card&&card.classList.contains('on')!==!!sy.uid&&document.querySelector('#m.on [data-act=setTheme]'))openSettings()});res(a)}).catch(e=>{syLoad=null;rej(e)})}))}
 const syBase=()=>`https://firestore.googleapis.com/v1/projects/${window.HX_FB.projectId}/databases/(default)/documents`;
 const syDoc=(c,id)=>`projects/${window.HX_FB.projectId}/databases/(default)/documents/users/${sy.uid}/${c}/${String(id).replace(/\//g,'_')}`;
 async function syFetch(path,body,method='POST'){const tok=await syUser.getIdToken();const r=await fetch(path.startsWith('http')?path:syBase()+path,{method,headers:{'Authorization':'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -1901,12 +1903,12 @@ function openSettings(){openM(`<div class="row"><h2 class="grow">${T.settings}</
   <div class="seg"><button data-act="setProg" data-v="1" aria-pressed="${st.prog}">${T.on}</button><button data-act="setProg" data-v="0" aria-pressed="${!st.prog}">${T.off}</button></div>
   <label class="fl" for="sRange">${T.range}</label><select id="sRange" data-in="sRange">${RANGES.map((r,i)=>`<option value="${i}" ${r.join()===st.range.join()?'selected':''}>${r[0]}–${r[1]} ${T.repsW}</option>`).join('')}</select>
   <h3>${T.remH}</h3><p class="sub">${T.remShort}</p><button class="ghost" data-act="reminders">${T.remBtn}</button>
-  <h3>${T.storage}</h3><p class="sub">${wcol?T.storeCloud:T.storeLocal}</p>${wcol||!navigator.storage?.persist?'':`<div id="perbox">${perBox()}</div>`}
+  ${sy.uid?'':`<h3>${T.storage}</h3><p class="sub">${wcol?T.storeCloud:T.storeLocal}</p>${wcol||!navigator.storage?.persist?'':`<div id="perbox">${perBox()}</div>`}
   <h3>${T.backup}</h3><p class="sub">${T.backupP}</p>
   <p class="sub">${T.bkAll}</p><p class="bklast">${(t=>t?T.bkLast(esc(fmtD(t))):T.bkNever)(ls.get('gym.lastBk',0))}</p>
   <div class="row"><button class="ghost" data-act="copyB">${T.copyB}</button><button class="ghost" data-act="bkFile">${T.bkFile}</button><label class="btn ghost" for="bkf">${T.bkOpen}</label><input type="file" id="bkf" accept="application/json,.json,.txt" class="vh"></div>
   <label class="vh" for="bk">${T.pasteB}</label><textarea id="bk" rows="3" placeholder="${T.pasteB}" style="margin-top:10px"></textarea>
-  <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`)}
+  <button class="ghost" data-act="importB" style="margin-top:8px">${T.importB}</button><p id="bkmsg" class="sub" aria-live="polite"></p>`}`)}
 const cleanW=w=>({id:String(w.id).slice(0,40),name:String(w.name??'').slice(0,80),start:+w.start,end:+w.end||+w.start,
   ex:(Array.isArray(w.ex)?w.ex:[]).slice(0,60).map(e=>({name:String(e?.name??'').slice(0,80),note:String(e?.note??'').slice(0,500),...(e?.sg?{sg:String(e.sg).slice(0,16)}:{}),
     sets:(Array.isArray(e?.sets)?e.sets:[]).slice(0,60).map(s=>({w:isFinite(+s?.w)&&+s.w>=0&&+s.w<=650&&s?.w!==''&&s?.w!=null?String(+s.w).slice(0,8):'',r:isFinite(+s?.r)&&+s.r>=0&&+s.r<=200&&s?.r!==''&&s?.r!=null?String(Math.round(+s.r)):'',done:!!s?.done,...(s?.wu?{wu:true}:{}),...([1,2,3].includes(+s?.f)?{f:+s.f}:{})}))})),...(w.dl?{dl:true}:{})});
