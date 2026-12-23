@@ -168,3 +168,63 @@ git push --force-with-lease origin develop
 ```
 
 Production is not affected (`main` unchanged). User data is not touched by a code rollback: no storage key or data structure changed.
+
+## 9. QA correction 1: readiness status contradicted muscle recovery (gym-v78)
+
+Reported by the independent ChatGPT QA review of staging gym-v77 (`cb220d2`): after one bench press set of 50 kg × 10, Home showed readiness 92%, "Full recovery" and a high-intensity recommendation, while chest was 58% and front delts and triceps were 64%.
+
+**Reproduced** in the same scenario, in all three languages: 92 | "Optimal recovery" / "התאוששות מלאה" / "Полное восстановление" | "Ready for a high-output session". The recovery figure listed Chest 58%, Front delts 64%, Triceps 64%, and 100% for the other 11 muscles.
+
+**Cause.** `dash()` in `js/app.js` shows overall readiness as the average of all 14 muscle scores and picks the status and tip from that average alone: 85 or more is "full recovery". One set fatigues 3 muscles, but the 11 untouched muscles keep the average at 92, so the card claimed full recovery while the same card said "11/14 muscles ready".
+
+**Correction (smallest change, one condition).** The status and tip now say "full recovery" only when the average is 85 or more **and** every muscle is ready (90% or more). That is the same 90% threshold the "x/14 muscles ready" line and the recovery figure already use. Below 60% the result is still "still recovering". Everything else in between is "partial recovery", with the existing tip "Good for a normal session, pick fresh muscles".
+
+Not changed:
+- the recovery model (`fatigue()`, `recovery()`, recovery windows);
+- the shown number (still the 14-muscle average, 92 in this scenario);
+- per-muscle scores;
+- the texts and the coaching logic.
+
+The coach card repeats the same overall number ("Your body is 92% ready") and makes no full-recovery claim. It is left unchanged, because the coaching algorithm is out of scope in this phase.
+
+| | Before (gym-v77) | After (gym-v78) |
+|---|---|---|
+| Number | 92 | 92 (unchanged) |
+| Status | Optimal recovery | Partial recovery |
+| Tip | Ready for a high-output session | Good for a normal session, pick fresh muscles |
+| Muscles ready | 11/14 | 11/14 (unchanged) |
+
+**Regression test.** `readinessConsistent` in `tests/baseline.js` covers he, en and ru, in three scenarios each:
+
+| Scenario | Expected result |
+|---|---|
+| One set just now (the QA case) | Partial recovery |
+| One set 5 days ago | Full recovery, so the fully recovered case still works |
+| Full-body session just now | Still recovering |
+
+In every scenario, the test checks that:
+- the shown number equals the average of the 14 values in the recovery figure;
+- the status and tip never claim full recovery while any muscle is below 90%.
+
+It reads the values the user sees. It failed on `cb220d2` ("says 'התאוששות מלאה' while 3 muscles still recovering (lowest 58%)") and passes after the fix.
+
+**Results on the fix commit:**
+
+| Check | Result |
+|---|---|
+| `tests/baseline.js` | 29/29 PASS: the 28 existing tests and `readinessConsistent` |
+| `tests/check-sw-version.js` | OK |
+| `tests/dock.js` | 16/16 |
+| `tests/components.js` | 18 pages, 0 problems |
+| `tests/layout.js --strict-start` | 108 shots, 0 problems |
+
+**Files:**
+
+| File | Change |
+|---|---|
+| `js/app.js` | One condition in `dash()`, plus a comment |
+| `sw.js` | gym-v78 |
+| `tests/baseline.js` | New test `readinessConsistent` |
+| `tests/README.md`, `DEVELOPMENT_PROGRESS.md`, this file | Documentation |
+
+**Remaining note.** The big number is still an average, so after a single-muscle workout it can stay high (92) next to "Partial recovery". The status, tip and "11/14 muscles ready" now agree with each other. Changing how the number itself is calculated would change the recovery algorithm, which was explicitly not requested. It can be proposed separately if wanted.

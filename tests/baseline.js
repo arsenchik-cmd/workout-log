@@ -144,6 +144,27 @@ const TESTS={
     await click(p,'.hiscta').catch(()=>{});await wait(p,600);
     const n=await p.evaluate(()=>window.__xss||0);assert(n===0,`injected markup ran ${n} time(s)`);await p.ctx.close()},
   /* Static checks: the offline file list exists, and every language has the same text keys. */
+  /* QA report (staging gym-v77): one bench press set of 50 kg x 10 showed readiness 92%, "Full recovery" and a high-intensity tip while chest was 58%.
+     The status and tip must not claim full recovery while any muscle is still recovering. The scores themselves (overall average and per muscle) must not change. */
+  async readinessConsistent(){
+    const one=(ago,sets)=>({id:'q1',name:'Push',start:Date.now()-ago-20*6e4,end:Date.now()-ago,ex:[{name:'לחיצת חזה במוט',note:'',sets:Array.from({length:sets},()=>({w:'50',r:'10',done:true}))}]});
+    const big=()=>({id:'q2',name:'Full',start:Date.now()-70*6e4,end:Date.now()-6e4,ex:['לחיצת חזה במוט','סקוואט','חתירה במוט','לחיצת כתפיים במוט','כפיפת מרפקים במוט','פשיטת מרפקים בפולי','דדליפט רומני','מתח']
+      .map(n=>({name:n,note:'',sets:Array.from({length:5},()=>({w:'40',r:'10',done:true}))}))});
+    for(const lang of['he','en','ru'])for(const [name,w,want] of [['one set just now',one(6e4,1),1],['one set 5 days ago',one(5*DAY,1),0],['full-body session just now',big(),2]]){
+      const p=await page({lang,data:{'gym.hist':[w],'gym.profile':PROFILE}});await click(p,'#t-now');await wait(p,400);
+      /* values as the user sees them: the recovery figure's label lists every muscle with its %, in order from least recovered */
+      const r=await p.evaluate(()=>{const L=document.querySelector('svg.bm-f')?.getAttribute('aria-label')||'',v=[...L.matchAll(/(\d+)%/g)].map(m=>+m[1]);
+        return{v,avg:v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null,low:v.filter(x=>x<90),
+        n:document.querySelector('.dash .rdn')?.textContent,st:document.querySelector('.dash .rdst')?.textContent,tip:document.querySelector('.dash .rdft')?.textContent}});
+      const X=await p.evaluate(l=>TX[l],lang).catch(()=>null);
+      const tag=`${lang}, ${name}:`;
+      assert(r.v.length===14,`${lang}, ${name}: recovery figure lists ${r.v.length} muscles, expected 14`);
+      assert(X&&X.hRdSt,`${lang}: no text table`);r.S=X.hRdSt;r.P=X.hRdTip;assert(r.n===String(r.avg),`${tag} shown readiness ${r.n} is not the muscle average ${r.avg}`);
+      if(r.low.length){assert(r.st!==r.S[0],`${tag} says "${r.st}" while ${r.low.length} muscles still recovering (lowest ${r.v[0]}%)`);
+        assert(r.tip!==r.P[0],`${tag} recommends "${r.tip}" while ${r.low.length} muscles are still recovering`)}
+      assert(r.st===r.S[want]&&r.tip===r.P[want],`${tag} expected "${r.S[want]}" / "${r.P[want]}", got "${r.st}" / "${r.tip}" (avg ${r.avg}, below 90%: ${r.low.join(', ')||'none'})`);
+      if(name==='one set just now')assert(r.avg>=85&&r.low.length===3&&r.v[0]<70,`${tag} scenario not reproduced: avg ${r.avg}, below 90%: ${r.low.join(', ')}`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);

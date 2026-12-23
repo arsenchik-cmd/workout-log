@@ -50,6 +50,7 @@ node tests/dock.js                     # Home action dock
 | offlineFallback (P2) | Offline: uncached files fail cleanly; app and navigation still work |
 | swUpgrade (P2) | Production gym-v73 updates to the new version mid-workout without reload or data loss |
 | oldBackup (P2) | A backup made by gym-v73 restores fully |
+| readinessConsistent (P3B) | QA case (one 50 kg × 10 bench set): Home readiness status and tip never claim full recovery while a muscle is below 90%; number equals the muscle average; full and low cases unchanged (he/en/ru) |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |
