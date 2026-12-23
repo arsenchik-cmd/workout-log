@@ -1879,3 +1879,8 @@ mark{background:color-mix(in srgb,var(--volt) 30%,transparent);color:inherit;bor
 .fdrow em{display:block;white-space:nowrap}.fdrow em small{display:block;font-weight:500}
 .mmeal header,.meal header,.pgday header{background:none;padding:0;position:static;border:0;box-shadow:none}
 .nvgrid>:last-child:nth-child(odd){grid-column:1/-1}
+/* v50: tile icon colours by tool, not position */
+.nvgrid .nvtile .nvic{color:var(--ink)}
+.nvgrid .nvtile[data-go=coach] .nvic,.nvgrid .nvtile[data-go=rm] .nvic{color:var(--acc-ink)}
+.nvgrid .nvtile[data-go=prog] .nvic,.nvgrid .nvtile[data-go=ms] .nvic{color:var(--cyan)}
+.nvgrid .nvtile[data-go=nutri] .nvic{color:#3ecf8e}
