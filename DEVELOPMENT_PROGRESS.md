@@ -24,9 +24,10 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 | Phase | Scope | Status | Checkpoint | Approved |
 |---|---|---|---|---|
 | 1 | Code audit and backup | Complete | `checkpoint/v73-baseline` | Approved 2026-12-23 |
-| 2 | Bug fixes and system stability | Complete, waiting for approval | `checkpoint/phase2-start` (before), `checkpoint/phase2-end` (after) | Pending |
-| 2.1 | Final data-recovery verification | Complete, waiting for approval | `checkpoint/phase2.1-start` = `3cbd105` (before), `checkpoint/phase2.1-end` = `aff6ef6` (after) | Pending |
-| 3–10 | — | Not started | — | — |
+| 2 | Bug fixes and system stability | Complete | `checkpoint/phase2-start` (before), `checkpoint/phase2-end` (after) | Approved for continued development only, not for production release |
+| 2.1 | Final data-recovery verification | Complete | `checkpoint/phase2.1-start` = `3cbd105` (before), `checkpoint/phase2.1-end` = `aff6ef6` (after) | Approved for continued development only, not for production release |
+| 3A | Premium UI/UX design proposal (no app changes) | Complete, waiting for design approval | `checkpoint/phase3a-start` = `b4c846f` (before), `checkpoint/phase3a-end` (after) | Pending |
+| 3B–10 | — | Not started | — | — |
 
 ## Completed tasks
 
@@ -47,8 +48,16 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
   - A leftover open copy is closed when history already saved it.
   - "Try again" is exact per failed key and completes an unsaved finish.
   - 7 new tests; 28/28 passing.
+- Phase 3A (`docs/PHASE3A_DESIGN.md`, branch `phase3-design`):
+  - Design proposal for 8 screens as mobile previews (he/en/ru, dark/light, fictional data) in a private design canvas.
+  - Comparison with the current screens, design system with measured contrast, screen-by-screen proposal, Phase 3B plan.
+  - Found: the app's fonts have no Cyrillic, so Russian uses the system font.
+  - No application code, data, storage, Firebase or algorithm changed.
 
 ## Test results
+
+Phase 3A, `node tests/baseline.js` on `phase3-design`: **28/28 PASS** at the start (`b4c846f`) and again after the
+phase's documentation changes. No application file changed in Phase 3A.
 
 Phase 2.1, `node tests/baseline.js` on `develop`: **28/28 PASS**. The 7 new tests (recoveryExportFull,
 recoveryExportBlocked, recoveryImport, clearFails, noDuplicates, retryHonest, retryOtherData) all failed on the Phase 2
@@ -92,6 +101,9 @@ From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
 - Phase 2 / 2.1 tests run in desktop Chromium only, with simulated storage failures. They do **not** prove real-device behaviour.
 - **Mandatory before any production release:** real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app), listed in `docs/AUDIT_PHASE2.md` section 9. Status: **not done**.
 - The recovery backup holds logged sets only (not planned-but-undone sets); details in `docs/AUDIT_PHASE2.md` section 8.
+- **Before production release: partial-versus-full workout backup reconciliation.** Decide and test how a partial recovery backup of an open workout reconciles with a later full backup of the same workout.
+- Phase 3A proposals awaiting decision: recovery "ready" colour (Pulse Blue instead of green), a Cyrillic font for Russian, bottom tab bar.
+- Russian text has no brand font (Archivo and Heebo have no Cyrillic).
 - T3: Git history is about 270 MB, mostly old test screenshots.
 - T4: README out of date; asset credits inconsistent between README and source files.
 
@@ -120,6 +132,13 @@ git revert --no-edit checkpoint/v73-baseline..HEAD   # one revert commit per cha
 git push origin main                                # GitHub Pages redeploys in ~1–2 minutes
 ```
 Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
+
+Discard Phase 3A (documentation only):
+```
+git checkout phase3-design
+git reset --hard checkpoint/phase3a-start
+git push --force-with-lease origin phase3-design
+```
 
 Discard only Phase 2.1:
 ```
@@ -163,3 +182,6 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | 2.1 | js/app.js | Per-key failed-write tracking, exact retry, recovery export of the open workout, leftover cleanup |
 | 2.1 | tests/baseline.js | 7 new tests, per-key failure simulator |
 | 2.1 | docs/AUDIT_PHASE2.md, DEVELOPMENT_PROGRESS.md, tests/README.md | Results, limitations, real-device checklist |
+| 3A | docs/PHASE3A_DESIGN.md | Created (design system, screen proposals, 3B plan, blockers) |
+| 3A | DEVELOPMENT_PROGRESS.md | Phase 2/2.1 approval status, Phase 3A row, tests, issues, rollback |
+| 3A | Application files | None changed |
