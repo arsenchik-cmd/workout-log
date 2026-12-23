@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HYPERIONX components (test page)</title>
+<!-- Test page for the Phase 3B base components. Not part of the app: not linked, not cached by the service worker.
+     Open tests/components.html?lang=he&theme=dark (lang: he, en, ru; theme: dark, light). -->
+<link rel="stylesheet" href="../css/app.css">
+<style>
+  body{padding:20px 20px 60px}
+  .g{display:grid;gap:14px;max-width:560px;margin:0 auto}
+  .g h2{margin:18px 0 0;font-size:13px;color:var(--hx-mu);font-weight:700}
+  .r{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+</style>
+</head>
+<body>
+<main class="g" id="g"></main>
+<script>
+const q=new URLSearchParams(location.search),lang=q.get('lang')||'en',theme=q.get('theme')||'dark';
+document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.documentElement.dataset.theme=theme;
+const S={
+  en:{btn:'Buttons',start:'Start Push A',save:'Save',cancel:'Cancel',del:'Delete',done:'Done set 3',chips:'Chips',all:'All',chest:'Chest',back:'Back',legs:'Legs',sh:'Shoulders',
+    seg:'Segmented switch',wa:'Week A',wb:'Week B',card:'Cards',today:'Today',hero:'Push A',heroSub:'6 exercises · 18 sets',rows:'List rows',units:'Units',lang:'Language',lv:'English',
+    rest:'Default rest',step:'Stepper',kg:'Weight, kg',reps:'Reps',less:'Less',more:'More',status:'Status labels',ok:'Recovered',warn:'Recovering',bad:'Fatigued',none:'No data yet',
+    nums:'Numbers inside text',numT:'Last time',long:'Long label',longT:'Restore the workout from the downloaded backup file'},
+  he:{btn:'כפתורים',start:'התחל דחיפה A',save:'שמור',cancel:'ביטול',del:'מחק',done:'סיימתי סט 3',chips:'צ׳יפים',all:'הכול',chest:'חזה',back:'גב',legs:'רגליים',sh:'כתפיים',
+    seg:'מתג מקטעים',wa:'שבוע A',wb:'שבוע B',card:'כרטיסים',today:'היום',hero:'דחיפה A',heroSub:'6 תרגילים · 18 סטים',rows:'שורות רשימה',units:'יחידות',lang:'שפה',lv:'עברית',
+    rest:'מנוחה ברירת מחדל',step:'בורר ערך',kg:'משקל, ק״ג',reps:'חזרות',less:'פחות',more:'יותר',status:'תוויות מצב',ok:'התאושש',warn:'מתאושש',bad:'עייף',none:'אין עדיין נתונים',
+    nums:'מספרים בתוך טקסט',numT:'בפעם הקודמת',long:'תווית ארוכה',longT:'שחזר את האימון מקובץ הגיבוי שהורד'},
+  ru:{btn:'Кнопки',start:'Начать «Жим A»',save:'Сохранить',cancel:'Отмена',del:'Удалить',done:'Подход 3 выполнен',chips:'Чипы',all:'Все',chest:'Грудь',back:'Спина',legs:'Ноги',sh:'Плечи',
+    seg:'Переключатель',wa:'Неделя A',wb:'Неделя B',card:'Карточки',today:'Сегодня',hero:'Жим A',heroSub:'6 упражнений · 18 подходов',rows:'Строки списка',units:'Единицы',lang:'Язык',lv:'Русский',
+    rest:'Отдых по умолчанию',step:'Степпер',kg:'Вес, кг',reps:'Повторы',less:'Меньше',more:'Больше',status:'Метки состояния',ok:'Восстановлено',warn:'Восстанавливается',bad:'Устали',none:'Пока нет данных',
+    nums:'Числа в тексте',numT:'В прошлый раз',long:'Длинная подпись',longT:'Восстановить тренировку из скачанного файла резервной копии'}}[lang];
+const dec=v=>lang==='ru'?String(v).replace('.',','):String(v);
+document.getElementById('g').innerHTML=`
+<h2>${S.btn}</h2>
+<button class="hx-btn hx-btn--primary hx-btn--block" data-c>${S.start}</button>
+<div class="r"><button class="hx-btn hx-btn--secondary" data-c>${S.save}</button><button class="hx-btn hx-btn--ghost" data-c>${S.cancel}</button><button class="hx-btn hx-btn--danger" data-c>${S.del}</button>
+ <button class="hx-btn" disabled data-c>${S.save}</button></div>
+<button class="hx-btn hx-btn--primary hx-btn--done hx-btn--block" data-c>${S.done}</button>
+<h2>${S.long}</h2>
+<button class="hx-btn hx-btn--secondary hx-btn--block" data-c><span>${S.longT}</span></button>
+<h2>${S.chips}</h2>
+<div class="hx-chips">${[S.all,S.chest,S.back,S.legs,S.sh].map((c,i)=>`<button class="hx-chip" aria-pressed="${i===0}" data-c>${c}</button>`).join('')}</div>
+<h2>${S.seg}</h2>
+<div class="hx-seg"><button aria-pressed="true" data-c>${S.wa}</button><button aria-pressed="false" data-c>${S.wb}</button></div>
+<h2>${S.card}</h2>
+<div class="hx-card hx-card--hero hx-card--accent" data-c><span class="hx-cap">${S.today}</span><h3 class="hx-title">${S.hero}</h3><span class="hx-cap">${S.heroSub}</span></div>
+<h2>${S.rows}</h2>
+<div class="hx-card" style="padding:0">
+ <button class="hx-row" data-c><span class="hx-row__main"><b>${S.units}</b></span><span class="hx-row__end">kg</span><i class="hx-chev" aria-hidden="true"></i></button>
+ <button class="hx-row" data-c><span class="hx-row__main"><b>${S.lang}</b></span><span class="hx-row__end">${S.lv}</span><i class="hx-chev" aria-hidden="true"></i></button>
+ <button class="hx-row" data-c><span class="hx-row__main"><b>${S.rest}</b></span><span class="hx-row__end hx-num">1:30</span><i class="hx-chev" aria-hidden="true"></i></button>
+</div>
+<h2>${S.step}</h2>
+<div class="two">
+ <div class="hx-field"><span class="hx-stepper__label">${S.kg}</span><div class="hx-stepper"><button aria-label="${S.less}" data-c>−</button><input inputmode="decimal" value="${dec(102.5)}" aria-label="${S.kg}" data-c><button aria-label="${S.more}" data-c>+</button></div></div>
+ <div class="hx-field"><span class="hx-stepper__label">${S.reps}</span><div class="hx-stepper"><button aria-label="${S.less}" data-c>−</button><input inputmode="numeric" value="6" aria-label="${S.reps}" data-c><button aria-label="${S.more}" data-c>+</button></div></div>
+</div>
+<h2>${S.status}</h2>
+<div class="r"><span class="hx-status hx-status--ok" data-c>${S.ok} · <span class="hx-num">96%</span></span><span class="hx-status hx-status--warn" data-c>${S.warn} · <span class="hx-num">64%</span></span>
+ <span class="hx-status hx-status--bad" data-c>${S.bad} · <span class="hx-num">38%</span></span><span class="hx-status hx-status--none" data-c>${S.none}</span></div>
+<h2>${S.nums}</h2>
+<p class="hx-card" data-c>${S.numT}: <span class="hx-num">${dec(72.5)} × 8</span> · <span class="hx-num">${dec(72.5)} × 7</span> · <span class="hx-num">1:24</span></p>`;
+</script>
+</body>
+</html>

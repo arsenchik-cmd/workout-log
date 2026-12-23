@@ -2114,3 +2114,84 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 }
 @supports(height:100dvh){:root{--hx-vh:100dvh}}
 @media(prefers-reduced-motion:reduce){:root{--hx-dur:0s}}
+
+/* ==========================================================================
+   Phase 3B · step 2 · reusable base components (hx-*)
+   Used only by new markup; existing screens keep their own classes until they are redesigned.
+   Logical properties only, so Hebrew mirrors without extra rules. Every control is at least 44 × 44 px.
+   Gallery and checks: tests/components.html, tests/components.js.
+   ========================================================================== */
+.hx-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--hx-2);min-height:var(--hx-tap);min-width:var(--hx-tap);
+  padding:0 var(--hx-4);border:1px solid transparent;border-radius:var(--hx-r-ctl);background:var(--hx-s2);color:var(--hx-ink);
+  font:700 var(--hx-fs-body)/1.2 var(--hx-font);letter-spacing:0;text-transform:none;text-align:center;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:background var(--hx-dur) var(--hx-ease),transform var(--hx-dur) var(--hx-ease),box-shadow var(--hx-dur) var(--hx-ease)}
+.hx-btn:active:not(:disabled){transform:scale(.98)}
+.hx-btn:disabled,.hx-btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.hx-btn--primary{min-height:var(--hx-tap-primary);padding:0 var(--hx-5);border-radius:18px;background:var(--hx-acc);color:var(--hx-on-acc);font-weight:800;font-size:var(--hx-fs-head)}
+.hx-btn--primary:hover:not(:disabled){background:#FF7F38}
+.hx-btn--secondary{border-color:var(--hx-line)}
+.hx-btn--ghost{background:transparent;border-color:var(--hx-line)}
+.hx-btn--danger{background:transparent;border-color:var(--hx-line);color:var(--hx-bad)}
+.hx-btn--block{display:flex;width:100%}
+.hx-btn--done{min-height:var(--hx-tap-done);border-radius:20px;font-size:18px}
+.hx-btn--icon{padding:0;width:var(--hx-tap)}
+/* long labels (Russian) wrap inside the button instead of being cut */
+.hx-btn>span{overflow-wrap:anywhere}
+
+.hx-chip{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--hx-2);min-height:var(--hx-tap);min-width:var(--hx-tap);padding:0 var(--hx-4);border:1px solid var(--hx-line);
+  border-radius:var(--hx-r-chip);background:var(--hx-s1);color:var(--hx-ink);font:700 14px/1.2 var(--hx-font);white-space:nowrap;cursor:pointer}
+.hx-chip[aria-pressed=true],.hx-chip[aria-selected=true]{background:var(--hx-ink);border-color:var(--hx-ink);color:var(--hx-bg)}
+.hx-chips{display:flex;gap:var(--hx-2);overflow-x:auto;scrollbar-width:none;padding-block:2px}
+.hx-chips::-webkit-scrollbar{display:none}
+
+.hx-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:4px;border-radius:var(--hx-r-ctl);background:var(--hx-s2)}
+.hx-seg>button{min-height:var(--hx-tap);border:0;border-radius:11px;background:transparent;color:var(--hx-ink);font:700 14px/1.2 var(--hx-font);padding:0 var(--hx-2);cursor:pointer}
+.hx-seg>button[aria-pressed=true],.hx-seg>button[aria-selected=true]{background:light-dark(#FFFFFF,#3A3A42);box-shadow:0 1px 2px rgb(0 0 0/.12)}
+
+.hx-card{background:var(--hx-s1);border:1px solid var(--hx-line);border-radius:var(--hx-r-card);padding:var(--hx-4);color:var(--hx-ink)}
+.hx-card--hero{border-radius:var(--hx-r-hero);padding:18px}
+.hx-card--accent{border:2px solid var(--hx-acc)}
+
+.hx-row{display:flex;align-items:center;gap:var(--hx-3);min-height:56px;padding:var(--hx-2) var(--hx-4);border:0;border-bottom:1px solid var(--hx-line);
+  background:transparent;color:var(--hx-ink);width:100%;font:400 var(--hx-fs-body)/1.35 var(--hx-font);text-align:start}
+.hx-row:last-child{border-bottom:0}
+.hx-row__main{flex:1;min-width:0}
+.hx-row__main b{display:block;font-weight:700;font-size:16px}
+.hx-row__main small{display:block;color:var(--hx-mu);font-size:var(--hx-fs-cap)}
+.hx-row__end{color:var(--hx-mu);font-size:14px}
+.hx-chev{flex:none;width:16px;height:16px;border-inline-end:2px solid var(--hx-mu);border-block-start:2px solid var(--hx-mu);transform:rotate(45deg);margin-inline-end:4px}
+[dir=rtl] .hx-chev{transform:rotate(-45deg)}
+
+/* weight / reps stepper: the value stays a real number field, so typing a value still works.
+   Wrap label + stepper in .hx-field: below ~215 px the number moves above the − / + buttons, so a
+   two-column layout on a small phone keeps 48 px buttons and a readable number.
+   − stays left and + right in Hebrew too (numbers are not mirrored). */
+.hx-field{container-type:inline-size;min-width:0}
+.hx-stepper{display:grid;grid-template-columns:var(--hx-tap-set) minmax(0,1fr) var(--hx-tap-set);grid-template-areas:"m v p";align-items:center;gap:var(--hx-1);
+  padding:var(--hx-2);border:1px solid var(--hx-line);border-radius:18px;background:var(--hx-s1);direction:ltr}
+.hx-stepper>button:first-child{grid-area:m}.hx-stepper>input{grid-area:v}.hx-stepper>button:last-child{grid-area:p}
+@container (max-width:215px){
+  .hx-stepper{grid-template-columns:1fr 1fr;grid-template-areas:"v v" "m p";row-gap:var(--hx-2)}
+  .hx-stepper.hx-stepper>button{width:100%}
+}
+.hx-stepper>button{width:var(--hx-tap-set);height:var(--hx-tap-set);border:0;border-radius:var(--hx-r-ctl);background:var(--hx-s2);color:var(--hx-ink);
+  font:700 24px/1 var(--hx-font);cursor:pointer}
+/* doubled class: outranks the app's global input rules, which give fields their own background */
+.hx-stepper.hx-stepper>input{width:100%;min-width:0;height:var(--hx-tap-set);border:0;border-radius:10px;background:transparent;color:var(--hx-ink);text-align:center;direction:ltr;
+  padding:0;margin:0;box-shadow:none;font:800 28px/1 var(--hx-font);font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.hx-stepper>input::-webkit-outer-spin-button,.hx-stepper>input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.hx-stepper__label{display:block;text-align:center;font-size:var(--hx-fs-cap);color:var(--hx-mu);margin-block-end:var(--hx-1)}
+
+/* status with a word, never colour alone */
+.hx-status{display:inline-flex;align-items:center;gap:6px;font:700 var(--hx-fs-cap)/1.2 var(--hx-font);color:var(--hx-ink)}
+.hx-status::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.hx-status--ok{color:var(--hx-ok)}.hx-status--warn{color:var(--hx-warn)}.hx-status--bad{color:var(--hx-bad)}.hx-status--none{color:var(--hx-none)}
+
+/* type helpers */
+.hx-cap{font:500 var(--hx-fs-cap)/1.3 var(--hx-font);color:var(--hx-mu)}
+.hx-title{font:800 var(--hx-fs-t2)/1.15 var(--hx-font);color:var(--hx-ink);margin:0}
+/* numbers, weights, reps and times keep left-to-right order inside Hebrew text */
+.hx-num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+
+/* one visible focus ring for keyboard users */
+:is(.hx-btn,.hx-chip,.hx-seg>button,.hx-row,.hx-stepper>button,.hx-stepper>input,.hx-dock button):focus-visible{outline:2px solid var(--hx-focus);outline-offset:2px}
