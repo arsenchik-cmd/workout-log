@@ -2195,3 +2195,44 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 
 /* one visible focus ring for keyboard users */
 :is(.hx-btn,.hx-chip,.hx-seg>button,.hx-row,.hx-stepper>button,.hx-stepper>input,.hx-dock button):focus-visible{outline:2px solid var(--hx-focus);outline-offset:2px}
+
+/* ==========================================================================
+   Phase 3B · step 3 · navigation and action dock
+   Same tabs, ids and handlers. Overrides the earlier tab-bar rules (several use !important), hence the
+   stronger selectors here. Labels in sentence case, 11 px minimum, never cut: checked by tests/layout.js.
+   ========================================================================== */
+@media(max-width:759px){
+  :root{--hx-tabbar:var(--nav-h)}
+  html nav.tabs.tabs{background:var(--hx-s1)!important;background:color-mix(in srgb,var(--hx-s1) 94%,transparent)!important;
+    box-shadow:0 -1px 0 var(--hx-line)!important;
+    padding:6px max(6px,var(--hx-safe-r)) calc(6px + var(--hx-safe-b)) max(6px,var(--hx-safe-l))!important}
+  html nav.tabs.tabs button{min-height:56px!important;padding:0 2px!important;gap:4px!important;border-radius:12px!important;
+    font:600 var(--hx-fs-tab)/1.15 var(--hx-font)!important;letter-spacing:0!important;text-transform:none!important;color:var(--hx-mu)!important;
+    white-space:nowrap}
+  html nav.tabs.tabs button::before{width:24px!important;height:24px!important}
+  html nav.tabs.tabs button[aria-selected=true]{color:var(--hx-acc-ink)!important;background:transparent!important;box-shadow:none!important}
+  html nav.tabs.tabs button[aria-selected=true]::before{background:var(--hx-acc-ink)!important;filter:none!important}
+}
+/* Russian labels are the longest ("Упражнения"): 10 px below 400 px wide, the size phone system tab bars use */
+@media(max-width:399px){html[lang=ru] nav.tabs.tabs button{font-size:10px!important}}
+@media(min-width:760px){
+  /* header tabs on wider screens: 44 px targets, sentence case */
+  html nav.tabs.tabs button{min-height:var(--hx-tap)!important;text-transform:none!important;letter-spacing:0!important}
+  .hx-dock{display:none!important}
+}
+
+/* action dock: the screen's primary action, above the tab bar, inside the safe areas */
+.hx-dock[hidden]{display:none!important}
+@media(max-width:759px){
+  .hx-dock{position:fixed;inset-inline:0;bottom:var(--nav-h);z-index:var(--hx-z-dock);
+    padding:12px max(var(--hx-gut),var(--hx-safe-r)) 10px max(var(--hx-gut),var(--hx-safe-l));
+    background:linear-gradient(to bottom,transparent,var(--hx-bg) 14px)}
+  .hx-dock .hx-btn{width:100%;max-width:520px;margin-inline:auto}
+  .hx-dock .tmark{width:26px;height:24px;flex:none}
+  /* the dock repeats the Home start button, so the copy at the end of the dashboard is hidden on phones */
+  body.hx-has-dock .dash .gocta{display:none}
+  /* room for the dock, so the last content, toasts and the rest timer stay above it */
+  body.hx-has-dock{padding-bottom:calc(var(--nav-h) + var(--hx-dock) + 40px)}
+  body.hx-has-dock:has(#timer.on){padding-bottom:calc(var(--nav-h) + var(--hx-dock) + 132px)}
+  body.hx-has-dock .toast,body.hx-has-dock .timer{bottom:calc(var(--nav-h) + var(--hx-dock) + 12px)}
+}

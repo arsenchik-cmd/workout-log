@@ -487,8 +487,15 @@ function render(){
   $('view').innerHTML=tab==='now'?(cur?viewWorkout():viewStart()):tab==='lib'?viewLib():tab==='pg'?viewPlan():tab==='me'?viewMe():tab==='hist'?viewHist():viewStats();
   for(const id of ['chart','bwchart']){const c=$(id);if(c)chartRO.observe(c)}
   if(sameTab)for(const k in hs){const j=k.lastIndexOf('|'),c=k.slice(0,j),e=V.getElementsByClassName(c.split(' ')[0])[+k.slice(j+1)];if(e&&e.className===c)e.scrollLeft=hs[k]}
-  cdSync();phHydrate();
+  cdSync();phHydrate();dockSync();
 }
+/* Phase 3B: action dock. On phones the screen's primary action sits above the bottom tab bar, in thumb reach.
+   It repeats an existing button's data-act, so the same handler runs. Shown on Home (no open workout) only, for now. */
+function dockSync(){const d=$('dock');if(!d)return;const S=tab==='now'&&!cur?sessInfo():null;
+  d.innerHTML=S?`<button class="hx-btn hx-btn--primary hx-btn--block" ${S.act}><i class="tmark" aria-hidden="true"></i><span>${T.hGo}</span></button>`:'';
+  d.hidden=!S;document.body.classList.toggle('hx-has-dock',!!S);dockH()}
+function dockH(){const d=$('dock');document.documentElement.style.setProperty('--hx-dock',d&&!d.hidden&&d.offsetHeight?d.offsetHeight+'px':'0px')}
+if(window.ResizeObserver&&$('dock'))new ResizeObserver(dockH).observe($('dock'));
 function renderKeep(focusId){const a=focusId||document.activeElement?.id;render();if(a&&$(a))$(a).focus({preventScroll:true})}
 
 /* ---------- phone back button / back gesture closes the open sheet or gym mode instead of leaving the app ---------- */

@@ -6,6 +6,7 @@
      overflowX    the page is wider than the window
      tabClip      a tab-bar label does not fit its button
      tabSmall     a tab-bar button is smaller than 44 × 44 px
+     tabGap       two neighbouring tab labels are less than 6 px apart (they read as one line)
      dockOverlap  the action dock overlaps the tab bar
      dockClip     the action dock's label does not fit, or the dock leaves the window
      hidden       after scrolling to the end, the last content ends under the tab bar or the dock
@@ -44,6 +45,8 @@ function measure(o){
     if(r.width<44||r.height<44)P.push(['tabSmall',b.dataset.t+' '+Math.round(r.width)+'×'+Math.round(r.height)]);
     for(const n of b.childNodes)if(n.nodeType===3&&n.textContent.trim()){const g=document.createRange();g.selectNodeContents(n);const t=g.getBoundingClientRect();
       if(t.left<r.left-1||t.right>r.right+1||b.scrollWidth>b.clientWidth+1)P.push(['tabClip',b.dataset.t+' "'+n.textContent.trim()+'" '+Math.round(t.width)+' in '+Math.round(r.width)])}}
+  if(tabs){const L=[];for(const b of tabs.querySelectorAll('button'))if(vis(b))for(const n of b.childNodes)if(n.nodeType===3&&n.textContent.trim()){const g=document.createRange();g.selectNodeContents(n);L.push([g.getBoundingClientRect(),b.dataset.t])}
+    L.sort((x,y)=>x[0].left-y[0].left);for(let i=1;i<L.length;i++){const gap=L[i][0].left-L[i-1][0].right;if(Math.abs(L[i][0].top-L[i-1][0].top)<4&&gap<6)P.push(['tabGap',L[i-1][1]+'/'+L[i][1]+' '+gap.toFixed(1)+' px'])}}
   const dock=document.getElementById('dock'),dk=dock&&vis(dock)?dock:null,dr=dk&&R(dk);
   if(dk){if(bottomNav&&dr.bottom>tr.top+1)P.push(['dockOverlap',Math.round(dr.bottom)+' > tab bar top '+Math.round(tr.top)]);
     if(dr.left<-1||dr.right>vw+1||dr.bottom>vh+1)P.push(['dockClip','dock outside the window']);
