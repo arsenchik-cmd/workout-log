@@ -149,7 +149,19 @@ function series(name){return hist.slice().reverse().map(w=>{const e=w.ex.find(x=
 
 /* ---------- body figures ---------- */
 const poly=(list,dx,c)=>`<g transform="translate(${dx} 0)">${list.map(([k,p])=>`<polygon points="${p}" fill="${c(k)}"/>`).join('')}</g>`;
-const figSVG=(c,label,cls)=>`<svg class="fig ${cls}" viewBox="0 0 200 200" role="img" aria-label="${esc(label)}">${poly(BODY.f,0,c)}${poly(BODY.b,100,c)}</svg>`;
+const figSVG=(c,label,cls)=>/\bbig\b/.test(cls)?figBig(c,label,cls):`<svg class="fig ${cls}" viewBox="0 0 200 200" role="img" aria-label="${esc(label)}">${poly(BODY.f,0,c)}${poly(BODY.b,100,c)}</svg>`;
+/* the large map: separated muscle plates with their own sheen, a soft colour glow, floor shadows and front/back labels */
+function figBig(c,label,cls){const pl=(list,dx,f,x='')=>`<g transform="translate(${dx} 0)"${x}>${list.filter(([,p])=>Math.min(...p.split(' ').filter((v,i)=>i%2).map(Number))<195).map(([k,p])=>`<polygon points="${p}" fill="${f(k)}"/>`).join('')}</g>`,
+  hot=k=>k!=='h'&&k!=='x',glow=k=>hot(k)?c(k):'none',both=(f,x)=>pl(BODY.f,0,f,x)+pl(BODY.b,100,f,x);
+  return `<svg class="fig figx ${cls}" viewBox="-4 -6 208 226" role="img" aria-label="${esc(label)}"><defs>
+  <linearGradient id="fxS" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+  <radialGradient id="fxF"><stop offset="0" stop-color="var(--figsh)" stop-opacity=".55"/><stop offset="1" stop-color="var(--figsh)" stop-opacity="0"/></radialGradient>
+  <filter id="fxG" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+  <radialGradient id="fxL" cy=".42" r=".5"><stop offset="0" stop-color="var(--figlt)" stop-opacity=".16"/><stop offset="1" stop-color="var(--figlt)" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="50" cy="96" rx="52" ry="98" fill="url(#fxL)"/><ellipse cx="150" cy="96" rx="52" ry="98" fill="url(#fxL)"/>
+  <ellipse cx="50" cy="198" rx="30" ry="4.5" fill="url(#fxF)"/><ellipse cx="150" cy="201" rx="30" ry="4.5" fill="url(#fxF)"/>
+  <g>${both(glow,' class="fxg" filter="url(#fxG)"')}${both(c,' class="fxm"')}${both(()=> 'url(#fxS)',' class="fxs"')}</g>
+  <text x="50" y="216" class="fxl">${T.figF}</text><text x="150" y="216" class="fxl">${T.figB}</text></svg>`}
 function exFig(n,cls){const m=MUS[n];if(!m)return`<span class="fig nofig ${cls}"></span>`;const[p,s]=m;
   return figSVG(k=>{if(k==='h'||k==='x')return'var(--sil)';const q=k==='ob'?'ab':k;return p.includes(q)?'var(--hi)':s.includes(q)?'var(--hi2)':'var(--mus)'},p.map(mn).join(', '),cls)}
 function heatFig(load,cls){const max=Math.max(1,...Object.values(load));
