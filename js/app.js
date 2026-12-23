@@ -183,16 +183,29 @@ function heatFig(load,cls){const max=Math.max(1,...Object.values(load));
 const musTxt=n=>{const m=MUS[n];return m?`<span class="mus"><i>${esc(m[0].map(mn).join(' · '))}</i>${m[1].length?' · '+esc(m[1].map(mn).join(' · ')):''}</span>`:''};
 
 /* ---------- views ---------- */
+/* home: the four quick actions as one compact grid */
+function qGrid(){const ws=weekStart(Date.now()),m=cdWeekMin(ws),today=hist.some(w=>dayKey(w.start)===dayKey(Date.now())),r=today?'post':'warm';
+  const t=(act,ico,b,sm,cls='')=>`<button class="qtile ${cls}" ${act}><i class="qic">${ico}</i><b>${b}</b><small>${sm}</small></button>`;
+  return `<h3 class="qah">${T.qaH}</h3><div class="qgrid">
+   ${t('data-act="random"','<i class="ldice" aria-hidden="true"></i>',T.qaRand,T.qaRandS,'qrand')}
+   ${cc?t('data-act="cdOpen"',cdIco(cc.k),`${T.cdLive}`,`<span class="cdclk" dir="ltr">${clk(cdEl())}</span>`,'qcd live'):t('data-act="cdOpen"',cdIco('heart'),T.cdH,T.cdWk(m),'qcd')}
+   ${t('data-act="stOpen"',stIco(r),T.stH,`${stMin(r)} ${T.cdMin}`,'qst')}
+   ${t('data-act="blank"','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',T.qaEmpty,T.qaEmptyS,'qblank')}</div>`}
+/* first steps for a new user: three ticks, then it goes away */
+function gsCard(S){if(ls.get('gym.gsx',0))return'';const st3=[[profOk(),T.gsProf,T.gsProfS,'data-act="navGo" data-go="nutri"'],[!!prog,T.gsProg,T.gsProgS,'data-act="coachPlan"'],[hist.length>0,T.gsWk,T.gsWkS,S.act]];
+  const n=st3.filter(x=>x[0]).length;if(n===3)return'';
+  return `<section class="gscard"><div class="gsh"><div><b>${T.gsH}</b><small>${T.gsN(n,3)}</small></div><button class="icon x" data-act="gsHide" aria-label="${T.close}">✕</button></div>
+   <div class="gsbar"><i style="width:${n/3*100}%"></i></div>
+   <ol class="gsl">${st3.map(([ok,b,sm,act],i)=>`<li><button ${ok?'class="ok" tabindex="-1" aria-disabled="true"':act}><span class="gsn">${ok?'✓':i+1}</span><span><b>${b}</b><small>${sm}</small></span>${ok?'':'<i class="lchev" aria-hidden="true"></i>'}</button></li>`).join('')}</ol></section>`}
 function viewStart(){
   const now=Date.now(),wk=hist.filter(w=>w.start>=weekStart(now)).length,last7=hist.filter(w=>w.start>now-7*DAY),last=hist[0];
   const card=(title,exs,attrs,extra)=>`<div class="rt">${heatFig(loadOf(exs),'rf')}<button class="rtb" ${attrs}><b>${esc(title)}</b><span>${exs.map(x=>esc(nm(x))).join(' · ')}</span></button>${extra}</div>`;
   const S=sessInfo();
-  return `<h2 class="vh">${T.today}</h2>${syBanner()}${dash(S,wk)}
+  return `<h2 class="vh">${T.today}</h2>${syBanner()}${gsCard(S)}${dash(S,wk)}
   <section class="hero"><div>${mapCard(last7)}</div>
   <div class="hside"><p class="eyebrow">${esc(fmtD(now))}</p>
-   ${coCard()}${histBtn()}${rnBtn()}<div class="duo">${cdBtn()}${stBtn()}</div>${wkBanner()}${dlCard()}${phBanner()}
-   ${last?'':`<p class="sub">${T.firstTime}</p>`}
-   <div class="qrow">${last&&!/repeat/.test(S.act)?`<button class="ghost" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeatBtn}</b><span>${esc(nm(last.name))} · ${esc(fmtS(last.start))}</span></button>`:''}${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank"><b>${T.blank}</b><span>${T.blankSub}</span></button>`}</div></div></section>
+   ${(()=>{const dl=dlCard();return (dl&&coBrief().k==='dl'?dl:coCard()+dl)+histBtn()+qGrid()})()}${wkBanner()}${phBanner()}
+   <div class="qrow">${last&&!/repeat/.test(S.act)?`<button class="ghost" data-act="repeat" data-id="${esc(last.id)}"><b>${T.repeatBtn}</b><span>${esc(nm(last.name))} · ${esc(fmtS(last.start))}</span></button>`:''}${/blank/.test(S.act)?'':`<button class="ghost" data-act="blank" hidden><b>${T.blank}</b><span>${T.blankSub}</span></button>`}</div></div></section>
   <h3>${T.myRoutines}</h3>
   ${routines.length?`<div class="routines">${routines.map(r=>card(nm(r.name),r.ex,`data-act="ur" data-id="${esc(r.id)}"`,`<button class="x" data-act="urDel" data-id="${esc(r.id)}" aria-label="${T.del}">✕</button>`)).join('')}</div>`:`<p class="sub">${T.noRoutines}</p>`}
   <h3>${T.readyRoutines}</h3>
@@ -352,19 +365,21 @@ function viewStats(){
   if(!names.includes(progEx))progEx=names[0];
   const pts=chartPts=series(progEx),b=bests[progEx]||{w:0,rm:0},ch=pts.length>1?pts.at(-1).rm-pts[0].rm:0;
   const top=names.map(n=>[n,bests[n]?.rm||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const J=[['#achH',T.jmp.ach],['#cdh',T.jmp.cd],['#sth',T.jmp.st],['#rmh',T.jmp.rm],['#prh',T.jmp.pr],['#bwh',T.jmp.body],['#phh',T.jmp.ph]];
   return `<h2>${T.stats}</h2>
+  <nav class="jmp" aria-label="${T.stats}">${J.map(([s_,l])=>`<button data-act="jump" data-s="${s_}">${l}</button>`).join('')}</nav>
   ${wkCard()}
   <div class="kpis">${kpi(hist.length,T.kTotal)}${kpi(hist.filter(w=>w.start>now-30*DAY).length,T.k30)}${kpi(streak(),T.kStreak)}</div>
   ${achSection(achState())}
   ${cdSection()}
   ${stSection()}
-  <div class="achh"><h3>${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
+  <div class="achh"><h3 id="rmh">${T.rmLifts}</h3><button class="ghost sm" data-act="rm" data-n="-">${T.rmH}</button></div>
   <div class="rml">${top.map(([n,v])=>`<button data-act="rm" data-n="${esc(n)}">${exFig(n,'rmf')}<span>${esc(nm(n))}</span><b><bdi>${num(v,0)}</bdi> ${T.kg}</b></button>`).join('')}</div>
   <h3>${T.consistency}</h3>${heatCal()}
   <h3>${T.muscles7}</h3>
   <div class="mgrid">${heatFig(load7,'big')}<div class="bars">${keys.map(k=>`<div class="br"><span>${esc(mn(k))}</span><span class="trk"><i style="width:${load7[k]/maxL*100}%"></i></span><em>${num(load7[k])}</em></div>`).join('')||`<p class="sub">${T.none}</p>`}${rest.length?`<p class="note">${T.untrained}: ${rest.map(k=>esc(mn(k))).join(' · ')}</p>`:''}</div></div>
   <p class="note">${T.setsNote}</p>
-  <h3>${T.exProgress}</h3>
+  <h3 id="prh">${T.exProgress}</h3>
   <select id="pex" data-in="pex" aria-label="${T.exProgress}">${names.map(n=>`<option value="${esc(n)}" ${n===progEx?'selected':''}>${esc(nm(n))}</option>`).join('')}</select>
   <div class="kpis" style="margin-top:14px">${kpi(num(b.w)+' '+T.kg,T.prW)}${kpi(num(b.rm)+' '+T.kg,T.rmL)}${kpi(`<bdi dir="ltr">${ch>0?'+':''}${num(ch)}</bdi> ${T.kg}`,T.rmChange)}</div>
   ${pts.length>1?`<svg id="chart" class="chart" role="img" aria-label="${T.chartA}"></svg><div class="clg"><span><i></i>${T.legRm}</span><span><i class="w"></i>${T.legW}</span></div>`:`<p class="sub">${T.needMore}</p>`}
@@ -688,7 +703,7 @@ function medal(a,lv,cls=''){const c=lv?TIER[lv-1]:'#4a4a52',ink=lv?c:'#6b6b73',i
    <path d="M50 11.5 83.3 30.7v6L50 17.5 16.7 36.7v-6Z" fill="#fff" fill-opacity=".05"/>
    <g transform="translate(29 28) scale(1.75)">${ic}</g>${lv?Array.from({length:Math.min(lv,7)},(_,i)=>`<circle cx="${50+(i-(Math.min(lv,7)-1)/2)*6}" cy="80" r="1.8" fill="${c}"/>`).join(''):''}</svg>`}
 function achSection(S){const got=S.reduce((a,x)=>a+x.lv,0),tot=S.reduce((a,x)=>a+x.t.length,0);
-  return `<div class="achh"><h3>${T.achH}</h3><span>${T.achOf(got,tot)}</span></div>
+  return `<div class="achh"><h3 id="achH">${T.achH}</h3><span>${T.achOf(got,tot)}</span></div>
   <div class="achg">${(achAll?S:[...S].sort((a,b)=>(b.lv>0)-(a.lv>0)||b.lv-a.lv).slice(0,6)).map(a=>{const pr=a.next?Math.min(1,(a.v-a.prev)/(a.next-a.prev)):1;
     return `<button class="ach${a.lv?'':' off'}" data-act="ach" data-k="${a.k}">${medal(a,a.lv)}<b>${T.achN[a.k]}</b><span>${a.lv?T.achTiers[a.lv-1]:T.achLocked}</span><i class="ap" style="--p:${pr.toFixed(3)}"></i></button>`}).join('')}</div>${S.length>6?`<button class="ghost sm achmore" data-act="achAll">${achAll?T.achLess:T.achAllB(S.length)}</button>`:''}`}
 let achAll=false;
@@ -2077,6 +2092,8 @@ const ACT={
   pgPickT:d=>{const x=pgDraft;if(!x||x.ed==null)return;x.ov=x.ov||{};x.ov[x.ed]=d.t;x.ed=null;const y=$('mp').scrollTop;pgSheet();$('mp').scrollTop=y},
   pgDlT:()=>{if(!pgDraft)return;pgDraft.dl=pgDraft.dl===false;$('pgdl').setAttribute('aria-checked',String(pgDraft.dl!==false))},
   pgDay:d=>openPgDay(+d.i),
+  gsHide:()=>{ls.set('gym.gsx',1);render()},
+  jump:d=>{const e=document.querySelector(d.s);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},
   pgFold:d=>{const i=+d.i,cur_=prog.days.map((_,j)=>j).filter(pgIsOpen);pgOpen=cur_.includes(i)?cur_.filter(j=>j!==i):[...cur_,i];ls.set('gym.pgopen',pgOpen);const y=scrollY;render();scrollTo(0,y);
     requestAnimationFrame(()=>{const b=document.querySelector(`[data-act=pgFold][data-i="${i}"]`);if(b){b.focus({preventScroll:true});if(pgOpen.includes(i)){const r=b.closest('.pgday').getBoundingClientRect();if(r.bottom>innerHeight-80)b.closest('.pgday').scrollIntoView({block:'start',behavior:'smooth'})}}})},
   pgStart:d=>startProgDay(+d.i),
