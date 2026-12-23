@@ -426,6 +426,7 @@ function render(){
   const hs={},V=$('view'),hk=e=>{const c=e.className,f=c.split(' ')[0];return c+'|'+[...V.getElementsByClassName(f)].indexOf(e)};
   for(const e of V.querySelectorAll('*'))if(e.scrollLeft&&typeof e.className==='string'&&e.className)hs[hk(e)]=e.scrollLeft;
   const sameTab=render.lt===tab;render.lt=tab;
+  if(sameTab){V.classList.remove('sx-fwd','sx-back');V.classList.add('still');clearTimeout(render.st);render.st=setTimeout(()=>V.classList.remove('still'),600)}
   $('view').innerHTML=tab==='now'?(cur?viewWorkout():viewStart()):tab==='lib'?viewLib():tab==='pg'?viewPlan():tab==='me'?viewMe():tab==='hist'?viewHist():viewStats();
   for(const id of ['chart','bwchart']){const c=$(id);if(c)chartRO.observe(c)}
   if(sameTab)for(const k in hs){const j=k.lastIndexOf('|'),c=k.slice(0,j),e=V.getElementsByClassName(c.split(' ')[0])[+k.slice(j+1)];if(e&&e.className===c)e.scrollLeft=hs[k]}
@@ -471,8 +472,9 @@ const TABS=['now','hist','pg','lib','me','stats'];
 function goTab(t,after){const from=TABS.indexOf(tab),to=TABS.indexOf(t),v=$('view');
   if(t===tab){render();scrollTo({top:0,behavior:'smooth'});after?.();return}
   const dir=to>from?'fwd':'back',rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const swap=()=>{tab=t;render();scrollTo(0,0);v.classList.remove('enter','sx-fwd','sx-back','sx-out');void v.offsetWidth;v.classList.add('sx-'+dir);
+  const swap=()=>{tab=t;render();scrollTo(0,0);v.classList.remove('enter','sx-fwd','sx-back','sx-out','still');void v.offsetWidth;v.classList.add('sx-'+dir);
     [...v.children].slice(0,8).forEach((c,i)=>c.style.setProperty('--sx',i));
+    clearTimeout(goTab.t2);goTab.t2=setTimeout(()=>v.classList.remove('sx-fwd','sx-back'),800);
     const b=document.querySelector(`nav [data-t="${t}"]`);if(b){b.classList.remove('tpop');void b.offsetWidth;b.classList.add('tpop')}after?.()};
   if(rm){swap();return}
   v.classList.remove('sx-fwd','sx-back');v.classList.add('sx-out','sx-o'+dir);clearTimeout(goTab.t);goTab.t=setTimeout(()=>{v.classList.remove("sx-out","sx-ofwd","sx-oback");swap()},110)}

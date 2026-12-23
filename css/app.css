@@ -1984,3 +1984,5 @@ body:has(#timer.on){padding-bottom:calc(var(--nav-h) + 132px)}
 .jmp::-webkit-scrollbar{display:none}
 .jmp button{flex:none;min-height:36px;padding:6px 14px;border-radius:var(--pill);font-size:13.5px;font-weight:600;color:var(--ink);background:rgb(255 255 255/.07);box-shadow:inset 0 0 0 1px var(--gedge)}
 #achH,#cdh,#sth,#rmh,#prh,#bwh,#phh{scroll-margin-top:calc(var(--hdr-h,64px) + 64px)}
+/* v59: no entrance animations replay when the same tab redraws */
+#view.still *:not(.pgday.open>div):not(.pgtpick):not(.fcal *),#view.still *::before,#view.still *::after{animation:none!important}
