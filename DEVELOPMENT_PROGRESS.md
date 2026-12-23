@@ -23,16 +23,35 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 
 | Phase | Scope | Status | Checkpoint | Approved |
 |---|---|---|---|---|
-| 1 | Waiting for instructions | Not started | — | — |
+| 1 | Code audit and backup | Complete, waiting for approval | `checkpoint/v73-baseline` | Pending |
 | 2–10 | — | Not started | — | — |
 
 ## Completed tasks
 
 - Setup: baseline checkpoint branch, `develop` branch, this file. No application code changed.
+- Phase 1: audit of architecture, features, dependencies and storage (`docs/AUDIT_PHASE1.md`).
+- Phase 1: verified backup: remote checkpoint branch = production commit; live files match by SHA-256; offline `git bundle` verified, restored and `fsck`-clean.
+- Phase 1: baseline test suite added to the repo (`tests/baseline.js`, `tests/README.md`), 11/11 passing, each test confirmed to catch a deliberate fault.
 
 ## Test results
 
-Baseline (last run on production code `a8ef147`, local Chromium via Playwright):
+Phase 1 baseline suite, `node tests/baseline.js`, run on `develop` (application code identical to `a8ef147`):
+
+| Test | Result |
+|---|---|
+| boot (he/en/ru × light/dark × 360/390/1280) | PASS |
+| dataPreserved | PASS |
+| workout | PASS |
+| nutrition | PASS |
+| units | PASS |
+| backup | PASS |
+| bodyMap | PASS |
+| demo3d | PASS |
+| spotter | PASS |
+| xss | PASS |
+| staticChecks | PASS |
+
+Earlier ad-hoc checks (before Phase 1, on production code `a8ef147`):
 - Quick actions / settings / backup crawl (he, en, ru; 360–1440 px): pass
 - Navigation, back button, Escape, achievements, random workout: pass
 - Weekly summary (he, en, ru; light and dark): pass
@@ -42,8 +61,14 @@ Baseline (last run on production code `a8ef147`, local Chromium via Playwright):
 
 ## Current issues and limitations
 
-- The automated test scripts live outside the repository (session scratch folder), so they are not versioned and
-  would be lost with the environment. Recommended early fix: move them into `tests/` with a README.
+From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
+- B1 (High): failed browser-storage writes are silent, so data can stop saving with no warning.
+- S1 (Medium): Firestore security rules are not in the repo and cannot be reviewed or tested from here.
+- B2 (Medium): releases depend on a manual `sw.js` version bump.
+- T3: Git history is about 270 MB, mostly old test screenshots.
+- T4: README out of date; asset credits inconsistent between README and source files.
+
+
 - Camera Spotter is beta. It was tested only with recorded video fed as a fake camera, not on a real phone camera.
 - 3D exercise demos are procedural poses on one rigged model; there is no motion-captured animation library.
 - `docs/HYPERIONX-guide.xlsx`: internal links do not always work in the iPhone quick preview (they do in Excel and Google Sheets).
@@ -68,7 +93,7 @@ git push origin main                                # GitHub Pages redeploys in 
 ```
 Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
 
-Discard unapproved development work:
+Discard unapproved development work (Phase 1 only added documents and tests):
 ```
 git checkout develop
 git reset --hard checkpoint/v73-baseline   # or the phase checkpoint branch
@@ -81,3 +106,8 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | Phase | File | Change |
 |---|---|---|
 | Setup | DEVELOPMENT_PROGRESS.md | Created |
+| 1 | DEVELOPMENT_PROGRESS.md | Phase 1 status, tests, issues |
+| 1 | docs/AUDIT_PHASE1.md | Created (audit report) |
+| 1 | tests/baseline.js | Created (baseline suite) |
+| 1 | tests/README.md | Created |
+| 1 | Application files | None changed |
