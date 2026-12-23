@@ -1887,9 +1887,12 @@ mark{background:color-mix(in srgb,var(--volt) 30%,transparent);color:inherit;bor
 /* v51: polished large body map */
 .figx{--figsh:#000;--figlt:light-dark(#fff,#c9d6ff);overflow:visible}
 [lang=he] .figx .fxl,[dir=rtl] .figx .fxl{letter-spacing:0;font-size:7.5px}
-.figx .fxm polygon{stroke:light-dark(rgb(255 255 255/.9),rgb(12 12 16/.78));stroke-width:1.1;stroke-linejoin:round;paint-order:stroke;transition:fill .5s ease}
-.figx .fxs polygon{pointer-events:none;mix-blend-mode:soft-light}
+.figx .fxm polygon,.figx-old{stroke:light-dark(rgb(255 255 255/.9),rgb(12 12 16/.78));stroke-width:1.1;stroke-linejoin:round;paint-order:stroke;transition:fill .5s ease}
+.figx-old2{pointer-events:none;mix-blend-mode:soft-light}
 .figx .fxg{opacity:light-dark(.22,.4)}
 .figx .fxl{font:700 7px/1 system-ui,sans-serif;letter-spacing:.18em;fill:var(--mute);text-anchor:middle}
 @media(prefers-reduced-motion:no-preference){svg.figx{animation:fxin .7s var(--spring) both}}
 @keyframes fxin{from{opacity:0;transform:translateY(6px)}}
+/* v52: anatomical figures (styles reach the shared sprite through variables) */
+.bfig{--sil2:light-dark(#bdbdb6,#26262b);--bst:light-dark(rgb(255 255 255/.85),rgb(12 12 16/.8));--bsw:3}
+.figx{--bsw:3.6}

@@ -129,7 +129,7 @@ function recovery(){const t=Date.now(),ws=[...(cur?[cur]:[]),...hist.filter(w=>w
 const grpReady=(r,g)=>Math.round(MUS[g][0].reduce((a,k)=>a+r[k],0)/MUS[g][0].length);
 const recCol=v=>v>=90?'var(--ok)':v>=50?`color-mix(in srgb,var(--ok) ${Math.round((v-50)/40*100)}%,var(--warn))`:`color-mix(in srgb,var(--warn) ${Math.round(v/50*100)}%,var(--hi))`;
 function recFig(r,cls){const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}%`).join(', ');
-  return figSVG(k=>{if(k==='h'||k==='x')return'var(--sil)';const v=r[k==='ob'?'ab':k];return v==null?'var(--mus)':v>=90?'color-mix(in srgb,var(--ok) 62%,var(--mus))':recCol(v)},lab,cls)}
+  return figSVG(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(!vs.length)return'var(--mus)';const v=Math.min(...vs);return v>=90?'color-mix(in srgb,var(--ok) 62%,var(--mus))':recCol(v)},lab,cls)}
 let mapMode=ls.get('gym.map','rec')==='week'?'week':'rec';
 function mapCard(last7){
   const seg=`<div class="seg mseg">${[['rec',T.recT],['week',T.weekT]].map(([m,l])=>`<button id="mm-${m}" data-act="mapMode" data-m="${m}" aria-pressed="${mapMode===m}">${l}</button>`).join('')}</div>`;
@@ -149,24 +149,36 @@ function series(name){return hist.slice().reverse().map(w=>{const e=w.ex.find(x=
 
 /* ---------- body figures ---------- */
 const poly=(list,dx,c)=>`<g transform="translate(${dx} 0)">${list.map(([k,p])=>`<polygon points="${p}" fill="${c(k)}"/>`).join('')}</g>`;
-const figSVG=(c,label,cls)=>/\bbig\b/.test(cls)?figBig(c,label,cls):`<svg class="fig ${cls}" viewBox="0 0 200 200" role="img" aria-label="${esc(label)}">${poly(BODY.f,0,c)}${poly(BODY.b,100,c)}</svg>`;
-/* the large map: separated muscle plates with their own sheen, a soft colour glow, floor shadows and front/back labels */
-function figBig(c,label,cls){const pl=(list,dx,f,x='')=>`<g transform="translate(${dx} 0)"${x}>${list.filter(([,p])=>Math.min(...p.split(' ').filter((v,i)=>i%2).map(Number))<195).map(([k,p])=>`<polygon points="${p}" fill="${f(k)}"/>`).join('')}</g>`,
-  hot=k=>k!=='h'&&k!=='x',glow=k=>hot(k)?c(k):'none',both=(f,x)=>pl(BODY.f,0,f,x)+pl(BODY.b,100,f,x);
-  return `<svg class="fig figx ${cls}" viewBox="-4 -6 208 226" role="img" aria-label="${esc(label)}"><defs>
-  <linearGradient id="fxS" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
-  <radialGradient id="fxF"><stop offset="0" stop-color="var(--figsh)" stop-opacity=".55"/><stop offset="1" stop-color="var(--figsh)" stop-opacity="0"/></radialGradient>
-  <filter id="fxG" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
-  <radialGradient id="fxL" cy=".42" r=".5"><stop offset="0" stop-color="var(--figlt)" stop-opacity=".16"/><stop offset="1" stop-color="var(--figlt)" stop-opacity="0"/></radialGradient></defs>
+/* Anatomical figures (js/body.js) live once in a hidden sprite; each figure only sets a fill per muscle region through CSS variables. */
+const BREG={},bRegion=k=>k.join('');
+function bodySprite(){if(document.getElementById('bdsprite'))return;const VB={m:['0 0 724 1448','724 0 724 1448'],w:['-50 -40 734 1538','756 0 774 1448']};let h='';
+  for(const g of['m','w'])['f','b'].forEach((sd,i)=>{h+=`<symbol id="bd-${g}${sd}" viewBox="${VB[g][i]}">${BODY2[g][sd].map(([k,d])=>{const r=bRegion(k);BREG[r]=k;return`<path d="${d}" style="fill:var(--b-${r});stroke:var(--bst);stroke-width:var(--bsw);stroke-linejoin:round;paint-order:stroke;mix-blend-mode:var(--bbl,normal)"/>`}).join('')}</symbol>`});
+  const el=document.createElementNS('http://www.w3.org/2000/svg','svg');el.id='bdsprite';el.setAttribute('aria-hidden','true');el.style.cssText='position:absolute;width:0;height:0;overflow:hidden';el.innerHTML=h;document.body.prepend(el)}
+const bSex=()=>{try{return prof&&prof.sex==='f'?'w':'m'}catch(e){return'm'}};
+const SIL=new Set(['h','hr','x','-']);
+const bVars=c=>{bodySprite();return Object.entries(BREG).map(([r,k])=>`--b-${r}:${SIL.has(k[0])?(k[0]==='hr'?'var(--sil2)':'var(--sil)'):c(k)}`).join(';')};
+const bUse=(g,dx=0)=>`<use href="#bd-${g}f" x="${dx}" y="0" width="100" height="200"/><use href="#bd-${g}b" x="${dx+100}" y="0" width="100" height="200"/>`;
+const figSVG=(c,label,cls)=>/\bbig\b/.test(cls)?figBig(c,label,cls):`<svg class="fig bfig ${cls}" viewBox="0 0 200 200" role="img" aria-label="${esc(label)}" style="${bVars(c)}">${bUse(bSex())}</svg>`;
+/* the large map: muscles with their own sheen, a soft colour glow, spotlight, floor shadows and front/back labels */
+function figBig(c,label,cls){const g=bSex(),base=bVars(c),
+  over=v=>Object.keys(BREG).map(r=>`--b-${r}:${typeof v==='function'?v(BREG[r]):v}`).join(';');
+  return `<svg class="fig bfig figx ${cls}" viewBox="-4 -6 208 226" role="img" aria-label="${esc(label)}" style="${base}"><defs>
+  <linearGradient id="fxS" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+  <radialGradient id="fxF"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <radialGradient id="fxL" cy=".42" r=".5"><stop offset="0" stop-color="var(--figlt)" stop-opacity=".16"/><stop offset="1" stop-color="var(--figlt)" stop-opacity="0"/></radialGradient>
+  <filter id="fxG" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>
   <ellipse cx="50" cy="96" rx="52" ry="98" fill="url(#fxL)"/><ellipse cx="150" cy="96" rx="52" ry="98" fill="url(#fxL)"/>
-  <ellipse cx="50" cy="198" rx="30" ry="4.5" fill="url(#fxF)"/><ellipse cx="150" cy="201" rx="30" ry="4.5" fill="url(#fxF)"/>
-  <g>${both(glow,' class="fxg" filter="url(#fxG)"')}${both(c,' class="fxm"')}${both(()=> 'url(#fxS)',' class="fxs"')}</g>
+  <ellipse cx="50" cy="199" rx="26" ry="4" fill="url(#fxF)"/><ellipse cx="150" cy="199" rx="26" ry="4" fill="url(#fxF)"/>
+  <g class="fxg" filter="url(#fxG)" style="${over(k=>SIL.has(k[0])?'transparent':c(k))};--bsw:0">${bUse(g)}</g>
+  <g class="fxm">${bUse(g)}</g>
+  <g class="fxs" style="${over('url(#fxS)')};--bsw:0;--bbl:soft-light">${bUse(g)}</g>
   <text x="50" y="216" class="fxl">${T.figF}</text><text x="150" y="216" class="fxl">${T.figB}</text></svg>`}
+const kv=(o,k)=>o[k==='ob'?'ab':k];
 function exFig(n,cls){const m=MUS[n];if(!m)return`<span class="fig nofig ${cls}"></span>`;const[p,s]=m;
-  return figSVG(k=>{if(k==='h'||k==='x')return'var(--sil)';const q=k==='ob'?'ab':k;return p.includes(q)?'var(--hi)':s.includes(q)?'var(--hi2)':'var(--mus)'},p.map(mn).join(', '),cls)}
+  return figSVG(ks=>ks.some(k=>p.includes(k))?'var(--hi)':ks.some(k=>s.includes(k))?'var(--hi2)':'var(--mus)',p.map(mn).join(', '),cls)}
 function heatFig(load,cls){const max=Math.max(1,...Object.values(load));
   const lab=Object.keys(load).filter(k=>load[k]>0).sort((a,b)=>load[b]-load[a]).map(mn).join(', ')||T.none;
-  return figSVG(k=>{if(k==='h'||k==='x')return'var(--sil)';const v=load[k==='ob'?'ab':k]||0;return v?`color-mix(in srgb,var(--hi) ${Math.round(30+70*v/max)}%,var(--mus))`:'var(--mus)'},lab,cls)}
+  return figSVG(ks=>{const v=Math.max(0,...ks.map(k=>kv(load,k)||0));return v?`color-mix(in srgb,var(--hi) ${Math.round(30+70*v/max)}%,var(--mus))`:'var(--mus)'},lab,cls)}
 const musTxt=n=>{const m=MUS[n];return m?`<span class="mus"><i>${esc(m[0].map(mn).join(' · '))}</i>${m[1].length?' · '+esc(m[1].map(mn).join(' · ')):''}</span>`:''};
 
 /* ---------- views ---------- */
