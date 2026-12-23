@@ -1,11 +1,12 @@
 # Tests
 
-`baseline.js` is the Phase 1 baseline suite. It serves this checkout on a random local port, runs the app in
+`baseline.js` holds the Phase 1 baseline suite and the Phase 2 regression tests. It serves this checkout on a random local port, runs the app in
 headless Chromium (Playwright) and checks existing features. Firebase, Google Fonts and YouTube requests are
 blocked, so a test run never reads or writes production data.
 
 ```
-node tests/baseline.js                 # all tests (~1.5 minutes)
+node tests/baseline.js                 # all tests (~2.5 minutes)
+node tests/check-sw-version.js         # release check: app files changed => sw.js VERSION raised
 node tests/baseline.js workout backup  # selected tests
 JSON_OUT=result.json node tests/baseline.js
 ```
@@ -25,6 +26,20 @@ Requirement: `require('playwright')` must resolve, with its Chromium installed.
 | spotter | Camera spotter opens on a workout exercise (fake camera) and closes |
 | xss | Names and notes containing markup are shown as text and never run |
 | staticChecks | Every file in the offline list exists; he/en/ru have the same text keys |
+| swVersion (P2) | App files changed since production come with a higher `sw.js` VERSION |
+| storageFull (P2) | Full storage at finish: no "well done", workout kept, backup holds it, retry saves it |
+| storageFullDuringWorkout (P2) | Warning appears during a workout (Russian) |
+| storageBlocked (P2) | Blocked storage: app opens and warns (desktop) |
+| restTimer (P2) | Exercise menu rest equals countdown; changing it applies |
+| newUserRecovery (P2) | No 100% readiness without workouts (he/en/ru); scores kept with history |
+| interrupted (P2) | Reload or leave mid-workout keeps done sets |
+| offlineFallback (P2) | Offline: uncached files fail cleanly; app and navigation still work |
+| swUpgrade (P2) | Production gym-v73 updates to the new version mid-workout without reload or data loss |
+| oldBackup (P2) | A backup made by gym-v73 restores fully |
+
+The service-worker tests cannot block outside requests (Playwright routing disables service workers), so they may
+request Google Fonts. They never load Firebase. `swUpgrade` and `oldBackup` extract `checkpoint/v73-baseline` to a
+temporary folder.
 
 The suite was checked against deliberate faults (no escaping, saves disabled, restore disabled, a setting not
 saved): each made the matching test fail.

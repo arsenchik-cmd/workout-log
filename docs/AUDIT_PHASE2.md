@@ -1,0 +1,191 @@
+# HYPERIONX — Phase 2 report: bug fixes and system stability
+
+Date: 2026-12-23 · Branch: `develop` · Production (`main`) untouched at `a8ef147` (`gym-v73`)
+
+| Item | Identifier |
+|---|---|
+| Production baseline checkpoint | branch `checkpoint/v73-baseline` → `a8ef147` (verified on GitHub) |
+| Phase 2 start checkpoint (approved Phase 1 state) | branch `checkpoint/phase2-start` → `98261ad` (verified on GitHub) |
+| Phase 2 fixes commit | `6fbaad0` |
+| Phase 2 end checkpoint | branch `checkpoint/phase2-end` → the final Phase 2 commit, which adds these reports (recorded in `DEVELOPMENT_PROGRESS.md`) |
+| New service-worker version | `gym-v74` (only on `develop`; not deployed) |
+
+No Git history was rewritten. No Firebase setting, authentication, security rule, data structure or storage key
+was changed. All tests use isolated browser profiles with generated data. No real user record was read or written.
+
+## 1. Baseline before changes
+
+`node tests/baseline.js` on `checkpoint/phase2-start` (application code identical to production): **11/11 passed**
+(boot, dataPreserved, workout, nutrition, units, backup, bodyMap, demo3d, spotter, xss, staticChecks).
+
+## 2. Confirmed issues, reproduction, and fixes
+
+### B1 — Silent storage failures (High), confirmed, and worse than the Phase 1 description
+
+**Reproduction.** Simulated full storage: a wrapper makes `localStorage.setItem` throw `QuotaExceededError` once the
+total passes a limit, as a full phone does. Simulated blocked storage: reading `window.localStorage` throws `SecurityError`.
+
+| Scenario | Expected | Actual before (gym-v73) |
+|---|---|---|
+| Finish a workout when storage is full | Workout saved, or a clear "not saved" message and nothing lost | Showed **"Well done, workout complete"**. History was not saved, but the shorter write clearing the in-progress workout succeeded, so after a reload **the workout was gone entirely** |
+| Add a set or mark a set during a workout when storage is full | Warning | Nothing shown; the change is lost on reload |
+| Storage blocked by the browser | Warning that nothing will be kept | App works normally and silently keeps nothing |
+
+**Fix (`js/app.js`, `js/i18n.js`, `js/i18n-ru.js`, `css/app.css`).**
+- `ls.set` now returns success or failure and counts failures instead of discarding them. A failed `setItem` leaves the previously saved value untouched, so existing records cannot be corrupted.
+- On any failed write, a persistent red warning bar appears (`role="alert"`). It has its own text for full and for blocked storage, plus two buttons:
+  - **Download backup**: the existing backup-file function. It now also works outside the settings sheet.
+  - **Try again**: rewrites the main data. If that succeeds, the bar disappears and the app confirms the save.
+- Finishing a workout now saves to history **first**. If that save fails:
+  - the in-progress workout is kept in storage, so nothing is lost on reload;
+  - a "Workout not saved yet" sheet replaces "Well done", with a backup download;
+  - the backup file contains the unfinished workout.
+- While saving is failing, short confirmation messages (toasts) show "Not saved: storage is full or blocked" instead of a success message.
+- At start-up the app checks whether it can save. To do this it rewrites one existing key with its own value, so no new key is added.
+- All text is in Hebrew, English and Russian.
+
+**After.**
+- Finishing on full storage now shows "Workout not saved yet" plus the warning bar.
+- After a reload, the workout is still in progress and history is unchanged.
+- The backup file contains the workout.
+- After space is freed, "Try again" clears the warning and finishing saves the workout.
+
+### B2 — Service-worker version management (Medium), confirmed
+
+**Reproduction.** Releases relied on remembering to edit `VERSION` in `sw.js`. Nothing checked it. Also, the install
+step fetched files with the normal HTTP cache, so a new version could store an up-to-10-minute-old copy of a file
+(GitHub Pages serves `max-age=600`).
+
+**Fix.**
+- `tests/check-sw-version.js` (new) compares the working tree with production (`origin/main`, falling back to `checkpoint/v73-baseline`). It fails when:
+  - application files changed but `VERSION` was not raised;
+  - `VERSION` changed without an application change;
+  - a file in the offline list is missing.
+- The same check runs as test `swVersion`.
+- `sw.js`: the install step requests the offline files with `cache:'reload'`, bypassing the HTTP cache. `VERSION` is now `gym-v74`.
+
+**Compatibility with gym-v73, checked by test `swUpgrade`:**
+- The real production code (`checkpoint/v73-baseline`) is installed in the browser and a workout is in progress with the rest timer running.
+- The server then switches to the new code and the update is triggered. Results:
+  - **no page reload**;
+  - workout and timer kept;
+  - the camera-spotter engine cache (`gym-mp-1.5.0`) kept;
+  - old cache `gym-v73` removed and `gym-v74` active.
+- The user can keep logging sets. After reopening, the new version runs and continues the same workout.
+- The existing update behaviour (activate immediately, never force a reload) was already safe and is unchanged.
+
+**Before → after.** Setting `VERSION` back to `gym-v73` makes the check fail with the list of changed files.
+With `gym-v74` it passes.
+
+### B3 — Offline fallback (Low), confirmed
+
+**Reproduction.** With the service worker installed and the network off:
+
+| Request | Expected | Before | After |
+|---|---|---|---|
+| `fetch('js/not-cached.js')` | Network error | HTTP 200, `text/html`, the app page | Network error |
+| `fetch('icons/not-cached.png')` | Network error | HTTP 200, `text/html` | Network error |
+| `<script src="js/not-cached.js">` | `onerror` | `SyntaxError: Unexpected token '<'` | `onerror` (clean failure) |
+| Reload the app offline | App opens | Opens | Opens |
+| Open an unknown page offline | App page | App page | App page |
+
+**Fix (`sw.js`).** When the network fails and the file is not cached, the app page is returned only for page
+navigations (`request.mode === 'navigate'`); other requests get a normal network error.
+
+### Rest duration mismatch, confirmed
+
+**Reproduction.** A workout started from a program carries the program's rest on each exercise (for example 2:00).
+The default rest is 1:30.
+
+| Step | Expected | Before | After |
+|---|---|---|---|
+| Exercise menu "Rest time for this exercise" | 2:00 | 1:30 | 2:00 |
+| Countdown after a set | 2:00 | 2:00 | 2:00 |
+| Choose 1:00 in the menu, finish the next set | 1:00 | 2:00 (choice ignored) | 1:00 |
+
+There was also a hidden case. A program rest not in the menu's list (for example 1:15) selected nothing, so the menu showed 0:30.
+
+**Fix (`js/app.js`).**
+- The menu shows the rest the countdown uses; a program value not in the list is added as an option.
+- Choosing a value updates the current workout's exercise and also keeps the existing per-exercise default for future workouts.
+- The timer itself was already correct.
+
+### New users shown 100% recovery, confirmed
+
+**Reproduction.** New user, no workouts, he/en:
+- The home screen showed "READINESS **100** · OPTIMAL RECOVERY · 14/14 muscles ready · READY FOR A HIGH-OUTPUT SESSION".
+- The body map said "Every muscle is rested. A great day for a heavy session" and showed "Most rested" group cards at 100%.
+- The library showed a "100% ready" chip.
+
+**Fix (`js/app.js`, texts).** When there is no logged workout and no completed set in progress, those screens show
+"–" / "No data yet" / "Your recovery map fills in after your first workout" instead of a score. Muscles are drawn in
+the neutral colour. The recovery algorithm is unchanged. Once one set is logged, scores appear as before.
+Users with history are unaffected (checked by test).
+
+## 3. Modified files
+
+| File | Change | Reason |
+|---|---|---|
+| `js/app.js` (+49 / −13 lines) | `ls.set` failure tracking; `lsWarn` / `lsRetry`; safe order in `finishNow`; toast guard; start-up storage check; `bkFile` works outside settings; exercise-menu rest; `recNo` no-data state in readiness card, body map, library chip | B1, rest, recovery |
+| `js/i18n.js`, `js/i18n-ru.js` | 13 new text keys per language (`ls*`, `hRdNone`, `hRdNoneTip`, `recNone`); no existing text changed | B1, recovery |
+| `css/app.css` | `.lswarn` warning-bar style (appended block) | B1 |
+| `sw.js` | `VERSION` gym-v74; install with `cache:'reload'`; navigation-only fallback | B2, B3 |
+| `tests/baseline.js` | 10 new tests; switchable server root; storage-limit simulator | Regression tests |
+| `tests/check-sw-version.js` | New release check | B2 |
+| `tests/README.md`, `docs/AUDIT_PHASE2.md`, `DEVELOPMENT_PROGRESS.md` | Documentation | — |
+
+## 4. New automated tests
+
+| Test | Covers | Old code | New code |
+|---|---|---|---|
+| swVersion | B2 release check | PASS (nothing changed) | PASS |
+| storageFull | B1 finish on full storage, backup content, toast, records untouched, retry | **FAIL** ("Well done…") | PASS |
+| storageFullDuringWorkout | B1 warning during a workout (Russian) | **FAIL** | PASS |
+| storageBlocked | B1 blocked storage, desktop size | **FAIL** | PASS |
+| restTimer | Rest menu = countdown; change applies | **FAIL** | PASS |
+| newUserRecovery | No 100% without history (he/en/ru); scores kept with history | **FAIL** | PASS |
+| interrupted | Reload / leave mid-workout keeps done sets | PASS | PASS |
+| offlineFallback | B3, offline reload, offline navigation | **FAIL** (200 text/html) | PASS |
+| swUpgrade | gym-v73 → gym-v74 during a workout | **FAIL** (no newer version on old code) | PASS |
+| oldBackup | Backup made by gym-v73 restores fully into the new version | PASS | PASS |
+
+## 5. Test results (actual)
+
+| Run | Result |
+|---|---|
+| Before changes, original suite | 11/11 PASS |
+| New tests on old code | 3/10 PASS (the 7 failures are the confirmed bugs) |
+| After changes, full suite (original 11 + new 10) | **21/21 PASS** (run twice, the second after the final style tweak) |
+| Release check `node tests/check-sw-version.js` | OK (and FAIL when VERSION is set back to gym-v73) |
+
+What the full suite covers:
+- Hebrew, English and Russian; light and dark; 360, 390 and 1280 px (`boot`). The new warning was also checked visually in Hebrew on a phone and in English on desktop.
+- Data preservation for workouts, routines, body weight, measurements and profile (`dataPreserved`).
+- Nutrition logging (`nutrition`).
+- Backup round trip, and import of a gym-v73 backup.
+- Offline operation, refresh and interrupted workouts.
+
+## 6. Remaining issues and limitations
+
+- **Tested only in Chromium.** iOS Safari behaves differently: storage limits, private mode, service-worker updates and file downloads. The B1 warning and the backup download were **not** tested on a real iPhone or Android device.
+- Storage failures were simulated by overriding `setItem`. Real quota behaviour, for example when the browser evicts data, was not tested.
+- B1 cannot save what does not fit. While storage stays full, changes made during a workout survive only as long as the app stays open. The user is warned and can download a backup. The backup file includes an unfinished workout only after "Finish workout" was tapped, because an in-progress workout is not part of the backup format, which was not changed.
+- Progress photos (IndexedDB) and cloud sync errors are outside B1. Cloud mode keeps its existing "saved on this device only" message.
+- The Claude-artifact copy of the app was not changed or tested in this phase.
+- `swUpgrade` and `offlineFallback` cannot block outside requests (Playwright routing disables service workers), so those two tests may request Google Fonts. They never load Firebase.
+- The release check needs to be run (or the suite run) before a release. There is no CI to enforce it automatically.
+- Still open from Phase 1: S1 (Firestore rules not in the repo), S2–S4, B4 (spotter not tested on a real camera), B5, and T1–T6.
+
+## 7. Rollback
+
+Production is unaffected; nothing was merged or deployed.
+
+Discard all Phase 2 work and return `develop` to the approved Phase 1 state:
+```
+git checkout develop
+git reset --hard checkpoint/phase2-start
+git push --force-with-lease origin develop
+```
+To keep the history instead: `git revert --no-edit checkpoint/phase2-start..develop` then push `develop`.
+User data is not affected by a code rollback. If Phase 2 is ever deployed and then rolled back, raise `VERSION`
+again (for example `gym-v75`) so installed apps drop the cached Phase 2 files.

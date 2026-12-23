@@ -24,7 +24,8 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 | Phase | Scope | Status | Checkpoint | Approved |
 |---|---|---|---|---|
 | 1 | Code audit and backup | Complete | `checkpoint/v73-baseline` | Approved 2026-12-23 |
-| 2–10 | — | Not started | — | — |
+| 2 | Bug fixes and system stability | Complete, waiting for approval | `checkpoint/phase2-start` (before), `checkpoint/phase2-end` (after) | Pending |
+| 3–10 | — | Not started | — | — |
 
 ## Completed tasks
 
@@ -32,8 +33,20 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 - Phase 1: audit of architecture, features, dependencies and storage (`docs/AUDIT_PHASE1.md`).
 - Phase 1: verified backup: remote checkpoint branch = production commit; live files match by SHA-256; offline `git bundle` verified, restored and `fsck`-clean.
 - Phase 1: baseline test suite added to the repo (`tests/baseline.js`, `tests/README.md`), 11/11 passing, each test confirmed to catch a deliberate fault.
+- Phase 2 (`docs/AUDIT_PHASE2.md`, fixes in commit `6fbaad0`):
+  - B1: failed saves are detected, with a warning, backup download and retry. Finishing a workout no longer reports success or loses the workout when it could not be saved.
+  - B2: release check `tests/check-sw-version.js`. The install step bypasses the HTTP cache. Upgrade from gym-v73 verified mid-workout. VERSION is gym-v74 (develop only).
+  - B3: offline fallback to the app page only for page navigations.
+  - Rest: the exercise menu shows and changes the rest the countdown uses.
+  - Recovery: new users see "no data" instead of 100%.
+  - 10 new automated tests; 21/21 passing.
 
 ## Test results
+
+Phase 2, `node tests/baseline.js` on `develop` after the fixes: **21/21 PASS** (original 11 + new: swVersion,
+storageFull, storageFullDuringWorkout, storageBlocked, restTimer, newUserRecovery, interrupted, offlineFallback,
+swUpgrade, oldBackup). Before the fixes, the original 11 passed and 7 of the 10 new tests failed on the confirmed bugs.
+Details: `docs/AUDIT_PHASE2.md` section 5.
 
 Phase 1 baseline suite, `node tests/baseline.js`, run on `develop` (application code identical to `a8ef147`):
 
@@ -62,9 +75,10 @@ Earlier ad-hoc checks (before Phase 1, on production code `a8ef147`):
 ## Current issues and limitations
 
 From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
-- B1 (High): failed browser-storage writes are silent, so data can stop saving with no warning.
+- B1: fixed on develop in Phase 2 (not deployed). Not tested on real iOS/Android devices.
 - S1 (Medium): Firestore security rules are not in the repo and cannot be reviewed or tested from here.
-- B2 (Medium): releases depend on a manual `sw.js` version bump.
+- B2: release check added in Phase 2. It must be run before a release; there is no CI.
+- Phase 2 tests run in Chromium only; iOS Safari not covered.
 - T3: Git history is about 270 MB, mostly old test screenshots.
 - T4: README out of date; asset credits inconsistent between README and source files.
 
@@ -78,6 +92,7 @@ From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
 
 | Version | Date | Summary |
 |---|---|---|
+| gym-v74 | 2026-12-23 | Phase 2 on `develop` only, not deployed: save-failure warning, safe finish, rest menu, new-user readiness, offline fallback |
 | gym-v73 | 2026-12-23 | Body map: large figure, front/back flip, tap a muscle (production baseline) |
 | gym-v72 | 2026-12-23 | One post-workout meal card per day |
 | gym-v71 | 2026-12-23 | 3D demo arm fixes |
@@ -93,7 +108,14 @@ git push origin main                                # GitHub Pages redeploys in 
 ```
 Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
 
-Discard unapproved development work (Phase 1 only added documents and tests):
+Discard unapproved Phase 2 work (back to the approved Phase 1 state):
+```
+git checkout develop
+git reset --hard checkpoint/phase2-start
+git push --force-with-lease origin develop
+```
+
+Discard all development work back to production:
 ```
 git checkout develop
 git reset --hard checkpoint/v73-baseline   # or the phase checkpoint branch
@@ -111,3 +133,10 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | 1 | tests/baseline.js | Created (baseline suite) |
 | 1 | tests/README.md | Created |
 | 1 | Application files | None changed |
+| 2 | js/app.js | Save-failure tracking and warning, safe finish, rest menu, no-data readiness |
+| 2 | js/i18n.js, js/i18n-ru.js | 13 new text keys per language |
+| 2 | css/app.css | Warning bar style |
+| 2 | sw.js | gym-v74, install bypasses HTTP cache, navigation-only fallback |
+| 2 | tests/baseline.js | 10 new tests |
+| 2 | tests/check-sw-version.js | Created (release check) |
+| 2 | tests/README.md, docs/AUDIT_PHASE2.md | Documentation |
