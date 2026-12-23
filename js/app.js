@@ -5,9 +5,12 @@
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){lsFail++;lsBad=true;lsErr=e&&e.name||'';setTimeout(()=>lsWarn());return false}}};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));if(k in lsPend){delete lsPend[k];setTimeout(()=>lsDone())}return true}catch(e){lsFail++;lsPend[k]=v;lsErr=e&&e.name||'';setTimeout(()=>lsWarn());return false}}};
 /* B1: a write that fails (storage full or blocked) is counted and shown; nothing already saved is touched, because a failed setItem leaves the old value in place */
-let lsFail=0,lsBad=false,lsErr='';
+/* lsPend: every key whose last write failed, with the value it should hold. lsBlk: the browser refuses storage altogether.
+   finPend: id of a workout whose finish could not be saved. Nothing counts as saved until lsPend is empty. */
+let lsFail=0,lsErr='',lsPend={},lsBlk=false,finPend=null;
+const lsBad=()=>lsBlk||Object.keys(lsPend).length>0;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DAY=864e5,RESTS=[30,45,60,90,120,150,180,240,300],PLATES=[25,20,15,10,5,2.5,1.25];
 const first=(...a)=>a.find(x=>x!==undefined&&x!==null&&x!=='')??'';
@@ -546,12 +549,17 @@ function openM(html){cancelAnimationFrame(demoRaf);$('toast').classList.remove('
 function closeM(fromBack){if(mOpen&&!fromBack)navPop('m');cancelAnimationFrame(demoRaf);$('m').classList.remove('on');mOpen=false;$('mp').innerHTML='';setTimeout(cdSync);try{lastFocus?.focus?.({preventScroll:true})}catch{}}
 function ask(title,text,yes,fn){askFn=fn;openM(`<h2>${esc(title)}</h2><p class="sub">${esc(text)}</p><div class="row"><button class="pri" data-act="askY">${esc(yes)}</button><button class="ghost" data-act="close">${T.no}</button></div>`)}
 /* B1: persistent warning while saving fails; offers a backup file and a retry */
-function lsWarn(){if(!lsBad||typeof T==='undefined')return;let el=$('lswarn');
+function lsWarn(){if(!lsBad()||typeof T==='undefined')return;let el=$('lswarn');
   if(!el){el=document.createElement('div');el.id='lswarn';el.className='lswarn';el.setAttribute('role','alert');document.body.append(el)}
   el.innerHTML=`<b>${lsErr==='SecurityError'?T.lsBlockedH:T.lsFullH}</b><span>${lsErr==='SecurityError'?T.lsBlockedP:T.lsFullP}</span><div class="row"><button class="pri sm" data-act="bkFile">${T.lsBackup}</button><button class="ghost sm" data-act="lsRetry">${T.lsRetry}</button></div>`}
-function lsRetry(){lsBad=false;const f0=lsFail;if(!colOf('w'))persistLocal();saveCur();saveSt();
-  if(lsFail===f0){$('lswarn')?.remove();toast(T.lsOk)}else lsWarn()}
-function toast(msg,undo){$('toastm').textContent=lsBad?T.lsToast:msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
+/* can this browser write at all? rewrites one existing key with its own value, so it adds and changes nothing */
+function lsProbe(){try{const k=['gym.settings','gym.lang','gym.hist','gym.cur'].find(k=>localStorage.getItem(k)!=null);if(k)localStorage.setItem(k,localStorage.getItem(k));else void localStorage.length;lsBlk=false}catch(e){lsFail++;lsBlk=true;lsErr=e&&e.name||''}}
+/* Try again: rewrite every failed key; report success only when all of them, and an unsaved finish, are saved */
+function lsRetry(){lsProbe();if(!lsBlk)for(const k of Object.keys(lsPend))ls.set(k,lsPend[k]);
+  if(lsBad()){lsWarn();toast(T.lsToast);return}
+  $('lswarn')?.remove();if(finPend&&cur&&cur.id===finPend){finishNow();return}finPend=null;toast(T.lsOk)}
+function lsDone(){if(!lsBad()&&$('lswarn')&&!(finPend&&cur&&cur.id===finPend)){$('lswarn').remove();toast(T.lsOk)}}
+function toast(msg,undo){$('toastm').textContent=lsBad()&&msg!==T.lsOk?T.lsToast:msg;undoFn=undo||null;$('toastu').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5500)}
 
 /* ---------- animated exercise demo (js/anim.js) ---------- */
 let demoRaf=0,demoName='',demoT0=0,demoPaused=false,demoSlow=false,demoPhase=0,demoMode='',d3=false;
@@ -2026,7 +2034,7 @@ const ME_IN={
 
 /* ---------- backup: everything, with strict checks on restore ---------- */
 const bkMark=()=>{ls.set('gym.lastBk',Date.now());const e=document.querySelector('.bklast');if(e)e.textContent=T.bkLast(fmtD(Date.now()))};
-const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio,stretch:stLog});
+const bkData=()=>JSON.stringify({app:'gym-log',v:2,made:Date.now(),hist:lsBad()&&cur&&nSets(cur)?merge(byStart,hist,[curRec()]):hist,routines,bw,settings:st,program:prog,lang,meas:ms,cardio,stretch:stLog});
 const isNum=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b;
 function cleanSettings(o){const out={};if(!o||typeof o!=='object')return out;
   if(RESTS.includes(o.rest))out.rest=o.rest;if([20,15,10].includes(o.bar))out.bar=o.bar;
@@ -2157,14 +2165,16 @@ function busy(){if(!cur)return false;tab='now';render();toast(T.inProgress);retu
 function startW(name,names){derive();cur={id:uid(),name,start:Date.now(),ex:names.map(n=>({name:n,note:'',sets:seed(n)}))};saveCur();tab='now';render();scrollTo(0,0);wake()}
 function addEx(n){if(!cur)startW(FREE,[]);derive();cur.ex.push({name:n,note:'',sets:seed(n)});saveCur();render();$('ex-'+(cur.ex.length-1))?.scrollIntoView({block:'start'})}
 const lastW=e=>first(...e.sets.map(s=>s.w).reverse(),prevMap[e.name]?.[0]?.w);
+/* the history record a finish produces from the workout in progress (also used for the recovery backup) */
+const curRec=()=>({id:cur.id,name:cur.name,start:cur.start,end:Date.now(),ex:cur.ex.map(e=>({name:e.name,note:e.note||'',sets:doneSets(e).map(s=>({w:s.w,r:s.r,done:true,...(s.f?{f:s.f}:{})}))})).filter(e=>e.sets.length),...(isDeload()?{dl:true}:{})});
 async function finishNow(){
   derive();const old=bests;
-  const w={id:cur.id,name:cur.name,start:cur.start,end:Date.now(),ex:cur.ex.map(e=>({name:e.name,note:e.note||'',sets:doneSets(e).map(s=>({w:s.w,r:s.r,done:true,...(s.f?{f:s.f}:{})}))})).filter(e=>e.sets.length),...(isDeload()?{dl:true}:{})};
+  const w=curRec();
   const prs=w.ex.map(e=>{const b=old[e.name];if(!b)return null;const top=Math.max(...e.sets.map(s=>+s.w||0)),rm=Math.max(...e.sets.map(s=>e1rm(+s.w||0,+s.r)));
     return top>b.w?{n:e.name,k:T.prW,a:b.w,v:top}:rm>b.rm?{n:e.name,k:T.prRm,a:b.rm,v:rm}:null}).filter(Boolean);
   const f0=lsFail;await put('w',w);
-  if(lsFail>f0){render();lsWarn();openM(`<h2>${T.lsNoSaveH}</h2><p class="sub">${T.lsNoSaveP}</p><div class="row"><button class="pri" data-act="bkFile">${T.lsBackup}</button><span class="sp"></span><button class="ghost" data-act="close">${T.close}</button></div>`);return}
-  cur=null;saveCur();stopT();unwake();tab='now';render();
+  if(lsFail>f0){finPend=w.id;render();lsWarn();openM(`<h2>${T.lsNoSaveH}</h2><p class="sub">${T.lsNoSaveP}</p><div class="row"><button class="pri" data-act="bkFile">${T.lsBackup}</button><span class="sp"></span><button class="ghost" data-act="close">${T.close}</button></div>`);return}
+  finPend=null;cur=null;saveCur();stopT();unwake();tab='now';render();
   const fresh=achState().filter(a=>a.lv&&a.ats[a.lv-1]===w.end).map(a=>[a,a.lv]);
   openM(`<h2>${T.wellDone}</h2><p class="sub">${esc(nm(w.name))} · ${esc(fmtD(w.start))}</p>
   <div class="sumgrid">${heatFig(muscleLoad([w]),'big')}<div><div class="kpis">${kpi(fmtDur(w.end-w.start),T.kDur)}${kpi(nSets(w),T.kSets)}${kpi(nW(vol(w),0),T.kVol+' ('+T.kg+')')}</div>
@@ -2409,6 +2419,10 @@ function applyLang(){
 
 addEventListener('claude:export',e=>{const c=T.cols;e.detail.setRows('#view',hist.flatMap(w=>w.ex.map(x=>({[c[0]]:fmtD(w.start),[c[1]]:nm(w.name),[c[2]]:nm(x.name),[c[3]]:doneSets(x).map(s=>first(s.w,'0')+'×'+s.r).join(', ')}))))});
 
+/* a finish that saved the workout to history but could not clear the in-progress copy leaves both; if the copy adds no logged set,
+   it is the same workout and is closed (only untouched planned sets are dropped, as a normal finish does) */
+if(cur&&cur.id){const h=hist.find(x=>x.id===cur.id),sig=ex=>JSON.stringify(ex.map(e=>[e.name,e.sets.filter(s=>s.done).map(s=>[String(s.w),String(s.r)])]).filter(e=>e[1].length));
+  if(h&&sig(h.ex)===sig(cur.ex)){cur=null;saveCur()}}
 applyLang();
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({tab,libG}));
@@ -2416,7 +2430,7 @@ const boot=d=>{if(d&&TABS.includes(d.tab))tab=d.tab;if(d&&LIB[d.libG])libG=d.lib
 hot?.ready?hot.ready(boot):boot(hot?.data);
 connect();
 /* B1: find out at start whether this browser lets the app save at all (rewrites one existing key with its own value; adds nothing) */
-try{const k=['gym.settings','gym.lang','gym.hist','gym.cur'].find(k=>localStorage.getItem(k)!=null);if(k)localStorage.setItem(k,localStorage.getItem(k));else void localStorage.length}catch(e){lsFail++;lsBad=true;lsErr=e&&e.name||'';lsWarn()}
+lsProbe();if(lsBad())lsWarn();
 }
 
 /* ---------- scroll lock: while a sheet, the menu, gym mode, the big timer or the camera is open, the page behind stays put.

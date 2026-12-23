@@ -41,12 +41,18 @@ async function page(o={}){
   const p=await ctx.newPage();p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'&&!/net::ERR|Failed to load resource|firebase|ERR_FAILED/i.test(m.text()))p.errors.push('console: '+m.text())});
   await p.goto((o.base||BASE)+'/index.html');await p.waitForTimeout(1000);p.ctx=ctx;return p}
-/* Simulated storage limit: once window.__quota is set, a localStorage write that would push the total past it throws
+/* Simulated storage limit: window.__failKeys = [keys] makes writes of just those keys fail. Once window.__quota is set, a localStorage write that would push the total past it throws
    QuotaExceededError, exactly like a full phone. window.__lsFail counts refused writes. */
 const QUOTA=`(()=>{const P=Storage.prototype,set=P.setItem;window.__lsFail=0;
-  P.setItem=function(k,v){if(this===window.localStorage&&window.__quota){let t=0;for(let i=0;i<this.length;i++){const kk=this.key(i);if(kk!==k)t+=kk.length+(this.getItem(kk)||'').length}
+  P.setItem=function(k,v){if(this===window.localStorage&&(window.__failKeys||[]).includes(k)){window.__lsFail++;throw new DOMException('quota','QuotaExceededError')}
+    if(this===window.localStorage&&window.__quota){let t=0;for(let i=0;i<this.length;i++){const kk=this.key(i);if(kk!==k)t+=kk.length+(this.getItem(kk)||'').length}
     if(t+k.length+String(v).length>window.__quota){window.__lsFail++;throw new DOMException('quota','QuotaExceededError')}}return set.call(this,k,v)}})()`;
 const fillStorage=(p,margin=0)=>p.evaluate(m=>{let t=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);t+=k.length+localStorage.getItem(k).length}window.__quota=t+m},margin);
+const finish=async p=>{await click(p,'[data-act=finish]');await wait(p,500);const y=await p.$('[data-act=askY]');if(y)await y.evaluate(x=>x.click());await wait(p,1000)};
+const sheetTitle=p=>p.$eval('#m.on h2',x=>x.textContent).catch(()=>'');
+const backupFile=async(p,sel)=>{const [dl]=await Promise.all([p.waitForEvent('download'),click(p,sel)]);return JSON.parse(fs.readFileSync(await dl.path(),'utf8'))};
+const restore=async(p,o)=>{await click(p,'#hset');await wait(p,600);await p.fill('#bk',JSON.stringify(o));await click(p,'[data-act=importB]');await wait(p,800);await p.keyboard.press('Escape');await wait(p,300)};
+const ids=H=>H.map(w=>w.id),dupes=H=>ids(H).length-new Set(ids(H)).size;
 const store=(p,k)=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),k);
 const swReady=async p=>{await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await p.waitForTimeout(1200);
   assert(await p.evaluate(()=>!!navigator.serviceWorker.controller),'service worker does not control the page')};
@@ -164,7 +170,7 @@ const TESTS={
     assert((await store(p,'gym.cur'))?.id==='cur1','in-progress workout lost from storage');
     await p.evaluate(()=>window.__quota=0);await click(p,'#lswarn [data-act=lsRetry]');await wait(p,500);
     assert(!await p.$('#lswarn'),'warning still shown after space was freed and Try again tapped');
-    await click(p,'[data-act=finish]');await wait(p,500);const y2=await p.$('[data-act=askY]');if(y2)await y2.evaluate(x=>x.click());await wait(p,1200);
+    assert(/well done/i.test(await sheetTitle(p)),'Try again did not complete the unsaved finish');
     const H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length+1&&H.some(w=>w.id==='cur1'),'workout not saved after retry');
     assert(!await store(p,'gym.cur'),'workout still in progress after a successful finish');
     assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
@@ -179,6 +185,98 @@ const TESTS={
     assert(await p.evaluate(()=>document.getElementById('view').children.length>0),'app did not render');
     const w=await p.$eval('#lswarn',x=>x.innerText).catch(()=>'');assert(/חוסם/.test(w),'no blocked-storage warning: '+w);
     assert(!E.length,E.join(' | '));await ctx.close()},
+  /* P2.1: storage full, workout NOT finished: the warning's backup holds the workout in progress (done sets only), and
+     saved history is unchanged in the file. */
+  async recoveryExportFull(){const seed=SEED(),p=await page({lang:'en',quota:true,data:{...seed,'gym.cur':CUR(4,2)}});await fillStorage(p,0);
+    await click(p,'[data-act=addSet]');await wait(p,500);assert(await p.$('#lswarn'),'no warning');
+    const bk=await backupFile(p,'#lswarn [data-act=bkFile]');const w=bk.hist.find(x=>x.id==='cur1');
+    assert(w&&w.ex[0].sets.length===2&&w.ex[0].sets.every(s=>s.done),'backup does not hold the 2 logged sets of the open workout');
+    assert(bk.hist.length===seed['gym.hist'].length+1&&!dupes(bk.hist),'backup history count wrong or duplicated');
+    for(const o of seed['gym.hist'])assert(JSON.stringify(bk.hist.find(x=>x.id===o.id))===JSON.stringify(o),'a saved workout differs in the backup: '+o.id);
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* P2.1: storage blocked (writes refused): the open workout can still be exported. */
+  async recoveryExportBlocked(){const seed=SEED(),data={...seed,'gym.cur':CUR(3,1)};
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/firebase|googleapis|gstatic|youtube/,r=>r.abort());
+    await ctx.addInitScript(d=>{const m=new Map(Object.entries(d).map(([k,v])=>[k,JSON.stringify(v)]));m.set('gym.lang','"en"');
+      const fake={getItem:k=>m.has(k)?m.get(k):null,setItem(){throw new DOMException('denied','SecurityError')},removeItem(){throw new DOMException('denied','SecurityError')},key:i=>[...m.keys()][i]??null,get length(){return m.size},clear(){}};
+      Object.defineProperty(window,'localStorage',{configurable:true,get:()=>fake})},data);
+    const p=await ctx.newPage();const E=[];p.on('pageerror',e=>E.push(e.message));await p.goto(BASE+'/index.html');await wait(p,1100);
+    assert(/blocking/i.test(await p.$eval('#lswarn',x=>x.innerText).catch(()=>'')),'no blocked warning');
+    const bk=await backupFile(p,'#lswarn [data-act=bkFile]');const w=bk.hist.find(x=>x.id==='cur1');
+    assert(w&&w.ex[0].sets.length===1,'blocked: backup does not hold the open workout');assert(!dupes(bk.hist),'duplicates in backup');
+    await click(p,'#lswarn [data-act=lsRetry]');await wait(p,400);assert(await p.$('#lswarn'),'retry claimed success while storage is blocked');
+    assert(!/Saved\. Everything/.test(await p.$eval('#toastm',x=>x.textContent)),'success toast shown while blocked');
+    assert(!E.length,E.join(' | '));await ctx.close()},
+  /* P2.1: restoring the recovery backup never overwrites or duplicates: (a) same device, workout still open, then finished;
+     (b) a device that already has the finished (fuller) version; (c) the same file restored twice. */
+  async recoveryImport(){const seed=SEED(),p=await page({lang:'en',quota:true,perm:['clipboard-read','clipboard-write'],data:{...seed,'gym.cur':CUR(4,2)}});
+    await fillStorage(p,0);await click(p,'[data-act=addSet]');await wait(p,400);const bk=await backupFile(p,'#lswarn [data-act=bkFile]');
+    await p.evaluate(()=>window.__quota=0);await click(p,'#lswarn [data-act=lsRetry]');await wait(p,500);assert(!await p.$('#lswarn'),'retry failed after space was freed');
+    await restore(p,bk);await restore(p,bk);let H=await store(p,'gym.hist');
+    assert(H.length===seed['gym.hist'].length+1&&!dupes(H),`(a/c) after restoring twice: ${H.length} records, ${dupes(H)} duplicates`);
+    await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-act=done]')].find(e=>!e.classList.contains('on')&&e.getAttribute('aria-pressed')!=='true');x?.click()});await wait(p,300);
+    await finish(p);H=await store(p,'gym.hist');const w=H.find(x=>x.id==='cur1');
+    assert(H.length===seed['gym.hist'].length+1&&!dupes(H),'(a) finishing after restore duplicated the workout');assert(w.ex[0].sets.length===3,'(a) finished workout does not have all 3 logged sets');
+    for(const o of seed['gym.hist'])assert(JSON.stringify(H.find(x=>x.id===o.id))===JSON.stringify(o),'(a) an existing workout was changed: '+o.id);
+    await p.ctx.close();
+    const full={...w};const q=await page({lang:'en',data:{...seed,'gym.hist':[full,...seed['gym.hist']]}});await restore(q,bk);H=await store(q,'gym.hist');
+    assert(H.length===seed['gym.hist'].length+1&&!dupes(H),'(b) duplicate on a device that has the finished workout');
+    assert(H.find(x=>x.id==='cur1').ex[0].sets.length===3,'(b) the finished workout was overwritten by the older partial copy');
+    assert(!q.errors.length,q.errors.join(' | '));await q.ctx.close()},
+  /* P2.1 (requirement 3): history saves but clearing the in-progress workout fails. No duplicate; reopening does not show
+     the finished workout as still open; nothing logged is lost. */
+  async clearFails(){const seed=SEED(),p=await page({lang:'en',quota:true,data:{...seed,'gym.cur':CUR(3,3)}});
+    await p.evaluate(()=>window.__failKeys=['gym.cur']);await finish(p);
+    let H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length+1&&!dupes(H),'history not saved once');
+    assert((await store(p,'gym.cur'))?.id==='cur1','test setup: in-progress copy should still be stored');
+    assert(await p.$('#lswarn'),'no warning when clearing the open workout failed');
+    await p.reload();await wait(p,1000);assert(!await p.$('[data-act=finish]'),'reopened app shows the finished workout as still in progress');
+    await p.evaluate(()=>window.__failKeys=[]);await p.reload();await wait(p,1000);
+    H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length+1&&!dupes(H),'duplicate after reopening');
+    assert(!await store(p,'gym.cur'),'stale in-progress copy not cleared once storage works');assert(!await p.$('#lswarn'),'warning still shown with nothing pending');
+    assert(H.find(x=>x.id==='cur1').ex[0].sets.length===3,'logged sets lost');
+    /* an open workout with MORE sets than its history copy (e.g. a restored partial backup) is kept */
+    const more=CUR(3,3);const q=await page({lang:'en',data:{...seed,'gym.hist':[{...H.find(x=>x.id==='cur1'),ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'80',r:'5',done:true}]}]},...seed['gym.hist']],'gym.cur':more}});
+    assert(await q.$('[data-act=finish]'),'an open workout with newer sets was wrongly closed');
+    assert(!p.errors.length&&!q.errors.length,[...p.errors,...q.errors].join(' | '));await p.ctx.close();await q.ctx.close()},
+  /* P2.1 (requirement 4): repeated failed finishes, repeated retries and repeated finishes never duplicate a workout. */
+  async noDuplicates(){const seed=SEED(),p=await page({lang:'en',quota:true,data:{...seed,'gym.cur':CUR(3,3)}});
+    await p.evaluate(()=>window.__failKeys=['gym.hist']);await finish(p);await click(p,'#m.on [data-act=close]').catch(()=>{});await wait(p,300);
+    await finish(p);assert(/not saved/i.test(await sheetTitle(p)),'second failed finish not reported');await click(p,'#m.on [data-act=close]').catch(()=>{});await wait(p,300);
+    await click(p,'#lswarn [data-act=lsRetry]');await wait(p,400);await click(p,'#lswarn [data-act=lsRetry]');await wait(p,400);
+    let H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length,'history changed while its writes fail');
+    await p.evaluate(()=>window.__failKeys=[]);await click(p,'#lswarn [data-act=lsRetry]');await wait(p,1200);
+    assert(/well done/i.test(await sheetTitle(p)),'retry did not complete the finish: '+await sheetTitle(p));
+    H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length+1&&!dupes(H),`after retry: ${H.length}, duplicates ${dupes(H)}`);
+    assert(!await store(p,'gym.cur'),'workout still open after the completed finish');
+    await click(p,'#m.on [data-act=close]').catch(()=>{});await wait(p,300);assert(!await p.$('#lswarn [data-act=lsRetry]'),'warning left after success');
+    await p.reload();await wait(p,900);H=await store(p,'gym.hist');assert(H.length===seed['gym.hist'].length+1&&!dupes(H),'duplicate after reload');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* P2.1 (requirement 5): Try again reports success only when every failed write, including the unsaved finish, is saved. */
+  async retryHonest(){const seed=SEED(),p=await page({lang:'en',quota:true,data:{...seed,'gym.cur':CUR(3,3)}});
+    await p.evaluate(()=>window.__failKeys=['gym.hist','gym.settings']);
+    await click(p,'[data-act=exMenu]');await wait(p,400);await p.selectOption('#exRest','60');await wait(p,200);await click(p,'#m.on [data-act=close]');await wait(p,300);
+    assert(!(await store(p,'gym.settings'))?.restBy?.['לחיצת חזה במוט'],'test setup: settings write should have failed');
+    await finish(p);await click(p,'#m.on [data-act=close]').catch(()=>{});await wait(p,300);
+    await p.evaluate(()=>{window.__failKeys=['gym.hist']});await click(p,'#lswarn [data-act=lsRetry]');await wait(p,500);
+    assert((await store(p,'gym.settings'))?.restBy?.['לחיצת חזה במוט']===60,'retry did not save the failed settings write');
+    assert(await p.$('#lswarn'),'warning removed while history is still unsaved');
+    const t=await p.$eval('#toastm',x=>x.textContent);assert(!/Saved\. Everything/.test(t),'retry reported success with history unsaved: '+t);
+    assert((await store(p,'gym.hist')).length===seed['gym.hist'].length&&(await store(p,'gym.cur'))?.id==='cur1','state wrong while partially saved');
+    await p.evaluate(()=>{window.__failKeys=[]});await click(p,'#lswarn [data-act=lsRetry]');await wait(p,1200);
+    assert(/well done/i.test(await sheetTitle(p)),'finish not completed once everything could be saved');
+    assert((await store(p,'gym.hist')).length===seed['gym.hist'].length+1&&!await store(p,'gym.cur'),'not fully saved after success');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* P2.1 (requirement 5): data other than workouts (food log) whose save failed keeps the warning until it is really saved. */
+  async retryOtherData(){const p=await page({lang:'en',quota:true});await p.evaluate(()=>window.__failKeys=['gym.food']);
+    await click(p,'#t-me');await wait(p,600);await click(p,'[data-act=fAdd][data-m=b]');await wait(p,500);await p.type('#fq','שיבו',{delay:20});await wait(p,400);
+    await click(p,'.fdrow');await wait(p,500);await click(p,'[data-act=amSave]');await wait(p,600);
+    assert(!await store(p,'gym.food'),'test setup: food write should have failed');assert(await p.$('#lswarn'),'no warning for a failed food save');
+    await click(p,'#lswarn [data-act=lsRetry]');await wait(p,500);
+    assert(await p.$('#lswarn'),'retry claimed success while the food log is unsaved');assert(!/Saved\. Everything/.test(await p.$eval('#toastm',x=>x.textContent)),'success toast while food unsaved');
+    await p.evaluate(()=>window.__failKeys=[]);await click(p,'#lswarn [data-act=lsRetry]');await wait(p,500);
+    assert(!await p.$('#lswarn'),'warning stays after the food log was saved');assert(JSON.stringify(await store(p,'gym.food')||{}).length>2,'food log not saved by retry');
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
   /* Rest: the exercise menu shows the rest the countdown uses, and changing it changes the countdown. */
   async restTimer(){const cur={...CUR(3,0)};cur.ex[0].rest=120;const p=await page({lang:'en',data:{'gym.cur':cur}});
     const menu=async()=>{await click(p,'[data-act=exMenu]');await wait(p,400);return p.$eval('#exRest',x=>+x.value)};
