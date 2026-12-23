@@ -10,7 +10,7 @@ Date: 2026-12-23 · Branch: `develop` · Production (`main`) untouched at `a8ef1
 | Phase 2 end checkpoint | branch `checkpoint/phase2-end` → `c9cd306` (fixes + these reports) |
 | Phase 2.1 start checkpoint | branch `checkpoint/phase2.1-start` → `3cbd105` (verified on GitHub) |
 | Phase 2.1 code commit | `3e41347` |
-| Phase 2.1 end checkpoint | branch `checkpoint/phase2.1-end` → see `DEVELOPMENT_PROGRESS.md` (the commit that adds this text) |
+| Phase 2.1 end checkpoint | branch `checkpoint/phase2.1-end` → `aff6ef6` |
 | New service-worker version | `gym-v74` (only on `develop`; not deployed; Phase 2.1 keeps v74 because v74 was never released) |
 
 No Git history was rewritten. No Firebase setting, authentication, security rule, data structure or storage key

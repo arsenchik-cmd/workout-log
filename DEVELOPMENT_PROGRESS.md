@@ -25,7 +25,7 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 |---|---|---|---|---|
 | 1 | Code audit and backup | Complete | `checkpoint/v73-baseline` | Approved 2026-12-23 |
 | 2 | Bug fixes and system stability | Complete, waiting for approval | `checkpoint/phase2-start` (before), `checkpoint/phase2-end` (after) | Pending |
-| 2.1 | Final data-recovery verification | Complete, waiting for approval | `checkpoint/phase2.1-start` (before), `checkpoint/phase2.1-end` (after) | Pending |
+| 2.1 | Final data-recovery verification | Complete, waiting for approval | `checkpoint/phase2.1-start` = `3cbd105` (before), `checkpoint/phase2.1-end` = `aff6ef6` (after) | Pending |
 | 3–10 | — | Not started | — | — |
 
 ## Completed tasks
