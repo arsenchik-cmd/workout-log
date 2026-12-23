@@ -53,6 +53,8 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
   - Comparison with the current screens, design system with measured contrast, screen-by-screen proposal, Phase 3B plan.
   - Found: the app's fonts have no Cyrillic, so Russian uses the system font.
   - No application code, data, storage, Firebase or algorithm changed.
+  - High-resolution export for review: 48 proposed and 48 current screens (he/en/ru × dark/light, 3×), 9 review sheets,
+    3 boards. Corrected the claim that the app has no bottom tab bar on phones (it does).
 
 ## Test results
 
@@ -102,7 +104,7 @@ From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
 - **Mandatory before any production release:** real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app), listed in `docs/AUDIT_PHASE2.md` section 9. Status: **not done**.
 - The recovery backup holds logged sets only (not planned-but-undone sets); details in `docs/AUDIT_PHASE2.md` section 8.
 - **Before production release: partial-versus-full workout backup reconciliation.** Decide and test how a partial recovery backup of an open workout reconciles with a later full backup of the same workout.
-- Phase 3A proposals awaiting decision: recovery "ready" colour (Pulse Blue instead of green), a Cyrillic font for Russian, bottom tab bar.
+- Phase 3A proposals awaiting decision: recovery "ready" colour (Pulse Blue instead of green), a Cyrillic font for Russian.
 - Russian text has no brand font (Archivo and Heebo have no Cyrillic).
 - T3: Git history is about 270 MB, mostly old test screenshots.
 - T4: README out of date; asset credits inconsistent between README and source files.
@@ -185,3 +187,4 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | 3A | docs/PHASE3A_DESIGN.md | Created (design system, screen proposals, 3B plan, blockers) |
 | 3A | DEVELOPMENT_PROGRESS.md | Phase 2/2.1 approval status, Phase 3A row, tests, issues, rollback |
 | 3A | Application files | None changed |
+| 3A | docs/PHASE3A_DESIGN.md, DEVELOPMENT_PROGRESS.md | Export section; tab-bar correction; decisions updated |

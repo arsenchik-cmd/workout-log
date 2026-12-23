@@ -86,7 +86,7 @@ is the length test for every label; Russian uses a decimal comma.
 
 | Screen | Current problem | Proposed | Kept exactly as now |
 |---|---|---|---|
-| All | Five text tabs in the top header; uppercase labels; emoji icons; several accent colours | Same five tabs as a bottom bar with icons; one icon set; one accent; one primary action per screen in a bottom dock | Tab ids and order (now, pg, lib, me, stats), menu and settings entries |
+| All | On phones the five tabs are already a bottom bar with icons (they sit in the header only on wide screens); uppercase labels; emoji icons; several accent colours | Keep the bottom tab bar, restyled with the new tokens; one icon set; one accent; one primary action per screen in a dock above the tab bar | Tab ids and order (now, pg, lib, me, stats), menu and settings entries |
 | Home | Install, cloud and first-steps banners plus a checklist come first; Start is below the fold | Greeting, today card with readiness, three key numbers, recovery summary, coach line, Start in the dock; banners collapse to one line | Readiness, streaks, quick start, “No data yet” |
 | Active workout | Gym-mode header dominates; sets are a table of small inputs | One focus card for the current set; 48 px steppers; done-set chips; rest ring; next up; 64 px “Done set” | Set logging, rest timer and menu rest, autosave, save-failure warning, finish flow |
 | Program | Long text cards; week as a list | Week progress with the lighter week, 7-day strip, A/B switch, day cards, Start on today | Program generator, A/B weeks, deload |
@@ -103,7 +103,7 @@ body map paths.
 
 1. Tokens added to `css/app.css` next to the current ones; no visible change (tests and screenshots identical).
 2. Base components, used by new markup only.
-3. Navigation: bottom tab bar and action dock, same ids and handlers; RTL checked.
+3. Navigation: restyle the existing bottom tab bar and add the action dock, same ids and handlers; RTL checked.
 4. Active workout (highest value and risk) with extra tests for set logging, rest timer and the save-failure bar.
 5. Home and Program.
 6. Exercises and Recovery (recovery colours only if approved).
@@ -136,13 +136,33 @@ Repeated after the documentation changes of this phase (no application files cha
 1. Approve the design direction, or name screens to change.
 2. Recovery “ready” colour: Pulse Blue instead of green.
 3. Russian: add a Cyrillic font for Russian only, or keep the system font.
-4. Move the five tabs from the top header to a bottom bar.
-5. The implementation order in section 5.
+4. The implementation order in section 5.
 
 ## 9. Limitations of this proposal
 
 - Previews are static prototypes with sample data, not the app. They were checked on a desktop browser render only;
   they say nothing about real-device behaviour.
-- In my render check, the English dark versions of all boards were inspected visually. The Hebrew and light versions
-  were built with the same structure but were not inspected screenshot by screenshot.
+- All 48 proposed screens (8 × he/en/ru × dark/light) were exported and reviewed on contact sheets (section 10).
+- Light-mode amber (#A85A00, chosen for text contrast) looks brown as a large fill on the recovery figure; a separate,
+  lighter fill shade can be chosen in 3B step 1.
+- Russian labels are about 30 % longer: on Home the content runs under the action dock (it scrolls on a phone), the
+  Program title wraps to two lines, and “recovering” is shortened to “восстанавл.”.
 - Previews and the app both load fonts from Google Fonts; offline, both fall back to system fonts.
+
+## 10. High-resolution export for review
+
+Exported before approval of Phase 3B (not part of the repository; delivered as a zip, 108 PNG files):
+
+- `after/<lang>-<theme>/1-home … 8-coach.png`: the 8 proposed screens in he/en/ru × dark/light, 1170 × 2532 px (3×).
+- `before/<lang>-<theme>/…`: the current app (gym-v74 on the development branch), same screens, data, languages and themes, 3×.
+- `sheets/compare-<lang>-<theme>.png` (6): before and after rows; `sheets/proposal-<lang>.png` (3): dark and light rows.
+- `boards/System.png`, `boards/Plan.png`, `boards/Compare.png` at 2×.
+
+The proposed screens were rendered locally from the canvas files in plain Chromium, not in the canvas viewer. The
+current-app screens were captured from the local development build with remote sign-in services blocked.
+
+Correction found during the export: on phones the current app already shows its five tabs as a bottom bar with icons.
+The proposal, the canvas and this document were corrected; the earlier decision “move the tabs to a bottom bar” was
+withdrawn. Two preview faults were also fixed: Profile showed “Appearance: Dark” in light mode, and the Hebrew chart
+labels were on the wrong sides of the time axis.
+
