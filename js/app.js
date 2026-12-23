@@ -2238,3 +2238,14 @@ const boot=d=>{if(d&&TABS.includes(d.tab))tab=d.tab;if(d&&LIB[d.libG])libG=d.lib
 hot?.ready?hot.ready(boot):boot(hot?.data);
 connect();
 }
+
+/* ---------- scroll lock: while a sheet, the menu, gym mode, the big timer or the camera is open, the page behind stays put.
+   overscroll-behavior alone does not stop iPhone from scrolling the page when the sheet has nothing to scroll. ---------- */
+(()=>{let lockY=0,locked=false,q=0;
+  const open=()=>!!(document.querySelector('#m.on,#nav.on')||['gym','tbig'].some(id=>{const e=document.getElementById(id);return e&&!e.hidden})||document.getElementById('cam'));
+  const sync=()=>{q=0;const want=open();if(want===locked)return;const b=document.body;
+    if(want){lockY=scrollY;Object.assign(b.style,{position:'fixed',top:-lockY+'px',left:'0',right:'0',width:'100%'});b.classList.add('locked')}
+    else{Object.assign(b.style,{position:'',top:'',left:'',right:'',width:''});b.classList.remove('locked');scrollTo(0,lockY)}
+    locked=want};
+  new MutationObserver(()=>{if(!q){q=1;queueMicrotask(sync)}}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
+  sync()})();
