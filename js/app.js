@@ -321,7 +321,7 @@ function exCard(e,i){
   const p=prevMap[e.name],b=bests[e.name];
   return `<section class="ex" id="ex-${i}">
   <div class="exh">${exFig(e.name,'ex')}<div class="exn">${(t=>t?`<span class="ssb">${t[0]}${t[1]}</span>`:'')(ssTags()[i])}<b>${esc(nm(e.name))}</b>${musTxt(e.name)}<span class="exl">${demoBtn(e.name,'add dlink')}<button class="add dlink vbb" data-act="spot" data-i="${i}"><i class="spic" aria-hidden="true"></i>${T.spBtn}</button>${EQ(e.name)!=='bw'&&!e.sets.some(s=>s.wu||s.done)?`<button class="add dlink wuc" data-act="wu" data-i="${i}">${T.wuBtn}</button>`:''}</span></div>
-  <button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button></div>
+  <div class="exact"><button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T.options}">⋯</button><button class="icon exdel" data-act="rmEx" data-i="${i}" aria-label="${T.removeEx}"><i aria-hidden="true"></i></button></div></div>
   ${p||suggest(e.name)?`<div class="exmeta">${p?`<span class="prev"><small>${T.prevL.replace(/[:：]\s*$/,'')}</small><bdi dir="ltr">${p.map(sx).join(' · ')}</bdi></span>`:''}${sugLine(e.name)}</div>`:''}
   ${e.note?`<p class="enote">${esc(e.note)}</p>`:''}
   <table class="sets"><thead><tr><th>${T.set}</th><th>${T.weight}</th><th>${T.reps}</th><th><span class="vh">${T.done}</span></th><th></th></tr></thead><tbody>
