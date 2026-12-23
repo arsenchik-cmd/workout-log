@@ -408,7 +408,7 @@ function navHTML(){
   <p class="nvl">${T.nvTools}</p>
   <button class="nvlost" data-act="navGo" data-go="random"><i class="nvic">${nIco('random')}</i><span><b>${T.rnH}</b><small>${T.rnSub}</small></span></button>
   <div class="nvduo"><button class="nvcd" data-act="navGo" data-go="cardio">${cdIco(cc?cc.k:'heart')}<span><b>${cc?T.cdLive:T.cdH}</b><small${cc?' class="cdclk" dir="ltr"':''}>${cc?clk(cdEl()):T.cdWk(cdWeekMin(weekStart(Date.now())))}</small></span></button><button class="nvcd nvst" data-act="navGo" data-go="stretch">${stIco('post')}<span><b>${T.stH}</b><small>${T.stNavSub}</small></span></button></div>
-  <div class="nvgrid">${tile('coach',T.coH)}${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('bw',T.bwTitle)}${tile('ph',T.phH)}</div>
+  <div class="nvgrid">${tile('coach',T.coH)}${tile('prog',T.pgBuild)}${tile('wk',T.wkH)}${tile('rm',T.rmH)}${tile('ach',T.achH)}${tile('ms',T.msH)}${tile('ph',T.phH)}</div>
   ${cur?'':`<button class="nvrow nvsm" data-act="navGo" data-go="blank"><i class="nvic">${nIco('blank')}</i><span><b>${T.blank}</b></span></button>`}
   <p class="nvl">${T.nvMore}</p><div class="nvgrp">${row('settings',T.settings,T.nvSub.settings)}${row('backup',T.backup,T.nvSub.backup)}</div></div></aside>`}
 let navAway=false;
@@ -419,7 +419,7 @@ function navClose(fromBack){if(!navOn)return;const n=$('nav');n.classList.remove
 function navGo(k){navClose();const toStats=sel=>goTab('stats',()=>setTimeout(()=>{const e=document.querySelector(sel);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},380));
   const go={now:()=>ACT.tab({t:'now'}),lib:()=>ACT.tab({t:'lib'}),pg:()=>ACT.tab({t:'pg'}),hist:()=>ACT.tab({t:'hist'}),me:()=>ACT.tab({t:'me'}),stats:()=>ACT.tab({t:'stats'}),
     random:()=>ACT.random(),cardio:()=>openCd(),stretch:()=>openStHub(),prog:()=>openPgNew(prog?.lvl??0),wk:()=>openWk(weekStart(Date.now())),rm:()=>openRM('-'),
-    ach:()=>toStats('.achh'),ms:()=>toStats('#msh'),ph:()=>openPh(),coach:()=>openCoach(),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
+    ach:()=>toStats('.achh'),ms:()=>toStats('#bwh'),ph:()=>openPh(),coach:()=>openCoach(),bw:()=>toStats('#bwh'),blank:()=>ACT.blank(),settings:()=>openSettings(),
     backup:()=>{openSettings();setTimeout(()=>{const h=[...document.querySelectorAll('#mp h3')].find(x=>x.textContent===T.backup);if(h)h.scrollIntoView({block:'start'})},60)}};
   setTimeout(()=>go[k]?.(),navOK?40:0)}
 /* ---------- screen transitions ---------- */
@@ -897,7 +897,7 @@ function msSection(){const last=ms[0],first=ms.at(-1);
   :`<p class="sub">${T.msNone}</p>`}`}
 function openMs(){const last=ms[0];
   openM(`<div class="row"><h2 class="grow">${T.msNew}</h2><button class="ghost" data-act="close">${T.close}</button></div><p class="sub">${T.msP}</p>
-  <div class="msform">${msFig('waist')}<div class="msin">${MSK.map(k=>`<label class="msrow" data-k="${k}"><span><b>${T.msN[k]}</b><small>${T.msTip[k]}</small></span><input id="ms-${k}" data-k="${k}" inputmode="decimal" enterkeyhint="next" placeholder="${last&&last.v[k]?esc(num(last.v[k])):'—'}"><i>${T.msCm}</i></label>`).join('')}</div></div>
+  <div class="msform">${msFig('waist')}<div class="msin"><label class="msrow msbw" data-k="bw"><span><b>${T.pfW}</b><small>${T.msBwTip}</small></span><input id="ms-bw" inputmode="decimal" enterkeyhint="next" placeholder="${bw[0]?esc(num(bw[0].kg)):'—'}"><i>${T.kg}</i></label>${MSK.map(k=>`<label class="msrow" data-k="${k}"><span><b>${T.msN[k]}</b><small>${T.msTip[k]}</small></span><input id="ms-${k}" data-k="${k}" inputmode="decimal" enterkeyhint="next" placeholder="${last&&last.v[k]?esc(num(last.v[k])):'—'}"><i>${T.msCm}</i></label>`).join('')}</div></div>
   <p class="note err" id="msmsg" role="status"></p><button class="pri wide1" data-act="msSave">${T.msSave}</button>`)}
 document.addEventListener('focusin',e=>{const k=e.target?.dataset?.k;if(!k||!e.target.id?.startsWith('ms-'))return;document.querySelectorAll('.msform .tape').forEach(t=>t.classList.toggle('on',t.dataset.k===k));document.querySelectorAll('.msrow').forEach(r=>r.classList.toggle('on',r.dataset.k===k))});
 
@@ -2039,9 +2039,10 @@ const ACT={
   wkGo:d=>openWk(wkWs+(+d.d)*7.5*DAY>wkWs?weekStart(wkWs+7.5*DAY):weekStart(wkWs-1)),
   wkShare:()=>wkShare(),
   msNew:()=>openMs(),
-  msSave:()=>{const v={};let bad=false;for(const k of MSK){const raw=$('ms-'+k).value.trim().replace(',','.');if(!raw)continue;const c=+raw;if(!isNum(c,MSR[k][0],MSR[k][1])){bad=true;$('ms-'+k).focus();break}v[k]=Math.round(c*10)/10}
-    if(bad){$('msmsg').textContent=T.msBad;return}if(!Object.keys(v).length){$('msmsg').textContent=T.msAtLeast;return}
-    ms.push({id:uid(),t:Date.now(),v});saveMs();closeM();render();toast(T.msSaved);requestAnimationFrame(()=>$('msh')?.scrollIntoView({block:'start',behavior:'smooth'}))},
+  msSave:()=>{const v={};let bad=false;const wr=($('ms-bw')?.value||'').trim().replace(',','.'),wv=wr?+wr:0;if(wr&&!(wv>20&&wv<400)){$('msmsg').textContent=T.bwBad;$('ms-bw').focus();return}for(const k of MSK){const raw=$('ms-'+k).value.trim().replace(',','.');if(!raw)continue;const c=+raw;if(!isNum(c,MSR[k][0],MSR[k][1])){bad=true;$('ms-'+k).focus();break}v[k]=Math.round(c*10)/10}
+    if(bad){$('msmsg').textContent=T.msBad;return}if(!Object.keys(v).length&&!wv){$('msmsg').textContent=T.msAtLeast;return}
+    if(wv){const today=bw.find(x=>dayKey(x.t)===dayKey(Date.now()));put('b',{id:today?.id||uid(),t:Date.now(),kg:Math.round(wv*10)/10}).then(render)}
+    if(Object.keys(v).length){ms.push({id:uid(),t:Date.now(),v});saveMs()}closeM();render();toast(T.msSaved);requestAnimationFrame(()=>$('msh')?.scrollIntoView({block:'start',behavior:'smooth'}))},
   msDel:d=>{const i=ms.findIndex(x=>x.id===d.id);if(i<0)return;const x=ms.splice(i,1)[0];saveMs();render();toast(T.msDel,()=>{ms.push(x);saveMs();render()})},
   achShare:d=>achShare(d.k),
   ssTog:(d,el)=>{const i=+d.i,a=cur.ex[i],b=cur.ex[i+1];if(!a||!b)return;

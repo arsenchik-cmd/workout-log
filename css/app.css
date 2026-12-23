@@ -1878,3 +1878,4 @@ mark{background:color-mix(in srgb,var(--volt) 30%,transparent);color:inherit;bor
 .hback{margin-bottom:6px}
 .fdrow em{display:block;white-space:nowrap}.fdrow em small{display:block;font-weight:500}
 .mmeal header,.meal header,.pgday header{background:none;padding:0;position:static;border:0;box-shadow:none}
+.nvgrid>:last-child:nth-child(odd){grid-column:1/-1}
