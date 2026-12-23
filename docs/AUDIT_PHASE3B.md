@@ -228,3 +228,100 @@ It reads the values the user sees. It failed on `cb220d2` ("says 'התאוששו
 | `tests/README.md`, `DEVELOPMENT_PROGRESS.md`, this file | Documentation |
 
 **Remaining note.** The big number is still an average, so after a single-muscle workout it can stay high (92) next to "Partial recovery". The status, tip and "11/14 muscles ready" now agree with each other. Changing how the number itself is calculated would change the recovery algorithm, which was explicitly not requested. It can be proposed separately if wanted.
+
+## 10. Step 4: active workout redesign (gym-v79)
+
+Approved after the QA review of gym-v78. Scope: the active workout screen only. No other screen changed: 180 of 216 layout screenshots are pixel-identical to gym-v78, and all 36 that differ are the workout screen.
+
+### What changed
+
+**Current-set card** (top of the workout screen; `cwCard()` in `js/app.js`). It always shows the next set in the order sets are actually performed (the same `seq()`/`nextSet()` that gym mode uses, so supersets go round-robin). It contains:
+- "Set 3 of 4" (or "Warm-up 1 of 2"), with the superset tag when there is one;
+- the exercise name and its muscles;
+- the existing Demo button;
+- target and last time (from the existing progression suggestion and last workout);
+- large weight and reps steppers (48 px − and +, with the number in a real field, so typing still works);
+- chips for the sets already done (tapping a chip opens that set in the table for editing);
+- after a set: the existing effort rating (Easy / Good / Hard) for the set just done.
+
+**Steppers.** Weight moves by the exercise's increment, the same rule as gym mode: 2.5 kg for barbells and machines, 2 kg for dumbbells, 5 lb in pounds. Reps move by 1, and neither can go below 0. Values are written to the same set fields (stored in kg, as before). The card field and the matching field in the set table stay in sync in both directions.
+
+**Done set** (64 px). On phones it sits in the dock above the tab bar, next to a 64 px camera-spotter button for that exercise. On wide screens it is inside the card. It calls the set table's own `done` handler, so these all behave exactly as before:
+- validation ("Enter how many reps you did", out-of-range values);
+- filling empty fields from the suggestion;
+- the rest timer, including the per-exercise rest from the exercise menu;
+- supersets (no rest inside a round);
+- autosave and the save-failure warning.
+
+**Dock states during a workout:**
+- Done set N and the spotter, while sets remain;
+- Finish workout, when every set is done;
+- Add exercise, when the workout is empty.
+
+**Next up.** The next exercises that still have sets to do, with sets × reps. Tapping one scrolls to it.
+
+**All exercises.** The complete existing exercise list follows, unchanged. Every exercise, set table, warm-up, superset link, exercise menu (rest, notes, swap), body-weight fill, spotter, demo, add/remove set, add exercise, cancel and finish is still there.
+
+**Header.** On phones the header is compact (sentence-case labels, smaller tiles), so the current set and its controls fit on the first screen down to 360 × 740 px. The gym-mode button is kept, now as a secondary button.
+
+**Rest timer bar** (fixed bug that already existed in gym-v78). In Russian at 419 px or narrower, "Отдых 1:30 −15 +30 Пропустить" did not fit, and the time overlapped the −15 button. Confirmed on `36a1f90`. Now the time can shrink, the word "Отдых" is dropped on narrow screens in Russian (the running clock makes it clear), and the buttons are tighter.
+
+### Kept exactly
+- Data structures and storage keys: `gym.cur` sets keep `w`, `r`, `done`, `wu`, `f`; supersets keep `sg`.
+- The rest timer logic, workout recovery after reload or interruption, the save-failure handling, and the finish flow.
+- Exercise history and automatic progression (`suggest`, `prevMap`).
+- Gym mode, the 3D demos, the camera spotter, warm-up generation and the body-weight option.
+
+One behaviour change: when the card is on screen, marking a set done no longer scrolls the page down to the rating row in the table. The rating is shown in the card instead.
+
+### Files
+| File | Change |
+|---|---|
+| `js/app.js` | `cwCard()`, 4 actions (`cwStep`, `cwDone`, `cwEdit`, `cwGo`), `viewWorkout()` renders the card before the list, `dockSync()` workout states, the `set` input handler mirrors card and table fields, `done` skips the scroll when the card is shown |
+| `js/i18n.js`, `js/i18n-ru.js` | 5 new keys per language: `wcDone`, `wcProg`, `wcNext`, `wcAll`, `wcW` (new prefix, because `cwDone`, `cwNext` and `cwW` already exist) |
+| `css/app.css` | "Phase 3B · step 4" block, plus the rest timer fix |
+| `sw.js` | gym-v79 |
+| `tests/baseline.js` | New test `workoutCard` |
+| `tests/dock.js` | During a workout the dock now holds Done set / Finish / Add exercise instead of hiding |
+
+### Tests (actual runs)
+| Check | Result |
+|---|---|
+| `tests/baseline.js` | **30/30 PASS**: the 29 existing tests and `workoutCard` |
+| `tests/check-sw-version.js` | OK |
+| `tests/dock.js` | 16/16 |
+| `tests/components.js` | 18 pages, 0 problems |
+| `tests/layout.js --strict-start` | 108 shots, 0 problems |
+| Pixel comparison against gym-v78 | 180 identical; 36 differ, all of them the workout screen |
+
+`workoutCard` covers he, en and ru (Russian at 360 × 740):
+- **Card position:** the card shows the first set not done; chips show done sets; the dock label is correct; Next up is listed.
+- **Steppers:** weight +2.5 kg from the suggestion; reps never below 0; the table mirrors the card.
+- **Typed values:** typing in the card or the table updates both and the stored set.
+- **Validation:** a set with 0 reps is refused.
+- **Done set:** saves the set, starts the rest timer, and the card moves to the next set.
+- **Rest timer bar:** no items overlap. This check fails without the timer fix.
+- **Empty set with history:** completed from the suggestion.
+- **Empty set without history:** asks for reps.
+- **Editing an earlier set:** its chip opens it in the table, and the edit is stored.
+- **Reload:** the workout and the card position survive.
+- **Last set:** the card shows "All sets done" and Finish in the dock saves the workout.
+
+It also covers, separately:
+- supersets: round-robin order, and the rest starts only at the end of a round;
+- pounds: steps of 5 lb, stored in kg;
+- at 1280 px: no dock, the card's own Done set button works, and gym mode opens.
+
+### Known issues and notes
+- **Two places for the same set.** On phones the current set appears in both the card and its exercise table below; they stay in sync. The table is kept on purpose, for editing any set and for every existing feature.
+- **No suggestion without history.** For an exercise with no history and no suggestion, the card fields are empty and Done set asks for reps. That is the existing rule.
+- **Rest timer on short screens.** During the rest timer, the timer bar covers part of the card on short screens. The page can be scrolled, because the existing extra bottom padding for the timer still applies.
+- **Testing limits.** Desktop Chromium only. Safe areas, the dynamic viewport and touch behaviour still need checks on a real phone.
+
+### Recorded for the Home redesign (not changed)
+**Home "repeat last workout" suggestion versus muscle recovery.**
+- `sessInfo()` builds Home's "Today's session" from the program day if there is one, otherwise from the weekly muscle plan, otherwise by repeating the last workout (`hist[0]`).
+- Only the weekly-plan branch checks recovery: it warns when a planned muscle is below 60%.
+- The repeat-last-workout branch never checks recovery.
+
+So right after the QA bench session, Home suggests "Repeat last workout: Push" while chest is 58% and the readiness card says "Partial recovery · Good for a normal session, pick fresh muscles". Changing which session Home suggests is a recommendation-logic change, so it is left for review during the Home redesign.

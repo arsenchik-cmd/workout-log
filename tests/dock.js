@@ -1,6 +1,7 @@
 'use strict';
 /* Phase 3B action-dock check. On a 360 × 740 phone: the dock is shown on Home with no open workout, its button
-   starts a workout through the app's own handler, the dock hides once the workout is open and on other tabs, it
+   starts a workout through the app's own handler, once the workout is open the dock holds Done set / Finish (Phase 3B
+   active workout), it hides on other tabs, it
    comes back after the workout is discarded, and it never shows at 1280 px. Usage: node tests/dock.js */
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');
 const ROOT=path.resolve(__dirname,'..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
@@ -15,7 +16,7 @@ srv.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+srv.address().
     const st=()=>p.evaluate(()=>{const d=document.getElementById('dock'),r=d.getBoundingClientRect(),n=document.querySelector('nav.tabs').getBoundingClientRect();
       return{shown:!d.hidden&&r.height>0,above:r.bottom<=n.top+1,label:d.textContent.trim(),act:d.querySelector('button')?.dataset.act,cur:!!localStorage.getItem('gym.cur')}});
     let s=await st();ok(s.shown&&s.above&&s.label&&!s.cur,`${lang}: dock shown above the tab bar on Home ("${s.label}", ${s.act})`);
-    await p.click('#dock button');await p.waitForTimeout(500);s=await st();ok(s.cur&&!s.shown,`${lang}: dock button starts a workout and the dock hides`);
+    await p.click('#dock button');await p.waitForTimeout(500);s=await st();ok(s.cur&&s.shown&&s.above&&(s.act==='done'||s.act==='finish'||s.act==='addEx'),`${lang}: dock button starts a workout; the dock now holds "${s.label}" (${s.act})`);
     await p.keyboard.press('Escape');await p.waitForTimeout(300);   /* a blank workout opens the exercise picker */
     await p.click('#t-stats');await p.waitForTimeout(300);s=await st();ok(!s.shown,`${lang}: dock hidden on Stats`);
     await p.evaluate(()=>{localStorage.removeItem('gym.cur')});await p.reload();await p.waitForTimeout(700);await p.click('#t-now');await p.waitForTimeout(300);

@@ -25,7 +25,7 @@ node tests/dock.js                     # Home action dock
 |---|---|
 | layout.js | 6 screens × he/en/ru × dark/light × 360/390/1280 px, screenshots of the top and the end: sideways scroll, clipped tab labels, tab labels closer than 6 px, tabs under 44 px, dock overlap or clipping, Home start action not visible on the first phone screen (counted with `--strict-start`), content hidden under the bottom bars, page errors |
 | components.js | Every `.hx-*` component in 3 languages × 2 themes × 3 widths: clipped text, controls under 44 × 44 px, measured text contrast |
-| dock.js | Dock on Home above the tab bar, starts a workout with the app's own handler, hides during a workout and on other tabs, absent at 1280 px |
+| dock.js | Dock on Home above the tab bar, starts a workout with the app's own handler; during a workout it holds Done set / Finish / Add exercise; hidden on other tabs; absent at 1280 px |
 
 | Test | Checks |
 |---|---|
@@ -51,6 +51,7 @@ node tests/dock.js                     # Home action dock
 | swUpgrade (P2) | Production gym-v73 updates to the new version mid-workout without reload or data loss |
 | oldBackup (P2) | A backup made by gym-v73 restores fully |
 | readinessConsistent (P3B) | QA case (one 50 kg × 10 bench set): Home readiness status and tip never claim full recovery while a muscle is below 90%; number equals the muscle average; full and low cases unchanged (he/en/ru) |
+| workoutCard (P3B) | Active workout card in he/en/ru: shows the next set, steppers (2.5 kg / 5 lb, reps ≥ 0) and typing write the same set as the table, 0 reps refused, Done set saves and starts the rest, rest-timer bar fits, earlier sets editable, reload keeps position, Finish from the dock; supersets round-robin; desktop card button; gym mode opens |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |

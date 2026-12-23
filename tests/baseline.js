@@ -165,6 +165,90 @@ const TESTS={
       assert(r.st===r.S[want]&&r.tip===r.P[want],`${tag} expected "${r.S[want]}" / "${r.P[want]}", got "${r.st}" / "${r.tip}" (avg ${r.avg}, below 90%: ${r.low.join(', ')||'none'})`);
       if(name==='one set just now')assert(r.avg>=85&&r.low.length===3&&r.v[0]<70,`${tag} scenario not reproduced: avg ${r.avg}, below 90%: ${r.low.join(', ')}`);
       assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
+  /* Phase 3B active workout: the current-set card, its steppers and the Done set button drive the same workout data as the set table. */
+  async workoutCard(){
+    const EX2=(sg)=>({id:'cw1',name:'Push A',start:Date.now()-20*6e4,ex:[
+      {name:'לחיצת חזה במוט',note:'',...(sg?{sg:'s1'}:{}),sets:[{w:'70',r:'8',done:true},{w:'',r:'',done:false},{w:'',r:'',done:false}]},
+      {name:'לחיצת כתפיים במוט',note:'',...(sg?{sg:'s1'}:{}),sets:[{w:'',r:'',done:false},{w:'',r:'',done:false}]}]});
+    const S=p=>p.evaluate(()=>{const c=JSON.parse(localStorage.getItem('gym.cur'));const q=s=>document.querySelector(s);return{c,set:q('.cw .cwset')?.textContent,name:q('.cw .hx-title')?.textContent,
+      w:q('#cw-w')?.value,wph:q('#cw-w')?.placeholder,r:q('#cw-r')?.value,ij:[q('#cw-w')?.dataset.i,q('#cw-w')?.dataset.j].join(','),chips:[...document.querySelectorAll('.cwchip')].map(x=>x.textContent.trim()),
+      dock:q('#dock')?.hidden?'':q('#dock').textContent.trim(),timer:q('#timer')?.classList.contains('on'),prog:q('.cwp span')?.textContent,next:[...document.querySelectorAll('.cwup b')].map(x=>x.textContent)}});
+    for(const lang of['he','en','ru']){const X=await (async()=>{const p=await page({lang,w:lang==='ru'?360:390,h:lang==='ru'?740:844,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.cur':EX2(false)}});return p})();const p=X,tag=lang+':';
+      /* expected texts, built in the page (text functions cannot be passed out) */
+      const L=await p.evaluate(l=>{const t=TX[l];return{s23:t.gmSetOf(2,3),s33:t.gmSetOf(3,3),d1:t.wcDone(1),d2:t.wcDone(2),finish:t.finish,gmAll:t.gmAll,needReps:t.needReps}},lang);
+      let r=await S(p);
+      /* the card shows the first set that is not done, in performed order */
+      assert(r.ij==='0,1'&&r.set===L.s23,`${tag} card should show bench set 2 of 3, shows ${r.ij} "${r.set}"`);
+      assert(r.chips.length===1&&r.chips[0].includes('70')&&r.chips[0].includes('8'),`${tag} done-set chip missing: ${r.chips}`);
+      assert(r.dock.includes(L.d2),`${tag} dock should say "${L.d2}", says "${r.dock}"`);
+      assert(r.next.length===1,`${tag} next up should list the shoulder press, lists ${r.next}`);
+      /* steppers: barbell step 2.5 kg from the suggested value, reps step 1, never below zero; the set table shows the same value */
+      const w0=+String(r.w||r.wph).replace(',','.');
+      await click(p,'.cw [data-act=cwStep][data-f=w][data-d="1"]');await click(p,'.cw [data-act=cwStep][data-f=w][data-d="1"]');await click(p,'.cw [data-act=cwStep][data-f=w][data-d="-1"]');
+      r=await S(p);assert(Math.abs(+r.c.ex[0].sets[1].w-(w0+2.5))<1e-6,`${tag} weight stepper: expected ${w0+2.5} kg stored, got ${r.c.ex[0].sets[1].w}`);
+      assert(await p.$eval('#w-0-1',x=>x.value)===r.w,`${tag} set table does not show the stepped weight`);
+      for(let k=0;k<12;k++)await click(p,'.cw [data-act=cwStep][data-f=r][data-d="-1"]');
+      r=await S(p);assert(r.c.ex[0].sets[1].r==='0',`${tag} reps went below zero: ${r.c.ex[0].sets[1].r}`);
+      for(let k=0;k<6;k++)await click(p,'.cw [data-act=cwStep][data-f=r][data-d="1"]');
+      r=await S(p);assert(r.c.ex[0].sets[1].r==='6'&&await p.$eval('#r-0-1',x=>x.value)==='6',`${tag} reps stepper: expected 6, got ${r.c.ex[0].sets[1].r}`);
+      /* typing: the card field and the table field write the same set */
+      await p.fill('#cw-w','77.5');r=await S(p);assert(r.c.ex[0].sets[1].w==='77.5'&&await p.$eval('#w-0-1',x=>x.value)==='77.5',`${tag} typed weight not stored or not mirrored`);
+      await p.fill('#r-0-1','7');r=await S(p);assert(r.c.ex[0].sets[1].r==='7'&&r.r==='7',`${tag} table reps not mirrored in the card (${r.r})`);
+      /* validation: 0 reps is refused by the same rule as the table */
+      await p.fill('#cw-r','0');await click(p,'#dkdone');await wait(p,300);r=await S(p);
+      assert(!r.c.ex[0].sets[1].done,`${tag} a set with 0 reps was marked done`);
+      await p.fill('#cw-r','7');
+      /* Done set from the dock: set saved as done, rest timer starts, card moves on, chip added */
+      await click(p,'#dkdone');await wait(p,400);r=await S(p);
+      assert(r.c.ex[0].sets[1].done&&r.c.ex[0].sets[1].w==='77.5'&&r.c.ex[0].sets[1].r==='7',`${tag} Done set did not save 77.5 × 7 as done`);
+      assert(r.timer,`${tag} rest timer did not start after Done set`);
+      /* the rest timer bar fits: no item overlaps the next (Russian labels are the longest) */
+      const ov=await p.evaluate(()=>{const box=e=>{if(e.tagName==='STRONG'||e.tagName==='SPAN'){const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()}return e.getBoundingClientRect()};
+        const R=[...document.querySelectorAll('#timer .row>*')].filter(e=>getComputedStyle(e).display!=='none').map(box).sort((a,b)=>a.left-b.left);
+        for(let k=1;k<R.length;k++)if(R[k].left<R[k-1].right-1)return k;return 0});
+      assert(!ov,`${tag} rest timer items overlap (item ${ov})`);
+      assert(r.ij==='0,2'&&r.set===L.s33&&r.chips.length===2,`${tag} card did not move to set 3 (${r.ij}, "${r.set}", chips ${r.chips.length})`);
+      /* editing an earlier set: its chip focuses that set in the table; the edit is stored */
+      await p.evaluate(()=>{const b=document.querySelector('[data-act=tSkip]');b&&b.click()});
+      await click(p,'.cwchip');await wait(p,500);
+      assert(await p.evaluate(()=>document.activeElement?.id)==='w-0-0',`${tag} chip did not open set 1 for editing`);
+      await p.fill('#w-0-0','72.5');r=await S(p);assert(r.c.ex[0].sets[0].w==='72.5',`${tag} earlier set edit not stored`);
+      /* empty fields: Done set uses the shown suggestion, like the table */
+      await p.evaluate(()=>{const b=document.querySelector('[data-act=tSkip]');b&&b.click()});await click(p,'#dkdone');await wait(p,400);r=await S(p);
+      assert(r.c.ex[0].sets[2].done&&+r.c.ex[0].sets[2].r>0,`${tag} empty set was not completed from the suggestion`);
+      assert(r.ij==='1,0'&&r.dock.includes(L.d1),`${tag} card should move to the shoulder press set 1 (${r.ij}, dock "${r.dock}")`);
+      /* reload: the open workout and the card position survive */
+      await p.reload();await wait(p,1000);r=await S(p);assert(r.ij==='1,0'&&r.c.ex[0].sets.filter(x=>x.done).length===3,`${tag} after reload card shows ${r.ij}`);
+      /* all sets done: card says so, the dock offers Finish, finishing saves the workout */
+      /* no history for this exercise, so no suggested reps: Done set asks for reps (same rule as the table) */
+      await click(p,'#dkdone');await wait(p,300);r=await S(p);
+      assert(!r.c.ex[1].sets[0].done&&await p.evaluate(()=>document.getElementById('toastm')?.textContent)===L.needReps,`${tag} empty set without a suggestion should ask for reps`);
+      for(let k=0;k<2;k++){await p.evaluate(()=>{const b=document.querySelector('[data-act=tSkip]');b&&b.click()});await p.fill('#cw-w','40');await p.fill('#cw-r','10');await click(p,'#dkdone');await wait(p,400)}
+      r=await S(p);assert(await p.$('.cwall')&&r.dock===L.finish,`${tag} after the last set expected "${L.gmAll}" and a Finish dock, dock "${r.dock}"`);
+      const n0=(await store(p,'gym.hist')).length;await p.evaluate(()=>{const b=document.querySelector('[data-act=tSkip]');b&&b.click()});
+      await click(p,'#dkfin');await wait(p,500);const y=await p.$('[data-act=askY]');if(y){await y.evaluate(x=>x.click());await wait(p,1200)}
+      assert((await store(p,'gym.hist')).length===n0+1&&!(await store(p,'gym.cur')),`${tag} Finish from the dock did not save the workout`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}
+    /* superset (round-robin: bench 1, shoulder 1, bench 2, shoulder 2 ...): the card follows that order; rest starts only at the end of a round */
+    {const p=await page({lang:'en',w:390,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.cur':EX2(true)}});let r=await S(p);
+      assert(r.ij==='1,0',`superset: bench set 1 is done, so the card should show shoulder press set 1, shows ${r.ij}`);
+      await p.fill('#cw-w','40');await p.fill('#cw-r','10');await click(p,'#dkdone');await wait(p,400);r=await S(p);
+      assert(r.ij==='0,1'&&r.timer,`superset: after the round the card should show bench set 2 and the rest should start (${r.ij}, timer ${r.timer})`);
+      await p.evaluate(()=>{const b=document.querySelector('[data-act=tSkip]');b&&b.click()});await click(p,'#dkdone');await wait(p,400);r=await S(p);
+      assert(r.ij==='1,1'&&!r.timer,`superset: after bench set 2 the card should go straight to shoulder press set 2 with no rest (${r.ij}, timer ${r.timer})`);
+      await p.ctx.close()}
+    /* pounds: the stepper moves 5 lb, the set is still stored in kg */
+    {const p=await page({lang:'en',w:390,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.cur':EX2(false)}});
+      await click(p,'#hset');await wait(p,600);await click(p,'[data-act=setUnit][data-u=lb]');await wait(p,500);await p.keyboard.press('Escape');await wait(p,300);
+      await p.fill('#cw-w','100');await click(p,'.cw [data-act=cwStep][data-f=w][data-d="1"]');const r=await S(p);
+      assert(r.w==='105'&&Math.abs(+r.c.ex[0].sets[1].w-105/2.20462)<0.01,`lb: expected 105 lb shown and ${(105/2.20462).toFixed(2)} kg stored, got ${r.w} / ${r.c.ex[0].sets[1].w}`);
+      await click(p,'#hset');await wait(p,600);await click(p,'[data-act=setUnit][data-u=kg]');await wait(p,300);await p.ctx.close()}
+    /* desktop: no dock, the card's own Done set button works; gym mode still opens */
+    {const p=await page({lang:'he',w:1280,h:900,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.cur':EX2(false)}});
+      assert(await p.evaluate(()=>getComputedStyle(document.getElementById('dock')).display==='none'&&getComputedStyle(document.querySelector('.cwdone')).display!=='none'),'1280: dock should be hidden and the card button shown');
+      await click(p,'.cwdone');await wait(p,400);const r=await S(p);assert(r.c.ex[0].sets[1].done&&r.ij==='0,2','1280: card Done set did not complete the set');
+      await click(p,'[data-act=gm]');await wait(p,500);assert(await p.evaluate(()=>!document.getElementById('gym').hidden),'gym mode did not open');
+      assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);
