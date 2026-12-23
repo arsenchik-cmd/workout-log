@@ -1873,7 +1873,7 @@ function viewMe(){const n=hist.length,stk=streak(),kg=pKg(),P=prof||{};
      ${t.tr?`<p class="trb"><i aria-hidden="true"></i>${T.trDay(t.tr)}</p>`:`<p class="trb rest">${T.restDayN}</p>`}
      ${mbar(T.mProt,S.p,t.p,'p')}${mbar(T.mCarb,S.c,t.c,'c')}${mbar(T.mFat,S.f,t.f,'f')}</div></div>
    <p class="nuhow">${T.nuHow(t.base,t.tr)} <button class="linkb" data-act="nuWhy">${T.nuWhyB}</button></p></section>
-  ${W.map(w=>postCard(w,fDay,'me')).join('')}
+  ${W.length?postCard(W.reduce((a,b)=>b.start>a.start?b:a),fDay,'me'):''}
   <div class="meals">${MEALS.filter(m=>m!=='post'||W.length||E.some(e=>e.m==='post')).map(m=>{const L=E.filter(e=>e.m===m),k=sumMac(L).k;
     return `<section class="meal"><header><b>${T.meal[m]}</b>${m==='post'&&L.some(e=>e.w)?`<em class="syn">${T.synced}</em>`:''}<small><bdi>${Math.round(k)}</bdi> ${T.kcal}</small></header>
     ${L.length?`<ul>${L.map(e=>{const r=FD(e.f),mm=fMac(e.f,e.g);return `<li><button data-act="fEdit" data-id="${esc(e.id)}"><span><b>${esc(fnm(r))}</b><small>${fAmt(e.f,e.g)} · ${T.mP} <bdi>${Math.round(mm.p)}</bdi> · ${T.mC} <bdi>${Math.round(mm.c)}</bdi> · ${T.mF} <bdi>${Math.round(mm.f)}</bdi></small></span><em><bdi>${Math.round(mm.k)}</bdi></em></button></li>`}).join('')}</ul>`:''}
