@@ -13,6 +13,20 @@ JSON_OUT=result.json node tests/baseline.js
 
 Requirement: `require('playwright')` must resolve, with its Chromium installed.
 
+Phase 3B layout and design checks (separate scripts, not part of the 28-test suite):
+
+```
+node tests/layout.js <out-dir> [--only home,workout] [--widths 360,390] [--langs he,ru] [--themes dark] [--strict-start]
+node tests/components.js <out-dir>     # base-component gallery (tests/components.html)
+node tests/dock.js                     # Home action dock
+```
+
+| Script | Checks |
+|---|---|
+| layout.js | 6 screens × he/en/ru × dark/light × 360/390/1280 px, screenshots of the top and the end: sideways scroll, clipped tab labels, tab labels closer than 6 px, tabs under 44 px, dock overlap or clipping, Home start action not visible on the first phone screen (counted with `--strict-start`), content hidden under the bottom bars, page errors |
+| components.js | Every `.hx-*` component in 3 languages × 2 themes × 3 widths: clipped text, controls under 44 × 44 px, measured text contrast |
+| dock.js | Dock on Home above the tab bar, starts a workout with the app's own handler, hides during a workout and on other tabs, absent at 1280 px |
+
 | Test | Checks |
 |---|---|
 | boot | All 5 tabs, menu and settings in he/en/ru, light/dark, 360/390/1280 px: no script errors, no sideways scroll |

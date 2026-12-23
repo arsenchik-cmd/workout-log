@@ -26,8 +26,9 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
 | 1 | Code audit and backup | Complete | `checkpoint/v73-baseline` | Approved 2026-12-23 |
 | 2 | Bug fixes and system stability | Complete | `checkpoint/phase2-start` (before), `checkpoint/phase2-end` (after) | Approved for continued development only, not for production release |
 | 2.1 | Final data-recovery verification | Complete | `checkpoint/phase2.1-start` = `3cbd105` (before), `checkpoint/phase2.1-end` = `aff6ef6` (after) | Approved for continued development only, not for production release |
-| 3A | Premium UI/UX design proposal (no app changes) | Complete, waiting for design approval | `checkpoint/phase3a-start` = `b4c846f` (before), `checkpoint/phase3a-end` (after) | Pending |
-| 3B–10 | — | Not started | — | — |
+| 3A | Premium UI/UX design proposal (no app changes) | Complete | `checkpoint/phase3a-start` = `b4c846f` (before), `checkpoint/phase3a-end`, `checkpoint/phase3a-review` = `08df094` (after) | Design direction approved with corrections (Phase 3B message) |
+| 3B (foundations) | Design tokens, base components, mobile navigation and action dock | Complete on `develop`, waiting for approval. Active workout and other screens not started | `checkpoint/phase3b-start` = `08df094`, `-step1` = `af968b1`, `-step2` = `8a83061`, `-step3` = `fcfd989` | Pending |
+| 3B (screens), 4–10 | — | Not started | — | — |
 
 ## Completed tasks
 
@@ -57,6 +58,19 @@ A push to `main` is a production deploy. Phase work is pushed only to `develop`.
     3 boards. Corrected the claim that the app has no bottom tab bar on phones (it does).
 
 ## Test results
+
+Phase 3B foundations, on `develop` (details: `docs/AUDIT_PHASE3B.md` section 4):
+
+| Check | Result |
+|---|---|
+| `node tests/baseline.js` | **28/28 PASS** after each of steps 1, 2 and 3 |
+| `node tests/check-sw-version.js` | OK after each step |
+| `node tests/layout.js <dir> --strict-start` (6 screens × he/en/ru × dark/light × 360/390/1280) | Before: 48 of 108 shots with problems (start button below the fold on phones; 40 px desktop tabs). After step 3: **0 problems** |
+| `node tests/components.js <dir>` | 18 pages, 0 problems |
+| `node tests/dock.js` | 16/16 PASS |
+| Pixel comparison of all screens, steps 1 and 2 | 215/216 identical; 1 anti-aliasing difference that also varies between runs |
+
+Desktop Chromium with phone-sized windows only: not proof of real iPhone or Android behaviour.
 
 Phase 3A, `node tests/baseline.js` on `phase3-design`: **28/28 PASS** at the start (`b4c846f`) and again after the
 phase's documentation changes. No application file changed in Phase 3A.
@@ -104,8 +118,9 @@ From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
 - **Mandatory before any production release:** real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app), listed in `docs/AUDIT_PHASE2.md` section 9. Status: **not done**.
 - The recovery backup holds logged sets only (not planned-but-undone sets); details in `docs/AUDIT_PHASE2.md` section 8.
 - **Before production release: partial-versus-full workout backup reconciliation.** Decide and test how a partial recovery backup of an open workout reconciles with a later full backup of the same workout.
-- Phase 3A proposals awaiting decision: recovery "ready" colour (Pulse Blue instead of green), a Cyrillic font for Russian.
-- Russian text has no brand font (Archivo and Heebo have no Cyrillic).
+- Phase 3A decisions taken in Phase 3B: recovery colours are green / amber / red with neutral grey for no data, always with a word. A Cyrillic font is **not needed**: body text uses system fonts that include Cyrillic on Apple, Windows and Android (reasoning in `docs/AUDIT_PHASE3B.md` section 3).
+- Phase 3B: the new tab bar and action dock still need real-device checks (safe areas, dynamic viewport height, dock above the iPhone home indicator). The `.hx-*` components are not yet used by any screen.
+- Service worker: the Google Fonts cache is deleted on every version update, so fonts download again (minor, pre-existing).
 - T3: Git history is about 270 MB, mostly old test screenshots.
 - T4: README out of date; asset credits inconsistent between README and source files.
 
@@ -119,6 +134,9 @@ From the Phase 1 audit (full list in `docs/AUDIT_PHASE1.md`):
 
 | Version | Date | Summary |
 |---|---|---|
+| gym-v77 | 2026-12-23 | Phase 3B step 3 on `develop` only: restyled bottom tab bar, 44 px desktop tabs, Home action dock |
+| gym-v76 | 2026-12-23 | Phase 3B step 2 on `develop` only: `.hx-*` base components (unused by screens yet) |
+| gym-v75 | 2026-12-23 | Phase 3B step 1 on `develop` only: `--hx-*` design tokens (no visual change) |
 | gym-v74 | 2026-12-23 | Phase 2 on `develop` only, not deployed: save-failure warning, safe finish, rest menu, new-user readiness, offline fallback |
 | gym-v73 | 2026-12-23 | Body map: large figure, front/back flip, tap a muscle (production baseline) |
 | gym-v72 | 2026-12-23 | One post-workout meal card per day |
@@ -134,6 +152,13 @@ git revert --no-edit checkpoint/v73-baseline..HEAD   # one revert commit per cha
 git push origin main                                # GitHub Pages redeploys in ~1–2 minutes
 ```
 Then bump `VERSION` in `sw.js` so installed apps drop the cached files.
+
+Discard Phase 3B steps (on `develop`; use the checkpoint before the step to undo):
+```
+git checkout develop
+git reset --hard checkpoint/phase3b-step2   # undo step 3; -step1 undoes step 2; checkpoint/phase3b-start undoes all of Phase 3B
+git push --force-with-lease origin develop
+```
 
 Discard Phase 3A (documentation only):
 ```
@@ -188,3 +213,10 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | 3A | DEVELOPMENT_PROGRESS.md | Phase 2/2.1 approval status, Phase 3A row, tests, issues, rollback |
 | 3A | Application files | None changed |
 | 3A | docs/PHASE3A_DESIGN.md, DEVELOPMENT_PROGRESS.md | Export section; tab-bar correction; decisions updated |
+| 3B | css/app.css | Steps 1–3: `--hx-*` tokens, `.hx-*` components, tab bar and dock styles (appended; no existing rule edited) |
+| 3B | index.html | `#dock` element after `<main>` |
+| 3B | js/app.js | `dockSync()` / `dockH()` and one call in `render()` |
+| 3B | sw.js | gym-v75, gym-v76, gym-v77 |
+| 3B | tests/baseline.js | `swUpgrade` reads the version from `sw.js` |
+| 3B | tests/layout.js, tests/components.html, tests/components.js, tests/dock.js | Created (layout matrix, component gallery and check, dock check) |
+| 3B | docs/AUDIT_PHASE3B.md, DEVELOPMENT_PROGRESS.md, tests/README.md | Documentation |

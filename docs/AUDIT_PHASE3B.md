@@ -1,0 +1,170 @@
+# HYPERIONX — Phase 3B audit: shared foundations
+
+Scope approved for this part of Phase 3B (user instruction, Phase 3B message section 3):
+1. Shared design tokens
+2. Reusable base components
+3. Mobile navigation and action dock
+
+Not in scope, not started: the active workout redesign and the remaining screens. They wait for approval.
+
+Nothing was deployed. `main` is still `a8ef147` (gym-v73, production). Work happened on `develop` only.
+
+## 1. Starting point
+
+| | |
+|---|---|
+| Approved checkpoint | `checkpoint/phase3a-review` = `08df094` (Phase 3A, documentation only) |
+| Starting commit | `08df094`. `checkpoint/phase3b-start` = `08df094` was created. `develop` was fast-forwarded from `b4c846f` to `08df094`, with no history rewritten |
+| Application code at start | Identical to `aff6ef6` (end of Phase 2.1): `git diff --stat aff6ef6 08df094` lists documentation files only |
+| Regression suite at start | 28/28 PASS |
+| Layout baseline at start | 108 screenshots (6 screens × he/en/ru × dark/light × 360/390/1280 px), 48 with problems. All 12 phone Home shots fail "start control visible" (Home's start button sits below the fold on phones), and the 1280 px header tabs are 40 px tall (180 tab-size counts). No clipping, sideways scroll or hidden content |
+
+## 2. Steps, commits and checkpoints
+
+| Step | Commit | Checkpoint branch | sw.js VERSION |
+|---|---|---|---|
+| Start | `08df094` | `checkpoint/phase3b-start` | gym-v74 |
+| 1. Design tokens | `af968b1` | `checkpoint/phase3b-step1` | gym-v75 |
+| 2. Base components | `8a83061` | `checkpoint/phase3b-step2` | gym-v76 |
+| 3. Navigation and action dock | `fcfd989` | `checkpoint/phase3b-step3` | gym-v77 |
+| Documentation | the commit that adds this file | — | gym-v77 |
+
+Git tags cannot be pushed from this environment (HTTP 403), so the checkpoints are branches.
+
+### Step 1: shared design tokens
+- `css/app.css`: a block of `--hx-*` custom properties at the end of the file, holding the values approved in Phase 3A. It covers colours for both themes through `light-dark()`, type sizes, spacing, radii, touch-target sizes, motion, safe areas, the dynamic viewport height (`100dvh` where supported) and z-order.
+- New names only. No existing variable or rule changed, so screens are unchanged (pixel check below).
+- Recovery status colours: green = recovered (`--hx-ok`), amber = recovering (`--hx-warn`), red = fatigued (`--hx-bad`), neutral grey = not enough data (`--hx-none`).
+- Contrast was measured. All status colours pass 4.5:1 as text on the page background and on cards in both themes. On the light secondary surface (`--hx-s2`), amber and grey measure about 4.4:1, so the rule is that status text goes on the page background or cards only.
+
+### Step 2: reusable base components
+- `css/app.css`: `.hx-*` classes. They are used only by new markup, so existing screens are unchanged.
+
+  | Classes | Component |
+  |---|---|
+  | `.hx-btn` (`--primary`, `--secondary`, `--ghost`, `--danger`, `--done`, `--block`, `--icon`) | Buttons |
+  | `.hx-chip`, `.hx-chips` | Chips (scrolling row) |
+  | `.hx-seg` | Segmented switch |
+  | `.hx-card` (`--hero`, `--accent`) | Cards |
+  | `.hx-row` with `.hx-chev` | List row with a chevron that turns for Hebrew |
+  | `.hx-stepper`, `.hx-field` | Weight and repetition stepper |
+  | `.hx-status` | Status label: dot plus a word, never colour alone |
+  | `.hx-num` | Keeps numbers, weights, repetitions and times left-to-right inside Hebrew text |
+
+  Every control also gets one visible focus ring.
+- The stepper keeps a real number field, so typing a value still works. In a narrow column (under about 215 px, such as two steppers side by side on a 360 px phone) the number moves above the − and + buttons, so the buttons stay 48 px and the number stays readable. The − button stays on the left and + on the right in Hebrew too, because numbers are not mirrored.
+- All components use logical CSS properties (start and end, not left and right), so Hebrew mirrors without extra rules.
+- `tests/components.html`: a gallery of every component with real Hebrew, English and Russian labels, including a long Russian label. It is not part of the app: not linked from it and not cached by the service worker.
+- `tests/components.js`: opens the gallery in 3 languages × 2 themes × 3 widths and measures every component for clipped text, controls smaller than 44 × 44 px, and text contrast against the actual background.
+- Problems found and fixed during the step, before the commit:
+  - chips shrank and clipped their text in a scrolling row;
+  - the stepper number field was too narrow at 360 px;
+  - the app's global input style gave the stepper field its own grey box in dark mode;
+  - the chevron pointed the wrong way in Hebrew.
+
+### Step 3: mobile navigation and action dock
+- **Bottom tab bar** (phones, under 760 px): same five buttons, same ids (`#t-now` … `#t-stats`) and the same click handling. Only the styling changed:
+  - sentence-case labels at 11 px, instead of upper case at 10.5 px;
+  - 24 px icons;
+  - 56 px tall targets;
+  - the active tab uses the orange accent ink (`--hx-acc-ink`);
+  - padding for the safe areas (home indicator, rounded corners).
+- **Russian tab labels**: "Тренировка Программа Упражнения" fit their buttons at 11 px on a 360 px phone, but the gaps between neighbouring labels shrank to 3–5 px, so they read as one line. Below 400 px wide, Russian labels are now 10 px, which gives gaps of at least 6 px. Tab bars in phone system apps use the same size.
+- **Desktop header tabs** (760 px and wider): raised from 40 to 44 px, sentence case.
+- **Action dock**: an element `#dock` after `<main>` in `index.html`.
+  - On Home, when no workout is open, it shows the start action fixed above the tab bar, so it is always visible on the first screen.
+  - It reuses the `data-act` attributes of Home's existing start button, so the same handler runs. The label is the existing `T.hGo` text in each language.
+  - It is hidden when a workout is open, on every other tab and on screens 760 px or wider.
+  - The page gets extra bottom padding equal to the dock's measured height, and toasts and the rest timer move above the dock, so content is never hidden under it.
+  - On phones, the duplicate start button at the end of the dashboard card is hidden while the dock is shown. Desktop keeps it.
+  - Onboarding, backup warnings, cloud status, quick actions and routines are unchanged.
+  - Menus, sheets, the gym mode screen, the large timer and the save-failure warning all sit above the dock (z-index 30–90 against the dock's 23).
+- **`js/app.js`**: 8 added lines and one changed line: `dockSync()` and `dockH()`, plus a call at the end of `render()`. No other logic changed. No storage key, data structure, Firebase or authentication code was touched.
+- **`tests/layout.js`**: a new `tabGap` check (neighbouring tab labels less than 6 px apart). It flags the 11 px Russian labels at 360 px and passes with the fix.
+- **`tests/dock.js`** (new) checks, in he/en/ru:
+  - the dock is shown above the tab bar on Home;
+  - its button starts a workout through the app's own handler;
+  - it hides during the workout and on Stats, and returns after the workout is gone;
+  - no page errors occur;
+  - there is no dock at 1280 px.
+
+## 3. Russian font decision
+
+Approved option: "Add a compatible, properly licensed Cyrillic font for Russian if needed." Result: **not needed, nothing added.**
+
+- Body text uses the system font first (`--sys`):
+  - Apple devices: San Francisco;
+  - Windows: Segoe UI;
+  - Android: Heebo for Hebrew, then Roboto (Heebo is based on Roboto).
+
+  All of these include Cyrillic, so Russian text is drawn in the same family as English on real phones.
+- Archivo, the display font, is used only for countdown digits, so it never draws Russian letters.
+- Adding a separate Cyrillic web font would mix two families on one screen and add an offline download for no visible gain.
+- Only Linux desktops lack these fonts and fall back to DejaVu or Noto. That is why the Linux-rendered screenshots in this audit show a slightly different Russian typeface than a phone would.
+
+## 4. Test results (actual runs on `fcfd989`)
+
+| Check | Result |
+|---|---|
+| `node tests/baseline.js` (all 28 existing regression tests) | **28/28 PASS** after each step (1, 2 and 3) |
+| `node tests/check-sw-version.js` | OK after each step |
+| `node tests/layout.js <dir> --strict-start` | Before: 48 of 108 shots with problems. Step 1 and 2: unchanged (48, 180 tab-size counts, start not visible). **Step 3: 108 shots, 0 problems** (start action visible on every phone Home shot, no clipped tabs or tab gaps, no sideways scroll, no content hidden under the bars or dock, desktop tabs ≥ 44 px, no page errors) |
+| `node tests/components.js <dir>` | **18 pages (he/en/ru × dark/light × 360/390/1280), 0 problems** |
+| `node tests/dock.js` | **16/16 PASS** |
+| Pixel comparison, before vs step 1 and step 1 vs step 2 | 215 of 216 screenshots identical. One differs by 78 px around a placeholder "8" in a Russian light 1280 px workout screenshot. That spot also differs between two runs of the same code, so it is anti-aliasing noise |
+| Screenshot review | Phone Home, end of Home, workout, stats, profile, library and the desktop header, reviewed in all three languages and both themes |
+
+Test environment limits, stated honestly:
+- All runs used desktop Chromium (Playwright) with phone-sized windows. This does **not** prove behaviour on real iPhone Safari or Android Chrome.
+- Safe-area padding could not be exercised: Chromium reports zero insets.
+- The `100dvh` behaviour with the browser bar showing and hiding needs a real phone.
+
+## 5. Modified files
+
+| File | Step | Change |
+|---|---|---|
+| `css/app.css` | 1, 2, 3 | Appended token block, `.hx-*` components, tab bar and dock styles. No existing rule edited |
+| `index.html` | 3 | One line: `<div class="hx-dock" id="dock" hidden></div>` after `<main>` |
+| `js/app.js` | 3 | `dockSync()`, `dockH()` and one call at the end of `render()` |
+| `sw.js` | 1, 2, 3 | VERSION gym-v74 → gym-v75 → gym-v76 → gym-v77 |
+| `tests/baseline.js` | 1 | `swUpgrade` reads the new version from `sw.js` instead of hard-coding gym-v74 (test tooling only) |
+| `tests/layout.js` | 1, 3 | New layout matrix check; `tabGap` added in step 3 |
+| `tests/components.html`, `tests/components.js` | 2 | New component gallery and its check |
+| `tests/dock.js` | 3 | New action-dock check |
+| `tests/README.md`, `DEVELOPMENT_PROGRESS.md`, `docs/AUDIT_PHASE3B.md` | docs | Documentation |
+
+## 6. Remaining issues
+
+- The `.hx-*` components are not yet used by any app screen. They take effect as each screen is redesigned, after approval.
+- The dock is used on Home only. Its use in the active workout (Finish or Done-set) is part of the workout redesign and is not done.
+- The real-device checks for safe areas, dynamic viewport height and the dock above the iPhone home indicator are not done.
+- Existing screens still use the older type styles and upper-case labels in places, for example the "TODAY'S SESSION" caption. These change in the screen redesigns.
+- Service worker: the Google Fonts cache (`VERSION-fonts`) is deleted on every version update, because `activate` keeps only the current `VERSION` cache and `gym-mp-*`. Fonts download again after each update. This is minor and was already the case; it is not fixed here.
+- Text on the light secondary surface: amber and grey status text measure about 4.4:1 there, so status text is placed only on the page background or cards.
+
+## 7. Production release blockers carried forward (unchanged)
+
+- Real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app), listed in `docs/AUDIT_PHASE2.md` section 9: **not done**.
+- Partial-versus-full workout backup reconciliation: decide and test before release.
+- S1–S4 from the Phase 1 audit, including Firestore security rules not being in the repo.
+- B4 and B5 from the Phase 1 audit.
+- Run `node tests/check-sw-version.js` before any release.
+- Phase 3B adds real-device checks of the tab bar and the action dock: safe areas, dynamic viewport height, and that the start button stays above the iPhone home indicator.
+
+## 8. Rollback
+
+Each step can be undone on `develop` by resetting to the previous checkpoint:
+
+| Back to | Checkpoint |
+|---|---|
+| Before step 3 | `checkpoint/phase3b-step2` |
+| Before step 2 | `checkpoint/phase3b-step1` |
+| Before Phase 3B | `checkpoint/phase3b-start` |
+
+```
+git checkout develop
+git reset --hard checkpoint/phase3b-step2
+git push --force-with-lease origin develop
+```
+
+Production is not affected (`main` unchanged). User data is not touched by a code rollback: no storage key or data structure changed.
