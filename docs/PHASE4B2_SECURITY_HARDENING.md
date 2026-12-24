@@ -61,7 +61,48 @@ Database, Dynamic Links. App Check API only if App Check is adopted later (secti
 Finding K1 (open, owner): the production key's current restrictions and the authorized domains are unknown here.
 
 ## 2. Authentication security
-(section filled in the authentication substep)
+
+Sources: https://firebase.google.com/docs/auth/web/password-auth ,
+https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection ,
+https://firebase.google.com/docs/auth/web/google-signin ,
+https://firebase.google.com/docs/auth/web/redirect-best-practices
+
+### 2.1 What the documentation says
+- **Email enumeration protection**: "If you created your project on or after September 15, 2023, email enumeration
+  protection is enabled by default"; otherwise it is not, and Google recommends enabling it on all projects. When on:
+  invalid sign-in returns `INVALID_LOGIN_CREDENTIALS` (no "user not found"), `fetchSignInMethodsForEmail` returns no
+  list, and error responses are removed from password-reset (`sendOobCode` `PASSWORD_RESET`) flows: "a verification email
+  is sent only if the email address exists". **Not covered**: "Invalid sign-up cases continue to return EMAIL_EXISTS
+  errors"; recommended mitigations are App Check, reCAPTCHA on sign-up, or Google sign-in.
+- **Password policy** (Authentication → Settings → Password policy): lowercase / uppercase / numeric / non-alphanumeric
+  requirements, minimum length 6–30 (**default 6**), maximum 4096; modes **Require** and **Notify**. "New users are
+  always required to choose a password that complies with your policy"; with active users, use Notify rather than
+  forcing upgrade at sign-in, which would block users whose passwords do not comply.
+- **Google sign-in**: the app uses `signInWithPopup`, which the redirect best-practices page lists as an option that keeps
+  working in browsers that block third-party storage (Chrome 115+, Firefox 109+, Safari 16.1+), where redirect sign-in
+  needs extra setup.
+
+### 2.2 Review of the app (`js/app.js`, `SY_ACT` and `syAuthErr`)
+| Check | Before | Result |
+|---|---|---|
+| Sign-in errors | `wrong-password`, `invalid-credential`, `user-not-found` all show one message ("wrong email or password") | Already generic; kept |
+| Password reset | `user-not-found` showed the sign-in error, i.e. revealed that no account exists (only if the project has protection off); success said "We sent you a password reset email" | **Fixed (A1)**: every outcome except a malformed email or a network error shows the same text: "If an account exists for this email, we sent a link to reset the password." |
+| Sign-up with an existing email | "An account with this email already exists" | Inherent to sign-up (documented by Google as not protected); kept, mitigations listed in 2.3 |
+| New password length | 6 (the Firebase default) | **Client check raised to 8 for new accounts (A2)**, with a matching message; sign-in still accepts existing 6–7 character passwords. A client check is not enforcement: the policy must be set in the console (2.3) |
+| Google sign-in | Popup | Kept |
+| Token storage | Firebase SDK default (IndexedDB, local persistence) | Kept; covered by the CSP (section 3) against script injection |
+
+Test: `authMessages` (tests/sync.js): password reset for an unknown and a known email give the same text; sign-in with
+an unknown email and with a wrong password give the same text; a 7-character password is refused for a new account
+before any request; sign-up with an existing email still says so; an existing 6-character password still signs in.
+On gym-v94 it fails: "reset answers differ: Wrong email or password. / We sent you a password reset email."
+
+### 2.3 Recommended production settings (owner checklist; not applied)
+1. Confirm email enumeration protection is **on** (project creation date decides the default; check the console or
+   `GET https://identitytoolkit.googleapis.com/admin/v2/projects/hyperionx/config` → `emailPrivacyConfig`).
+2. Password policy: minimum length 8, mode **Notify** first (existing users keep signing in), later **Require**.
+3. Sign-up abuse (EMAIL_EXISTS remains): App Check (section 4) and/or keep Google sign-in as the main path.
+4. Keep only the providers in use (Email/Password, Google).
 
 ## 3. Content Security Policy
 (section filled in the CSP substep)

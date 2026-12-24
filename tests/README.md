@@ -143,3 +143,4 @@ git worktree.
 
 The sign-in helper answers the "Data on this device" sheet explicitly (Add, unless a test says otherwise), so the first 9
 tests keep their original meaning with the consent step that the follow-up added.
+| authMessages | Phase 4B.2: password reset and sign-in answers never reveal whether an account exists; new accounts need 8+ characters; existing 6-character passwords still sign in |

@@ -17,9 +17,9 @@ const FAKE_SDK=`(()=>{const tok=uid=>{const b=o=>btoa(unescape(encodeURIComponen
   const U=uid=>uid?{uid,email:uid+'@example.test',displayName:uid==='alice'?'Alice Test':'Bob Test',getIdToken:async()=>tok(uid)}:null;
   let cb=null,id0=localStorage.getItem('__fbUid');try{id0=JSON.parse(id0)}catch{}let cur=U(id0);
   const A={onAuthStateChanged(f){cb=f;setTimeout(()=>f(cur),0);return()=>{}},
-    async signInWithEmailAndPassword(e,p){if(p!=='correct-horse')throw{code:'auth/wrong-password'};const uid=e.split('@')[0];localStorage.setItem('__fbUid',uid);cur=U(uid);setTimeout(()=>cb&&cb(cur),0)},
-    async createUserWithEmailAndPassword(e,p){return A.signInWithEmailAndPassword(e,p)},async signOut(){localStorage.removeItem('__fbUid');cur=null;setTimeout(()=>cb&&cb(null),0)},
-    async sendPasswordResetEmail(){},async signInWithPopup(){throw{code:'auth/popup-blocked'}}};
+    async signInWithEmailAndPassword(e,p){const uid0=e.split('@')[0];if(uid0.startsWith('nobody'))throw{code:'auth/user-not-found'};if(p!=='correct-horse'&&!(uid0==='six'&&p==='abc123'))throw{code:'auth/wrong-password'};const uid=uid0;localStorage.setItem('__fbUid',uid);cur=U(uid);setTimeout(()=>cb&&cb(cur),0)},
+    async createUserWithEmailAndPassword(e,p){window.__created=(window.__created||0)+1;if(e.startsWith('alice@'))throw{code:'auth/email-already-in-use'};return A.signInWithEmailAndPassword(e,p)},async signOut(){localStorage.removeItem('__fbUid');cur=null;setTimeout(()=>cb&&cb(null),0)},
+    async sendPasswordResetEmail(e){window.__reset=(window.__reset||0)+1;if(e.startsWith('nobody'))throw{code:'auth/user-not-found'};if(!e.includes('@'))throw{code:'auth/invalid-email'}},async signInWithPopup(){throw{code:'auth/popup-blocked'}}};
   window.__fbEnd=()=>{localStorage.removeItem('__fbUid');cur=null;cb&&cb(null)};
   window.firebase={apps:[],initializeApp(){const a={};this.apps.push(a);return a},auth:Object.assign(()=>A,{GoogleAuthProvider:function(){}})}})();`;
 const PROFILE={name:'A',sex:'m',age:27,h:178,w:80,act:2,goal:'bulk',diet:'all'};
@@ -397,6 +397,19 @@ const TESTS={
     assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1,'session gone: not kept for alice');await close(A);
     A=await device({data:{'gym.hist':[FULL()],'gym.sync':{...SY('alice@example.test',EV),uid:'alice'},'__fbUid':'bob'}});await A.waitForTimeout(3000);
     assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'mismatched session: alice data not isolated');await close(A)},
+  /* Phase 4B.2 authentication messages: no answer reveals whether an account exists (sign-in, password reset); new
+     passwords need 8+ characters while existing shorter passwords still sign in */
+  async authMessages(){await E.reset();const A=await device({});await A.click('#hset');await A.waitForTimeout(600);await A.evaluate(()=>{document.querySelector('.syem').open=true});
+    const msg=async(act,email,pw)=>{await A.fill('#sye',email);await A.fill('#syp',pw||'');await A.evaluate(()=>document.querySelector('#symsg').textContent='');await A.click(`[data-act=${act}]`);await A.waitForTimeout(900);return A.evaluate(()=>document.querySelector('#symsg').textContent)};
+    const en=await A.evaluate(()=>({sent:TX.en.syResetSent,bad:TX.en.syBadLogin,weak:TX.en.syWeak,email:TX.en.syBadEmail}));
+    const r1=await msg('syReset','nobody@example.test'),r2=await msg('syReset','alice@example.test');
+    assert(r1===en.sent&&r2===en.sent,`reset answers differ: "${r1}" / "${r2}"`);
+    const s1=await msg('syIn','nobody@example.test','whatever1'),s2=await msg('syIn','alice@example.test','wrong-pass');
+    assert(s1===en.bad&&s2===en.bad,`sign-in answers differ: "${s1}" / "${s2}"`);
+    const u1=await msg('syUp','new@example.test','seven77');assert(u1===en.weak&&!(await A.evaluate(()=>window.__created)),'7-character password accepted for a new account: '+u1);
+    const u2=await msg('syUp','alice@example.test','long-enough');assert(u2===await A.evaluate(()=>TX.en.syExists),'existing email on sign-up: '+u2);
+    const t0=await syncAt(A);await A.fill('#sye','six@example.test');await A.fill('#syp','abc123');await A.click('[data-act=syIn]');await A.waitForTimeout(900);if(await A.$('[data-act=acAdd]'))await A.click('[data-act=acAdd]');await waitSync(A,t0);
+    assert(await A.evaluate(()=>JSON.parse(localStorage.getItem('gym.sync')).uid)==='six','existing 6-character password no longer signs in');await close(A)},
   /* consent and kept-data texts in he/en/ru, and the sheet fits a 360 px phone */
   async acctTexts(){for(const lang of['he','en','ru']){await E.reset();const A=await device({lang,data:{'gym.hist':[FULL()]}});
     await A.setViewportSize({width:360,height:740});await A.click('#hset');await A.waitForTimeout(700);await A.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});

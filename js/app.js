@@ -1852,7 +1852,7 @@ const syStatus=()=>syHold?T.acHold:syBusy?T.syBusy:syErr?(syErr==='off'?T.syOff:
 function syPaint(){const s=$('syst');if(s)s.textContent=syStatus();const s2=$('mesyst');if(s2)s2.textContent=syStatus();const b=document.querySelector('.sybadge');if(b){b.classList.toggle('busy',syBusy);b.classList.toggle('err',!!syErr&&!syBusy)}
   if(mOpen&&$('sycard')&&!!sy.uid!==$('sycard').classList.contains('on')){$('sycard').outerHTML=syCard()}}
 const syMsg=m=>{const e=$('symsg');if(e)e.textContent=m};
-const syAuthErr=e=>{const c=String(e?.code||'');return c.includes('wrong-password')||c.includes('invalid-credential')||c.includes('user-not-found')?T.syBadLogin:c.includes('email-already')?T.syExists:c.includes('weak-password')?T.syWeak:c.includes('invalid-email')?T.syBadEmail:c.includes('popup')||c.includes('cancelled')?T.syPopup:c.includes('network')?T.syOff:T.syFail}
+const syAuthErr=e=>{const c=String(e?.code||'');return c.includes('wrong-password')||c.includes('invalid-credential')||c.includes('user-not-found')?T.syBadLogin:c.includes('email-already')?T.syExists:c.includes('weak-password')||c.includes('password-does-not-meet')?T.syWeak:c.includes('invalid-email')?T.syBadEmail:c.includes('popup')||c.includes('cancelled')?T.syPopup:c.includes('network')?T.syOff:T.syFail}
 function syBanner(){if(!syOK()||sy.uid||ls.get('gym.syHide',0)>Date.now()||!(hist.length||phs.length||cardio.length))return'';
   return `<div class="syban"><button class="wide" data-act="syOpen"><b>${T.syBanH}</b><span>${T.syBanP}</span></button><button class="x" data-act="syHide" aria-label="${T.close}">✕</button></div>`}
 const SY_ACT={
@@ -1862,8 +1862,8 @@ const SY_ACT={
   syGoogle:()=>{syMsg('');const bad=e=>{syMsg(syAuthErr(e));const d=document.querySelector('.syem');if(d)d.open=true},go=a=>a.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(bad);
     if(syA){go(syA);return}syMsg(T.syBusy);syLoadSdk().then(a=>{syMsg('');go(a)},bad)},
   syIn:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}syMsg(T.syBusy);try{const a=await syLoadSdk();await a.signInWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
-  syUp:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}syMsg(T.syBusy);try{const a=await syLoadSdk();await a.createUserWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
-  syReset:async()=>{const e=$('sye').value.trim();if(!e){syMsg(T.syBadEmail);$('sye').focus();return}try{const a=await syLoadSdk();await a.sendPasswordResetEmail(e);syMsg(T.syResetSent)}catch(x){syMsg(syAuthErr(x))}},
+  syUp:async()=>{const e=$('sye').value.trim(),p=$('syp').value;if(!e||p.length<6){syMsg(T.syFill);return}if(p.length<8){syMsg(T.syWeak);return}/* Phase 4B.2: new accounts 8+ (existing 6-7 character passwords still sign in) */syMsg(T.syBusy);try{const a=await syLoadSdk();await a.createUserWithEmailAndPassword(e,p);syMsg('')}catch(x){syMsg(syAuthErr(x))}},
+  syReset:async()=>{const e=$('sye').value.trim();if(!e){syMsg(T.syBadEmail);$('sye').focus();return}try{const a=await syLoadSdk();await a.sendPasswordResetEmail(e);syMsg(T.syResetSent)}catch(x){const c=String(x?.code||'');/* Phase 4B.2: the same answer whether or not an account exists */syMsg(c.includes('invalid-email')||c.includes('network')||c.includes('too-many')?syAuthErr(x):T.syResetSent)}},
   syNow:()=>syRun(),
   syOut:()=>{const pend=sy.uid&&syUser?syDiff([...Object.keys(SY_ARR),...SY_KV]).length:0;
     ask(T.syOutQ,[T.syOutP,pend?T.syOutPend(pend):'',cur?T.syOutCur:''].filter(Boolean).join(' '),T.syOut,async()=>{
