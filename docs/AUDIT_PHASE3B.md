@@ -813,6 +813,9 @@ screenshots, report") plus the five items from the QA of gym-v87. Commit `793a06
   duplicate ids, document language and direction match. One finding: exercise names in search results were 23 px tall; they now
   have a 44 px tap area without moving the layout. Kept as test `a11yScreens`.
 - Visual result: only Stats differs from gym-v87 (29 of 252 layout images: the record line and counts).
+- One accent (gym-v89, commit 8b): the purple left on coach surfaces outside the coach sheet (coach card on Home, builder card
+  on Program, the program interview's progress, options, tip and summary, the post-workout note, the coach avatar) now uses
+  the neutral surfaces and the single orange accent. CSS only, appended; no markup or logic change.
 
 ### 17.6 Tests
 - `node tests/baseline.js`: **46/46 PASS** (42 existing + `qaRecordRules`, `qaCoachSets`, `qaSearchResults`,
