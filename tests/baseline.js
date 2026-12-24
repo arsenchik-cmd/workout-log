@@ -668,6 +668,81 @@ const TESTS={
       const B=await p.evaluate(l=>({h:document.querySelector('#mp .cobrief h3')?.textContent,why:document.querySelectorAll('#mp .cowhy li').length,exp:TX[l].coB_new.h}),lang);
       assert(B.h===B.exp&&B.why===0,`${tag} new-user call ${JSON.stringify(B)}`);await p.ctx.close()}
   },
+  /* Phase 3B step 8 · QA-1: Stats period records are the weekly summary's records of each week in the period (once per
+     exercise), so a week's record is always in the period count. Four workouts in one week with no earlier history: 0 in both. */
+  async qaRecordRules(){const now=Date.now(),D=864e5,M=6e4;
+    const W=(id,t,w,r=8,n='לחיצת חזה במוט')=>({id,name:'x',start:t,end:t+30*M,ex:[{name:n,note:'',sets:[1,2,3].map(()=>({w:String(w),r:String(r),done:true}))}]});
+    const cases=[
+      ['fresh week',[W('a',now-40*M,60),W('b',now-30*M,65),W('c',now-20*M,70),W('d',now-10*M,75)],0,0],
+      ['earlier history before the period',[W('a',now-10*M,70),W('o',now-40*D,60)],1,1],
+      ['earlier history inside the period',[W('a',now-10*M,70),W('o',now-20*D,60)],1,1],
+      ['record in an earlier week only',[W('a',now-10*M,65),W('m',now-12*D,70),W('o',now-45*D,60)],0,1],
+      ['same exercise in two weeks counts once',[W('a',now-10*M,75),W('m',now-12*D,70),W('o',now-45*D,60)],1,1]];
+    for(const lang of['he','en','ru'])for(const[name,hist,week,p4]of cases){const tag=`${lang}: ${name}:`;
+      const p=await page({lang,data:{'gym.hist':hist.sort((a,b)=>b.start-a.start),'gym.profile':PROFILE,'gym.settings':{plan:{}},'gym.stsub':'sum'}});
+      await click(p,'#t-stats');await wait(p,500);await click(p,'#sp-28');await wait(p,300);
+      const R=await p.evaluate(l=>{const lab=TX[l].wkPRs.toLocaleLowerCase(l==='he'?'he-IL':l==='ru'?'ru-RU':'en-US'),sm=document.querySelector('.wkcard small').textContent,m=sm.match(new RegExp('(\\d+) '+lab));
+        return{week:m?+m[1]:null,p4:+document.querySelectorAll('.sttot .hxnum b')[2].textContent,list:document.querySelectorAll('.strec li').length,note:document.querySelector('.strecp')?.textContent===TX[l].stRecP}},lang);
+      assert(R.week===week,`${tag} weekly summary records ${R.week}, expected ${week}`);
+      assert(R.p4===p4&&R.list===p4,`${tag} 4-week records ${R.p4} (list ${R.list}), expected ${p4}`);
+      assert(R.note,`${tag} record definition note missing`);
+      await click(p,'.wkcard');await wait(p,500);const sh=await p.evaluate(l=>{const s=[...document.querySelectorAll('#mp div')].find(d=>d.querySelector(':scope>span')?.textContent===TX[l].wkPRs);return s?+s.querySelector('b').textContent:null},lang);
+      assert(sh===week,`${tag} weekly sheet records ${sh}, expected ${week}`);assert(!p.errors.length,`${tag} errors ${p.errors}`);await p.ctx.close()}
+  },
+  /* QA-2: the coach's "sets a week" and Stats' 7-day sets count the same way; with less than 14 days of history the coach
+     averages over the history it has (at least 7 days), so a first week reads the same as Stats. */
+  async qaCoachSets(){const now=Date.now(),D=864e5,M=6e4;
+    const W=(id,t)=>({id,name:'x',start:t,end:t+30*M,ex:[{name:'לחיצת חזה במוט',note:'',sets:[1,2].map(()=>({w:'60',r:'8',done:true}))}]});
+    const openCo=async p=>{await click(p,'#hmenu');await wait(p,400);await click(p,'#nav [data-go=coach]');await wait(p,700)};
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      /* A. first week: 3 workouts × 2 chest sets = 6 in Stats and about 6 a week in the coach (was 3) */
+      let p=await page({lang,data:{'gym.hist':[W('a',now-10*M),W('b',now-D-10*M),W('c',now-2*D-10*M)],'gym.profile':PROFILE,'gym.settings':{plan:{}},'gym.stsub':'sum'}});
+      await click(p,'#t-stats');await wait(p,500);
+      const st=await p.evaluate(l=>{const r=[...document.querySelectorAll('.bars .br')].find(x=>x.querySelector('span').textContent===MN.ch[l==='he'?0:l==='en'?1:2]||x.querySelector('span').textContent.includes(TX[l].mus?.ch||'@@'));return r?+r.querySelector('em').textContent:null},lang);
+      await openCo(p);const co=await p.evaluate(l=>{const li=[...document.querySelectorAll('#mp .coins li')].find(x=>x.querySelector('b').textContent.includes(TX[l].coI_low('X',0).t.replace('X','')));return li?li.querySelector('p').textContent:''},lang);
+      assert(st===6,`${tag} Stats chest sets ${st}, expected 6`);
+      assert(/(^|\D)6(\D|$)/.test(co)&&/14/.test(co),`${tag} coach low-sets insight "${co}" should say about 6 a week over the last 14 days`);await p.ctx.close();
+      /* B. longer history: the 14-day average is kept (6 sets in 14 days = 3 a week) */
+      p=await page({lang,data:{'gym.hist':[W('a',now-10*M),W('b',now-5*D),W('c',now-10*D),W('o',now-40*D)],'gym.profile':PROFILE,'gym.settings':{plan:{}}}});await openCo(p);
+      const co2=await p.evaluate(l=>{const li=[...document.querySelectorAll('#mp .coins li')].find(x=>x.querySelector('b').textContent.includes(TX[l].coI_low('X',0).t.replace('X','')));return li?li.querySelector('p').textContent:''},lang);
+      assert(/(^|\D)3(\D|$)/.test(co2),`${tag} coach 14-day average "${co2}" should be about 3 a week`);assert(!p.errors.length,`${tag} errors ${p.errors}`);await p.ctx.close()}
+  },
+  /* QA-3 / QA-4: exercise search results have no empty or doubled separators, and machine exercises are not tagged "pull". */
+  async qaSearchResults(){const Q={he:['כפיפה','חתירה','לחיצה','מכונה','curl','row'],en:['curl','row','press','machine','raise','extension','pull'],ru:['сгибание','тяга','жим','тренажер','curl','row']};
+    for(const lang of['he','en','ru']){const p=await page({lang,data:{'gym.settings':{plan:{}}}});await click(p,'#t-lib');await wait(p,400);
+      for(const q of Q[lang]){await p.fill('#lq',q);await wait(p,400);
+        const R=await p.evaluate(l=>[...document.querySelectorAll('.xsr')].map(x=>({n:x.querySelector('.xsnm').dataset.n,meta:x.querySelector('div>span').textContent,mus:x.querySelector('.mus')?.textContent||'',pull:TX[l].xcon.pull})),lang);
+        assert(R.length>0,`${lang}: "${q}" no results`);
+        const bad=R.filter(r=>/·\s*$|^\s*·|·\s*·/.test(r.meta)||/·\s*$|·\s*·/.test(r.mus));assert(!bad.length,`${lang}: "${q}" separators: ${JSON.stringify(bad.slice(0,3))}`);
+        const mp=R.filter(r=>['לחיצת חזה במכונה','פרפר במכונה'].includes(r.n)&&r.meta.includes('· '+r.pull));assert(!mp.length,`${lang}: "${q}" machine tagged pull: ${mp.map(r=>r.n)}`);
+        if(['row','חתירה','тяга'].includes(q))assert(!R.some(r=>['לחיצת חזה במכונה','פרפר במכונה'].includes(r.n)),`${lang}: "${q}" lists a chest machine`);}
+      assert(!p.errors.length,`${lang}: errors ${p.errors}`);await p.ctx.close()}
+  },
+  /* Phase 3B step 8 · accessibility sweep at 360 px in he/en/ru: on Home, Program, Exercises (list, search, details),
+     Profile, settings, Stats (overview, strength, weekly sheet), Coach and the active workout every visible control has a
+     name, every field a label, no id is used twice, no target is smaller than 24 px, and the page language/direction match. */
+  async a11yScreens(){const now=Date.now();
+    const AUDIT=()=>{const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&!e.closest('[hidden],[aria-hidden=true]')};
+      const name=e=>(e.getAttribute('aria-label')||(e.getAttribute('aria-labelledby')&&document.getElementById(e.getAttribute('aria-labelledby'))?.textContent)||e.textContent||e.getAttribute('title')||e.value||(e.id&&document.querySelector(`label[for="${e.id}"]`)?.textContent)||e.closest('label')?.textContent||e.getAttribute('placeholder')||'').trim();
+      const root=document.querySelector('#m.on #mp')||document.querySelector('#view'),bad=[];
+      for(const e of root.querySelectorAll('button,a[href],[role=button],[role=tab],summary')){if(!vis(e))continue;if(!name(e))bad.push('unnamed '+e.outerHTML.slice(0,80));const r=e.getBoundingClientRect();if(Math.min(r.width,r.height)<24&&!e.closest('p,.note'))bad.push(`small ${Math.round(r.width)}x${Math.round(r.height)} `+e.outerHTML.slice(0,60))}
+      for(const e of root.querySelectorAll('input,select,textarea')){if(vis(e)&&e.type!=='hidden'&&e.type!=='file'&&!name(e))bad.push('no label '+e.outerHTML.slice(0,80))}
+      const ids={};document.querySelectorAll('[id]').forEach(e=>ids[e.id]=(ids[e.id]||0)+1);Object.keys(ids).filter(k=>ids[k]>1).forEach(k=>bad.push('duplicate id '+k));
+      return{bad,lang:document.documentElement.lang,dir:document.documentElement.dir}};
+    const ev=(p,f)=>p.evaluate(f);const close=p=>ev(p,()=>document.querySelector('#m.on [data-act=close]')?.click());
+    for(const lang of['he','en','ru']){const p=await page({lang,w:360,h:740,data:{...SEED(),'gym.bw':[{id:'b1',t:now-36e5,kg:80},{id:'b2',t:now-20*864e5,kg:81}]}});
+      const steps=[['home',()=>click(p,'#t-now')],['program',()=>click(p,'#t-pg')],['library',()=>click(p,'#t-lib')],['search',()=>p.fill('#lq','press')],['details',()=>click(p,'.xsnm')],
+        ['profile',async()=>{await close(p);await wait(p,300);await click(p,'#t-me')}],['settings',()=>click(p,'.meset [data-go=settings]')],
+        ['stats',async()=>{await close(p);await wait(p,300);await click(p,'#t-stats');await wait(p,600);await ev(p,()=>document.querySelector('[data-act=stSub][data-v=sum]').click())}],
+        ['strength',()=>ev(p,()=>document.querySelector('[data-act=stSub][data-v=str]').click())],
+        ['week sheet',async()=>{await ev(p,()=>document.querySelector('[data-act=stSub][data-v=sum]').click());await wait(p,300);await click(p,'.wkcard')}],
+        ['coach',async()=>{await close(p);await wait(p,300);await click(p,'#t-now');await wait(p,300);await click(p,'#hmenu');await wait(p,300);await click(p,'#nav [data-go=coach]')}],
+        ['workout',async()=>{await close(p);await wait(p,300);await ev(p,()=>document.querySelector('#dock [data-act]')?.click())}]];
+      for(const[n,f]of steps){try{await f()}catch(e){throw new Error(`${lang}: ${n}: ${e.message.split('\n')[0]}`)}await wait(p,600);const A=await p.evaluate(AUDIT);
+        assert(A.lang===lang&&A.dir===(lang==='he'?'rtl':'ltr'),`${lang}: ${n}: document ${A.lang}/${A.dir}`);
+        assert(!A.bad.length,`${lang}: ${n}: ${A.bad.slice(0,4).join(' | ')}`)}
+      assert(!p.errors.length,`${lang}: errors ${p.errors}`);await p.ctx.close()}
+  },
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);
