@@ -290,6 +290,66 @@ const TESTS={
       assert(g.f[1]<=g.t[0]+1,`${tag} rest timer covers the weight/reps controls (controls end ${g.f[1]|0}, timer starts ${g.t[0]|0})`);
       assert(g.t[1]<=g.d[0]+1,`${tag} rest timer covers the Done set dock`);
       assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
+  /* Phase 3B step 5 (Home): today's suggestion agrees with muscle recovery, and planned workouts and free choice are kept */
+  async homeRecoverySuggestion(){
+    const now=Date.now(),dow=new Date().getDay();
+    const push=(t,id='p1')=>({id,name:'דחיפה (Push)',start:t,end:t+40*6e4,ex:[{name:'לחיצת חזה במוט',note:'',sets:[1,2,3,4].map(()=>({w:'70',r:'8',done:true}))},{name:'לחיצת חזה בשיפוע עליון',note:'',sets:[1,2,3].map(()=>({w:'50',r:'10',done:true}))}]});
+    const H=t=>({h:document.querySelector('.hxtoday .sst')?.textContent,ey:document.querySelector('.hxtoday .hxey')?.textContent,warn:document.querySelector('.hxtoday .rwarn')?.textContent||'',
+      alt:document.querySelector('.hxtoday .slink')?.getAttribute('data-act'),co:document.querySelector('.dash .cocta')?.textContent||'',st:document.querySelector('.dash .rdst')?.textContent});
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      const L=await (async()=>{const p=await page({lang,data:{}});const r=await p.evaluate(l=>{const t=TX[l];return{fresh:t.hxFresh,repeat:t.repeat,full:t.hRdSt[0],chest:MN[l]?.ch||null,pull:null,split:t.split,why:t.hxFreshWhy('§',1).split('§')[1].split('1')[0].trim()}},lang);await p.ctx.close();return r})();
+      /* A. the QA scenario: a push session just now, no program and no weekly plan. Home must not offer to repeat it. */
+      {const p=await page({lang,data:{'gym.hist':[push(now-36e5)],'gym.profile':PROFILE,'gym.settings':{plan:{}}}});const r=await p.evaluate(H);
+        assert(r.ey.includes(L.fresh),`${tag} A: expected a fresh-muscles suggestion, eyebrow "${r.ey}"`);
+        assert(!/push|דחיפה|жим/i.test(r.h),`${tag} A: still suggests repeating the push session ("${r.h}")`);
+        assert(r.warn&&/\d+%/.test(r.warn),`${tag} A: the reason (recovering muscle and %) is not shown: "${r.warn}"`);
+        assert(r.st!==L.full,`${tag} A: readiness says full recovery right after the session`);
+        assert(r.co.includes(r.h),`${tag} A: the coach line names a different session than the today card ("${r.co}" vs "${r.h}")`);
+        /* free choice: repeating the last workout is one tap away and still works */
+        assert(r.alt==='repeat',`${tag} A: no "repeat last workout" option`);
+        await click(p,'.hxtoday .slink');await wait(p,700);let c=await store(p,'gym.cur');
+        assert(c&&c.ex.map(e=>e.name).join()==='לחיצת חזה במוט,לחיצת חזה בשיפוע עליון',`${tag} A: repeat option did not start the last workout`);
+        await p.evaluate(()=>{localStorage.removeItem('gym.cur')});await p.reload();await wait(p,900);
+        /* Start (dock) starts the suggested fresh session */
+        const sugg=await p.evaluate(()=>document.querySelector('.hxtoday .hxex')?.textContent);await click(p,'#dock button');await wait(p,700);c=await store(p,'gym.cur');
+        assert(c&&c.ex.length&&!c.ex.some(e=>/לחיצת חזה/.test(e.name)),`${tag} A: Start did not start the fresh session (${c&&c.ex.map(e=>e.name)})`);
+        assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}
+      /* B. recovered: the same push session 5 days ago. Repeating it is suggested exactly as before. */
+      {const p=await page({lang,data:{'gym.hist':[push(now-5*DAY)],'gym.profile':PROFILE,'gym.settings':{plan:{}}}});const r=await p.evaluate(H);
+        assert(r.ey.includes(L.repeat)&&!r.warn,`${tag} B: recovered muscles should keep "repeat last workout" (eyebrow "${r.ey}", warning "${r.warn}")`);await p.ctx.close()}
+      /* C. weekly plan for today trains chest: the plan stays, with a recovery warning (choice stays with the user) */
+      {const p=await page({lang,data:{'gym.hist':[push(now-36e5)],'gym.profile':PROFILE,'gym.settings':{plan:{[dow]:['חזה']}}}});const r=await p.evaluate(H);
+        assert(!r.ey.includes(L.fresh)&&r.warn,`${tag} C: the weekly plan was replaced or lost its warning (eyebrow "${r.ey}", warning "${r.warn}")`);
+        await click(p,'#dock button');await wait(p,700);const c=await store(p,'gym.cur');assert(c&&c.ex.some(e=>/לחיצת חזה|חזה/.test(e.name)),`${tag} C: Start did not start the planned chest session`);await p.ctx.close()}
+      /* D. program day today: the program day stays, with a recovery note */
+      {const prog={created:now-3*DAY,dl:false,days:[{dow,t:'push',A:[{n:'לחיצת חזה במוט',s:4,r:'6-8'},{n:'לחיצת כתפיים במוט',s:3,r:'8-10'}],B:[{n:'לחיצת חזה במשקולות',s:4,r:'8-10'}]}]};
+        const p=await page({lang,data:{'gym.hist':[push(now-36e5)],'gym.profile':PROFILE,'gym.settings':{plan:{}},'gym.program':prog}});const r=await p.evaluate(H);
+        assert(r.h===L.split.push&&r.warn,`${tag} D: program day not kept or no recovery note ("${r.h}", warning "${r.warn}")`);
+        assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}}},
+  /* Phase 3B step 5 (Home): layout pieces work */
+  async homeLayout(){
+    for(const lang of['he','en','ru'])for(const w of[360,390]){const tag=`${lang} ${w}:`;
+      const p=await page({lang,w,h:780});
+      const g=await p.evaluate(()=>{const q=s=>document.querySelector(s);return{hi:q('.hxhi')?.textContent,nums:document.querySelectorAll('.hxnums .hxnum').length,
+        lines:[...document.querySelectorAll('.hxnotes>*')].map(e=>Math.round(e.getBoundingClientRect().height)),rows:document.querySelectorAll('.hxbars li').length,
+        today:q('.hxtoday')?.getBoundingClientRect().top,start:q('#dock')?.getBoundingClientRect().top,
+        over:[...document.querySelectorAll('.dash.hxhome *')].filter(e=>e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX==='visible'&&e.children.length===0).map(e=>e.className||e.tagName).slice(0,3)}});
+      assert(g.hi&&g.hi.includes('A'),`${tag} greeting without the profile name: "${g.hi}"`);
+      assert(g.nums===3,`${tag} expected 3 key numbers, found ${g.nums}`);
+      assert(g.lines.every(h=>h<=60),`${tag} a notice is taller than one line: ${g.lines}`);
+      assert(g.rows===3,`${tag} recovery summary should list 3 muscle groups, lists ${g.rows}`);
+      assert(g.today<g.start,`${tag} today card is not on the first screen`);
+      /* Open map scrolls to the body map */
+      await click(p,'.hxrec .slink');await wait(p,900);assert(await p.evaluate(()=>{const r=document.getElementById('hxmap').getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>0}),`${tag} "Open map" did not bring the map into view`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}
+    /* first steps line: opens the next step; ✕ hides it for good */
+    const p=await page({lang:'en',data:{'gym.hist':seedHist()}});
+    assert(await p.$('.gsline'),'first steps line missing for a user without a profile');
+    await click(p,'.gsline .x');await wait(p,400);assert(!await p.$('.gsline'),'first steps line did not hide');await p.reload();await wait(p,800);assert(!await p.$('.gsline'),'first steps line came back after reload');
+    await p.ctx.close();
+    /* new user: no numbers invented */
+    const n=await page({lang:'en',data:{}});const v=await n.evaluate(()=>({rdn:document.querySelector('.dash .rdn')?.textContent,rows:document.querySelectorAll('.hxbars li').length}));
+    assert(v.rdn==='–'&&v.rows===0,`new user: readiness "${v.rdn}", recovery rows ${v.rows}`);assert(!n.errors.length,n.errors.join(' | '));await n.ctx.close()},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);
@@ -435,10 +495,10 @@ const TESTS={
   /* Recovery: a new user sees "no data", not 100%; a user with history still sees a number. */
   async newUserRecovery(){const out=[];
     for(const lang of['he','en','ru']){const p=await page({lang,data:{}});
-      const card=await p.$eval('.gcard.ready .rdn',x=>x.textContent);assert(card==='–',`${lang}: readiness shows ${card} with no workouts`);
+      const card=await p.$eval('.dash .rdn',x=>x.textContent);assert(card==='–',`${lang}: readiness shows ${card} with no workouts`);
       const pct=await p.$eval('.mapcard',x=>(x.innerText.match(/\d+%/g)||[]).length);assert(!pct,`${lang}: body map shows percentages with no workouts`);
       await click(p,'#t-lib');await wait(p,400);assert(!await p.$('.rchip'),`${lang}: library shows a readiness chip with no workouts`);await p.ctx.close()}
-    const q=await page({lang:'en'});const n=await q.$eval('.gcard.ready .rdn',x=>x.textContent);assert(/^\d+$/.test(n),'user with history lost the readiness number: '+n);
+    const q=await page({lang:'en'});const n=await q.$eval('.dash .rdn',x=>x.textContent);assert(/^\d+$/.test(n),'user with history lost the readiness number: '+n);
     assert(await q.$eval('.mapcard',x=>/\d+%/.test(x.innerText)),'user with history lost the body map percentages');await q.ctx.close();return out},
   /* Interrupted workout: reload or leave mid-workout and come back: the workout and its done sets are still there. */
   async interrupted(){const p=await page({data:{...SEED(),'gym.cur':CUR(4,0)}});

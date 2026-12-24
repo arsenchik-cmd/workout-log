@@ -2317,3 +2317,70 @@ html .gmb.ghost{min-height:var(--hx-tap)!important;box-shadow:none!important;bac
   .timer strong{font-size:26px}
   .timer button{min-height:40px}
 }
+
+/* ---------- Phase 3B · step 5 · Home ---------- */
+.dash.hxhome{gap:12px;margin:2px 0 22px}
+.hxgreet{display:grid;gap:2px}
+.hxgreet small{color:var(--hx-mu);font:500 var(--hx-fs-cap)/1.3 var(--hx-font)}
+.hxhi{margin:0;font:800 var(--hx-fs-t1)/1.12 var(--hx-font);color:var(--hx-ink);overflow-wrap:anywhere}
+/* notices: every banner is one line */
+.hxnotes{display:grid;gap:8px}
+.hxnotes>*{margin:0!important}
+.hxnotes .syban,.hxnotes .hxline{display:flex;align-items:center;gap:4px;min-height:52px;border-radius:var(--hx-r-ctl);background:var(--hx-s1);border:1px solid var(--hx-line);box-shadow:none}
+.hxnotes .syban .wide,.hxline>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 12px;background:none;border:0;color:var(--hx-ink);text-align:start;min-height:50px;flex-direction:row}
+.hxnotes .syban .wide span,.hxnotes .wkban small{display:none}
+.hxnotes .syban .wide b,.hxline b,.hxnotes .wkban b,.hxnotes .phban b{font:600 14px/1.25 var(--hx-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hxline>button:first-child>span:not(.gsn){display:flex;gap:6px;min-width:0;align-items:baseline}
+.hxline b{flex:none}
+.hxline small{color:var(--hx-mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hxline .gsn{flex:none;min-width:34px;height:28px;display:grid;place-items:center;border-radius:var(--hx-r-chip);background:var(--hx-s2);color:var(--hx-acc-ink);font:700 12px/1 var(--hx-font-num)}
+.hxnotes .x{flex:none;width:var(--hx-tap);height:var(--hx-tap);min-height:var(--hx-tap);display:grid;place-items:center;background:none;border:0;color:var(--hx-mu)}
+.hxnotes .wkban,.hxnotes .phban{min-height:52px;padding:8px 12px;border-radius:var(--hx-r-ctl);background:var(--hx-s1)!important;border:1px solid var(--hx-line);box-shadow:none!important;color:var(--hx-ink)}
+.hxnotes .phban{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start}
+.hxnotes .phban span{color:var(--hx-mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* today card */
+.hxtoday{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:start}
+.hxtd{display:grid;gap:4px;min-width:0}
+.hxey{color:var(--hx-acc-ink);font:700 var(--hx-fs-cap)/1.3 var(--hx-font)}
+.hxtoday .sst{font:800 var(--hx-fs-t1)/1.1 var(--hx-font);color:var(--hx-ink);overflow-wrap:anywhere;text-transform:none;letter-spacing:0}
+.hxmeta{margin:0;color:var(--hx-mu);font-size:var(--hx-fs-cap);line-height:1.4}
+.hxex{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.hxex li{position:relative;padding-inline-start:16px;font:500 14px/1.35 var(--hx-font);color:var(--hx-ink)}
+.hxex li::before{content:"";position:absolute;inset-inline-start:2px;top:.5em;width:6px;height:6px;border-radius:50%;background:var(--hx-acc)}
+.hxex li.more{color:var(--hx-mu)}
+.hxex li.more::before{background:var(--hx-mu)}
+.hxring{display:grid;justify-items:center;gap:4px;text-align:center}
+.hxrg{display:grid;place-items:center}
+.hxrg>*{grid-area:1/1}
+.hxring .gring{width:96px}
+.hxring .rdn{font:800 30px/1 var(--hx-font-num);letter-spacing:-.02em;color:var(--hx-ink);margin:0;justify-self:center;align-self:center}
+.hxring .rdst{max-width:110px;color:var(--hx-mu);font:600 12px/1.25 var(--hx-font);letter-spacing:0;text-transform:none}
+.hxtoday .rwarn,.hxtoday .slink{grid-column:1/-1}
+.hxtoday .rwarn{margin:4px 0 0;background:color-mix(in srgb,var(--hx-warn) 14%,transparent);color:light-dark(#7A4300,#FFC65C)}
+.hxtoday .slink{padding:0;min-height:var(--hx-tap);color:var(--hx-acc-ink)}
+/* three key numbers */
+.hxnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hxnum{display:grid;align-content:start;gap:4px;padding:12px;border-radius:var(--hx-r-ctl);background:var(--hx-s1);border:1px solid var(--hx-line);min-width:0}
+.hxnum b{font:800 24px/1 var(--hx-font-num);color:var(--hx-ink);text-align:start}
+.hxnum span{color:var(--hx-mu);font:500 12px/1.3 var(--hx-font);overflow-wrap:anywhere}
+/* recovery summary */
+.hxrec{display:grid;gap:8px}
+.hxrh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hxrh b{font:700 var(--hx-fs-head)/1.2 var(--hx-font)}
+.hxrh .slink{padding:0 4px;justify-self:auto}
+.hxbars{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hxbars li{display:grid;grid-template-columns:minmax(64px,.8fr) minmax(60px,1.2fr) auto;align-items:center;gap:10px;font-size:14px}
+.hxbars i{height:8px;border-radius:999px;background:var(--hx-s2);overflow:hidden}
+.hxbars em{display:block;height:100%;border-radius:inherit}
+.hxbars b{font:600 13px/1 var(--hx-font);color:var(--hx-mu);white-space:nowrap}
+.hxrec .rdft{margin:2px 0 0;font-size:14px;line-height:1.45;color:var(--hx-ink)}
+.hxlast{color:var(--hx-mu);font-size:12.5px}
+.hxco .cocta,.hxco .dlcard{margin:0}
+@media(min-width:760px){
+  .dash.hxhome{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"g g" "n n" "t r" "k c" "go go";align-items:start}
+  .hxgreet{grid-area:g}.hxnotes{grid-area:n}.hxtoday{grid-area:t}.hxrec{grid-area:r}.hxnums{grid-area:k}.hxco{grid-area:c}.dash.hxhome .gocta{grid-area:go}
+  .hxring .gring{width:120px}
+}
+@media(max-width:419px){.hxtoday .sst{font-size:26px}.hxhi{font-size:27px}.hxring .gring{width:84px}.hxring .rdn{font-size:26px}}
+.hxnotes .syban .wide{border:0;box-shadow:none;border-radius:inherit;background:none}
+.hxrec .rdft{text-transform:none;letter-spacing:0;font:500 14px/1.45 var(--hx-font)}
