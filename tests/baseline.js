@@ -565,6 +565,109 @@ const TESTS={
       await click(p,'#t-now');await wait(p,400);await toMap(p);await click(p,'#mm-week');await wait(p,400);assert(await p.$('.mapcard .bmface')&&!await p.$('.mapcard .rmus'),`${tag} F week mode`);await click(p,'#mm-rec');await wait(p,300);
       const snap1=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>!/^gym\.(map|mapSide)$/.test(k)).sort()));
       assert(snap0===snap1,`${tag} the map changed stored data`);assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
+  /* Phase 3B step 7 · Stats overview: period switch, estimated-max trend for one of the three most logged lifts, three totals
+     and recent records match the stored workouts; switching keeps focus; tabs scroll inside their row; no data written. */
+  async statsScreen(){const now=Date.now(),DAYMS=864e5,E1=(w,r)=>w>0&&r>0?Math.round(r===1?w:w*(1+r/30)):0,N=t=>parseFloat(String(t).replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace('−','-'));
+    const H=[];let id=0;for(let d=130;d>=1;d--){if(![1,3,5].includes(new Date(now-d*DAYMS).getDay()))continue;const t=now-d*DAYMS;
+      H.push({id:'s'+(id++),name:'x',start:t,end:t+50*6e4,ex:[['לחיצת חזה במוט',60+(130-d)/5,6],['סקוואט',80+(130-d)/4,5],['חתירה במוט',55+(130-d)/9,8],['מתח',0,8]].map(([n,w,r])=>({name:n,note:'',sets:[1,2,3].map(()=>({w:String(Math.round(w*2)/2),r:String(r),done:true}))}))})}
+    H.sort((a,b)=>b.start-a.start);
+    const oracle=days=>{const from=now-days*DAYMS,W=H.filter(w=>w.start>=from),best={},rec=new Set;let v=0;
+      for(const w of H.slice().reverse())for(const e of w.ex)for(const s of e.sets){const rm=E1(+s.w,+s.r);if(w.start>=from)v+=(+s.w)*(+s.r);if(!rm)continue;const b=best[e.name]||0;if(w.start>=from&&b&&rm>b+.01)rec.add(e.name);if(rm>b)best[e.name]=rm}
+      const lastRm=n=>{const w=W.find(w=>w.ex.some(e=>e.name===n));return w?Math.max(...w.ex.find(e=>e.name===n).sets.map(s=>E1(+s.w,+s.r))):0};return{n:W.length,v,rec:rec.size,lastRm}};
+    const read=p=>p.evaluate(()=>{const tot=[...document.querySelectorAll('.sttot .hxnum b')].map(b=>b.textContent);return{tot,per:[...document.querySelectorAll('.stper button')].map(b=>b.getAttribute('aria-pressed')),
+      lifts:[...document.querySelectorAll('.stlifts button')].map(b=>({n:b.dataset.n,on:b.getAttribute('aria-pressed')})),val:document.querySelector('.stv b')?.textContent,chart:document.querySelector('.stch svg')?.getAttribute('aria-label')||'',
+      recs:document.querySelectorAll('.strec li').length,txt:document.querySelector('#stpage').innerText,over:document.scrollingElement.scrollWidth-innerWidth,nav:(n=>n.scrollWidth>n.clientWidth&&getComputedStyle(n).overflowX)(document.querySelector('.stnav')),
+      focus:document.activeElement?.id}});
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      let p=await page({lang,w:360,h:740,data:{'gym.hist':H,'gym.profile':PROFILE,'gym.settings':{plan:{}},'gym.stsub':'sum'}});const snap=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='gym.stsub').sort()));
+      await click(p,'#t-stats');await wait(p,500);let R=await read(p);const O=oracle(84);
+      assert(R.over<=0&&R.nav==='auto',`${tag} page overflows (${R.over}px) or tab row does not scroll (${R.nav})`);
+      assert(JSON.stringify(R.per)==='["false","true","false"]',`${tag} default period is not 12 weeks ${R.per}`);
+      assert(R.lifts.length===3&&R.lifts.filter(x=>x.on==='true').length===1&&R.lifts.every(x=>x.n!=='מתח'),`${tag} lift chips ${JSON.stringify(R.lifts)}`);
+      const cur=R.lifts.find(x=>x.on==='true').n;assert(N(R.val)===O.lastRm(cur),`${tag} estimated max ${R.val} != ${O.lastRm(cur)} for ${cur}`);
+      assert(R.chart&&!/undefined|NaN|\$\{/.test(R.chart),`${tag} chart label "${R.chart}"`);
+      assert(N(R.tot[0])===O.n,`${tag} workouts ${R.tot[0]} != ${O.n}`);assert(Math.abs(N(R.tot[1])-Math.round(O.v/100)/10)<.051,`${tag} lifted ${R.tot[1]} != ${O.v}`);
+      assert(N(R.tot[2])===O.rec&&R.recs===Math.min(5,O.rec)&&O.rec>0,`${tag} records ${R.tot[2]}/${R.recs} != ${O.rec}`);
+      assert(!/undefined|NaN|\$\{|=>/.test(R.txt),`${tag} raw text on Stats`);
+      /* switch period with the keyboard: totals follow, focus stays on the button */
+      await p.focus('#sp-28');await p.keyboard.press('Enter');await wait(p,300);R=await read(p);const O4=oracle(28);
+      assert(R.per[0]==='true'&&R.focus==='sp-28'&&N(R.tot[0])===O4.n&&N(R.tot[2])===O4.rec,`${tag} 4-week period ${JSON.stringify({per:R.per,f:R.focus,tot:R.tot})} vs ${O4.n}/${O4.rec}`);
+      /* another lift */
+      const other=R.lifts.find(x=>x.on!=='true');await click(p,`.stlifts button[data-n="${other.n}"]`);await wait(p,300);R=await read(p);
+      assert(R.lifts.find(x=>x.n===other.n).on==='true'&&N(R.val)===O4.lastRm(other.n),`${tag} lift switch ${R.val} vs ${O4.lastRm(other.n)}`);
+      /* existing overview and strength page still there */
+      assert(await p.evaluate(()=>!!document.querySelector('.kpis')&&!!document.querySelector('.hcal,.heat,.cal, #stpage h3')),`${tag} overview sections missing`);
+      await click(p,'[data-act=stSub][data-v=str]');await wait(p,400);assert(await p.$('#pex'),`${tag} strength page lost its exercise picker`);
+      assert(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='gym.stsub').sort()))===snap,`${tag} Stats wrote data`);
+      assert(!p.errors.length,`${tag} errors ${p.errors}`);await p.ctx.close();
+      /* empty history */
+      p=await page({lang,data:{'gym.settings':{plan:{}},'gym.stsub':'sum'}});await click(p,'#t-stats');await wait(p,400);
+      assert(await p.evaluate(()=>!document.querySelector('.stprog')),`${tag} progress card shown with no history`);await p.ctx.close()}
+  },
+  /* Phase 3B step 7 · Profile: tiles read stored values and open their sections; the settings list uses the existing handlers
+     on the page (no sheet opens), stored kg and other data are unchanged; all settings, reminders, sync status and backup work. */
+  async profileScreen(){const now=Date.now(),BW=[{id:'b1',t:now-36e5,kg:80.4},{id:'b2',t:now-12*864e5,kg:81},{id:'b3',t:now-30*864e5,kg:81.6}];
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      let p=await page({lang,w:360,h:740,data:{...SEED(),'gym.bw':BW}});await click(p,'#t-me');await wait(p,400);
+      const keep=()=>p.evaluate(()=>JSON.stringify(['gym.hist','gym.bw','gym.profile','gym.food','gym.routines'].map(k=>localStorage.getItem(k))));const snap=await keep();
+      const A=await p.evaluate(l=>{const t=[...document.querySelectorAll('.metile')];return{n:t.length,bw:t[0]?.querySelector('b').textContent,ch:t[0]?.querySelector('em').textContent,eat:t[1]?.querySelector('b').textContent,ring:document.querySelector('.kin b')?.textContent,
+        rows:document.querySelectorAll('.meset .mesr').length,over:document.scrollingElement.scrollWidth-innerWidth,sync:document.querySelector('.mesync')?.innerText||'',
+        unnamed:[...document.querySelectorAll('#view button,#view select')].filter(b=>!(b.textContent.trim()||b.getAttribute('aria-label')||(b.id&&document.querySelector(`label[for="${b.id}"]`)))).map(b=>b.outerHTML.slice(0,80)),
+        order:[...document.querySelectorAll('#view .metiles,#view .meset,#view .mesync,#view .goalseg')].map(x=>x.className.split(' ').find(c=>/^(metiles|meset|mesync|goalseg)$/.test(c)))}},lang);
+      assert(A.n===2&&/80[.,]4/.test(A.bw)&&/1[.,]2/.test(A.ch),`${tag} body-weight tile ${JSON.stringify(A)}`);
+      assert(A.eat===A.ring,`${tag} eaten-today tile ${A.eat} != ring ${A.ring}`);
+      assert(A.rows===6&&A.over<=0&&!A.unnamed.length,`${tag} settings rows ${A.rows} / overflow ${A.over} / unnamed ${A.unnamed}`);
+      assert(JSON.stringify(A.order)==='["metiles","meset","mesync","goalseg"]',`${tag} order ${A.order}`);
+      assert(/\S/.test(A.sync)&&await p.$('.mesync [data-act=bkFile]'),`${tag} sync/backup status ${A.sync}`);
+      /* units on the page: no sheet, stored kg unchanged, shown in lb */
+      await click(p,'#mu-lb');await wait(p,300);
+      const U=await p.evaluate(()=>({open:document.querySelector('#m')?.classList.contains('on')||!!document.querySelector('#m.open'),unit:JSON.parse(localStorage.getItem('gym.settings')).unit,f:document.activeElement?.id,bw:document.querySelector('.metile b').textContent}));
+      assert(!U.open&&U.unit==='lb'&&U.f==='mu-lb'&&/177/.test(U.bw),`${tag} unit switch ${JSON.stringify(U)}`);
+      await click(p,'#mu-kg');await wait(p,300);
+      /* theme and rest */
+      await click(p,'#mt-light');await wait(p,300);assert(await p.evaluate(()=>JSON.parse(localStorage.getItem('gym.theme'))==='light'&&document.documentElement.dataset.theme==='light'),`${tag} theme`);await click(p,'#mt-dark');await wait(p,200);
+      await p.selectOption('#mRest','120');await wait(p,200);assert(await p.evaluate(()=>JSON.parse(localStorage.getItem('gym.settings')).rest)===120,`${tag} default rest`);
+      /* language switch from the page keeps the page, then back */
+      const other=lang==='en'?'ru':'en';await click(p,`#ml-${other}`);await wait(p,400);
+      assert(await p.evaluate(o=>JSON.parse(localStorage.getItem('gym.lang'))===o&&!!document.querySelector('.meset'),other),`${tag} language switch`);await click(p,`#ml-${lang}`);await wait(p,400);
+      assert(await keep()===snap,`${tag} Profile settings changed stored data`);
+      /* rows that open sheets */
+      await click(p,'.meset [data-go=settings]');await wait(p,500);assert(await p.$('#mp #sRest'),`${tag} All settings did not open`);
+      await click(p,'#mp [data-act=setUnit][data-u=lb]');await wait(p,300);assert(await p.$('#mp #sRest'),`${tag} unit inside settings closed the sheet`);await click(p,'#mp [data-act=setUnit][data-u=kg]');await wait(p,300);
+      await click(p,'#mp [data-act=close]');await wait(p,400);
+      await click(p,'.meset [data-act=reminders]');await wait(p,500);assert(await p.evaluate(()=>!!document.querySelector('#mp')?.innerText.trim()),`${tag} reminders did not open`);await click(p,'#mp [data-act=close]');await wait(p,400);
+      /* tiles open their sections */
+      await click(p,'.metile[data-go=nutri]');await wait(p,900);assert(await p.evaluate(()=>{const r=document.querySelector('.goalseg').getBoundingClientRect();return r.top>=0&&r.top<innerHeight}),`${tag} nutrition tile did not scroll to nutrition`);
+      const [dl]=await Promise.all([p.waitForEvent('download',{timeout:5000}),click(p,'.mesync [data-act=bkFile]')]);
+      const bk=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));assert(Array.isArray(bk.hist||bk.h||bk.workouts||Object.values(bk).find(Array.isArray)),`${tag} backup file`);
+      await click(p,'.metile[data-go=bw]');await wait(p,900);assert(await p.evaluate(()=>document.querySelector('#t-stats')?.getAttribute('aria-selected')==='true'||document.querySelector('#t-stats.on')||!!document.querySelector('#bwh')),`${tag} body-weight tile`);
+      assert(!p.errors.length,`${tag} errors ${p.errors}`);await p.ctx.close();
+      /* no profile yet: setup prompt stays, nutrition tile asks for setup */
+      p=await page({lang,data:{'gym.settings':{plan:{}}}});await click(p,'#t-me');await wait(p,400);
+      assert(await p.evaluate(()=>!!document.querySelector('.pfsetup')&&document.querySelectorAll('.metile').length===2&&!!document.querySelector('.metile[data-act=profEdit]')),`${tag} no-profile state`);await p.ctx.close()}
+  },
+  /* Phase 3B step 7 · Coach sheet: today's call is the coaching output unchanged, facts are read from data, every control
+     does something that existed before, no purple/blue surfaces, questions open their answers. */
+  async coachSheet(){const now=Date.now();
+    const openCo=async p=>{await click(p,'#hmenu');await wait(p,400);await click(p,'#nav [data-go=coach]');await wait(p,700)};
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      const today={...SEED()};today['gym.hist']=[{id:'t1',name:'x',start:now-36e5,end:now-30e5,ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'60',r:'8',done:true}]}]},...today['gym.hist']];
+      let p=await page({lang,w:360,h:740,data:today});await openCo(p);
+      const A=await p.evaluate(l=>{const s=document.querySelector('#mp .cosh'),b=s.querySelector('.cobrief'),bg=getComputedStyle(b).backgroundColor+getComputedStyle(b).backgroundImage;
+        return{h:b.querySelector('h3').textContent,p:b.querySelector('p').innerHTML,why:[...b.querySelectorAll('.cowhy li')].map(x=>x.textContent),call:b.querySelector('.cocall').textContent,
+          dead:[...s.querySelectorAll('button')].filter(x=>!x.dataset.act).map(x=>x.outerHTML.slice(0,80)),txt:s.innerText,purple:/124,\s*108,\s*255|91,\s*75,\s*255|139,\s*123,\s*255/.test(bg),
+          faq:s.querySelectorAll('.cofaq details').length,q:TX[l].coQ.length,done:TX[l].coB_done,r0:TX[l].coR_last(0),over:document.querySelector('#mp').scrollWidth-document.querySelector('#mp').clientWidth}},lang);
+      assert(A.h===A.done.h&&A.p===A.done.p,`${tag} today's call is not the coaching output ${A.h}`);
+      assert(A.why.length===3&&A.why[2]===A.r0&&/\d+%/.test(A.why[0]),`${tag} facts ${A.why}`);
+      assert(!A.dead.length,`${tag} buttons without an action ${A.dead}`);assert(!A.purple,`${tag} purple surface`);
+      assert(!/undefined|NaN|\$\{|=>/.test(A.txt),`${tag} raw text in coach`);assert(A.faq===A.q&&A.over<=0,`${tag} questions ${A.faq}/${A.q} overflow ${A.over}`);
+      await click(p,'#mp .cofaq summary');await wait(p,200);assert(await p.evaluate(()=>document.querySelector('#mp .cofaq details').open),`${tag} question did not open`);
+      await click(p,'#mp .coact [data-act]');await wait(p,600);assert(!p.errors.length,`${tag} errors ${p.errors}`);await p.ctx.close();
+      /* new user: the call for no history, no facts list */
+      p=await page({lang,data:{'gym.settings':{plan:{}}}});await openCo(p);
+      const B=await p.evaluate(l=>({h:document.querySelector('#mp .cobrief h3')?.textContent,why:document.querySelectorAll('#mp .cowhy li').length,exp:TX[l].coB_new.h}),lang);
+      assert(B.h===B.exp&&B.why===0,`${tag} new-user call ${JSON.stringify(B)}`);await p.ctx.close()}
+  },
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);
