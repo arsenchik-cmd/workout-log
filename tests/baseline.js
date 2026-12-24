@@ -54,6 +54,10 @@ const backupFile=async(p,sel)=>{const [dl]=await Promise.all([p.waitForEvent('do
 const restore=async(p,o)=>{await click(p,'#hset');await wait(p,600);await p.fill('#bk',JSON.stringify(o));await click(p,'[data-act=importB]');await wait(p,800);await p.keyboard.press('Escape');await wait(p,300)};
 const ids=H=>H.map(w=>w.id),dupes=H=>ids(H).length-new Set(ids(H)).size;
 const store=(p,k)=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),k);
+const bkImp=async(p,text,viaEval)=>{if(!(await p.$('#m.on #bk'))){await click(p,'#hset');await wait(p,600)}
+  await p.evaluate(t=>{const b=document.querySelector('#bk');b.value=t},text);await click(p,'[data-act=importB]');await wait(p,700)};
+const bkMsg=p=>p.evaluate(()=>document.querySelector('#bkmsg')?.textContent||'');
+const snap=p=>p.evaluate(()=>JSON.stringify(Object.keys(localStorage).filter(k=>!/^gym\.(lastBk|map|mapSide|stsub)$/.test(k)).sort().map(k=>[k,localStorage.getItem(k)])));
 const swReady=async p=>{await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await p.waitForTimeout(1200);
   assert(await p.evaluate(()=>!!navigator.serviceWorker.controller),'service worker does not control the page')};
 const CUR=(n=3,done=0)=>({id:'cur1',name:'Today',start:Date.now()-18e5,ex:[{name:'לחיצת חזה במוט',note:'',sets:Array.from({length:n},(_,i)=>({w:'80',r:'5',done:i<done}))}]});
@@ -743,6 +747,101 @@ const TESTS={
         assert(!A.bad.length,`${lang}: ${n}: ${A.bad.slice(0,4).join(' | ')}`)}
       assert(!p.errors.length,`${lang}: errors ${p.errors}`);await p.ctx.close()}
   },
+  /* Phase 4A · backup and restore integrity (fictional data). Helpers: a workout with n completed sets; import text through
+     the settings sheet; a snapshot of every stored key. */
+  async bkPartialFull(){const now=Date.now(),t=now-3*864e5,M=6e4;
+    const sets=(n,w=60)=>Array.from({length:n},(_,i)=>({w:String(w+i*2.5),r:'8',done:true}));
+    const full={id:'wFULL1',name:'Push',start:t,end:t+50*M,ex:[{name:'לחיצת חזה במוט',note:'',sets:sets(4)},{name:'סקוואט',note:'',sets:sets(3,80)}]};
+    const part={id:'wFULL1',name:'Push',start:t,end:t+20*M,ex:[{name:'לחיצת חזה במוט',note:'',sets:sets(2)}]};
+    const other={id:'wOTHER',name:'Legs',start:t-2*864e5,end:t-2*864e5+40*M,ex:[{name:'סקוואט',note:'',sets:sets(3,90)}]};
+    const bk=h=>JSON.stringify({app:'gym-log',v:2,made:now,hist:h,routines:[],bw:[]});
+    const cnt=w=>w.ex.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0);
+    /* A. this device has the partial copy; the full backup brings back the completed sets, no duplicate */
+    let p=await page({data:{'gym.hist':[part,other],'gym.settings':{plan:{}}}});await bkImp(p,bk([full,other]));
+    let H=await store(p,'gym.hist');assert(H.length===2&&cnt(H.find(w=>w.id==='wFULL1'))===7,`A partial then full: ${H.length} workouts, ${cnt(H.find(w=>w.id==='wFULL1'))} sets (want 2, 7)`);
+    assert((await bkMsg(p)).includes(await p.evaluate(()=>TX.he.bkRes({upd:1}))),`A message "${await bkMsg(p)}"`);await p.ctx.close();
+    /* B. this device has the full copy; a partial backup never replaces it */
+    p=await page({data:{'gym.hist':[full],'gym.settings':{plan:{}}}});const s0=await snap(p);await bkImp(p,bk([part]));
+    H=await store(p,'gym.hist');assert(H.length===1&&cnt(H[0])===7,`B full then partial: ${H.length} workouts, ${cnt(H[0])} sets`);assert(await snap(p)===s0,'B data changed');await p.ctx.close();
+    /* C. a backup holding both copies of one workout keeps the fuller one */
+    p=await page({data:{'gym.settings':{plan:{}}}});await bkImp(p,bk([part,full,other]));H=await store(p,'gym.hist');
+    assert(H.length===2&&cnt(H.find(w=>w.id==='wFULL1'))===7,`C both copies in one file: ${H.length} workouts`);
+    /* C2. the partial copy's note was typed further before finishing: the full copy still wins, with its note */
+    await p.ctx.close();p=await page({data:{'gym.hist':[{...part,ex:[{...part.ex[0],note:'Good'}]}],'gym.settings':{plan:{}}}});
+    await bkImp(p,bk([{...full,ex:[{...full.ex[0],note:'Good session'},full.ex[1]]}]));H=await store(p,'gym.hist');
+    assert(cnt(H[0])===7&&H[0].ex[0].note==='Good session',`C2 note typed further: ${cnt(H[0])} sets, note "${H[0].ex[0].note}"`);
+    /* D. a partial set done out of order (set 1 open, set 2 done) is still covered by the full copy */
+    await p.ctx.close();const part2={...part,ex:[{name:'לחיצת חזה במוט',note:'',sets:[sets(4)[1]]}]};
+    p=await page({data:{'gym.hist':[part2],'gym.settings':{plan:{}}}});await bkImp(p,bk([full]));H=await store(p,'gym.hist');
+    assert(H.length===1&&cnt(H[0])===7,`D out-of-order partial: ${cnt(H[0])} sets`);assert(!p.errors.length,p.errors.join('|'));await p.ctx.close()},
+  async bkRepeatImport(){const now=Date.now();const W=(id,d,w)=>({id,name:'x',start:now-d*864e5,end:now-d*864e5+36e5,ex:[{name:'חתירה במוט',note:'',sets:[{w:String(w),r:'8',done:true}]}]});
+    const text=JSON.stringify({app:'gym-log',v:2,made:now,hist:[W('r1',9,50),W('r2',6,52),W('r3',3,55)],routines:[{id:'rt1',name:'A',created:now-9e8,ex:['חתירה במוט']}],bw:[{id:'b1',t:now-864e5,kg:70.5}],meas:[{id:'m1',t:now-864e5,v:{waist:80}}],cardio:[],stretch:[]});
+    for(const lang of['he','en','ru']){const p=await page({lang,data:{'gym.hist':[W('mine',1,60)],'gym.settings':{plan:{}}}});
+      await bkImp(p,text);const s1=await snap(p);const H=await store(p,'gym.hist');assert(H.length===4,`${lang}: first import ${H.length} workouts`);
+      await bkImp(p,text);assert(await snap(p)===s1,`${lang}: second import changed stored data`);
+      const m=await bkMsg(p),exp=await p.evaluate(l=>TX[l].bkRes({same:3}),lang);assert(m===exp,`${lang}: repeat message "${m}" want "${exp}"`);
+      await bkImp(p,text);assert(await snap(p)===s1,`${lang}: third import changed stored data`);assert(!p.errors.length,p.errors.join('|'));await p.ctx.close()}},
+  async bkInvalidFiles(){const now=Date.now(),w={id:'ok1',name:'x',start:now-864e5,end:now-864e5+36e5,ex:[{name:'סקוואט',note:'',sets:[{w:'80',r:'5',done:true}]}]};
+    const good={app:'gym-log',v:2,made:now,hist:[w],routines:[],bw:[],settings:{rest:180}};
+    const cases=[['empty',''],['not JSON','{"app":"gym-log","hist":[{"id":"x"'],['truncated',JSON.stringify(good).slice(0,-20)],['other app',JSON.stringify({...good,app:'other'})],
+      ['array',JSON.stringify([good])],['hist not a list',JSON.stringify({...good,hist:{a:w}})],['bw not a list',JSON.stringify({...good,bw:'x'})],['settings a string',JSON.stringify({...good,settings:'x'})],
+      ['damaged workout (no id)',JSON.stringify({...good,hist:[w,{...w,id:undefined}]})],['damaged workout (bad start)',JSON.stringify({...good,hist:[w,{...w,id:'z',start:'soon'}]})],
+      ['damaged exercise list',JSON.stringify({...good,hist:[w,{...w,id:'z',ex:'x'}]})],['newer format',JSON.stringify({...good,v:3})],['null',JSON.stringify(null)]];
+    for(const lang of['he','en']){const p=await page({lang});const s0=await snap(p);
+      for(const[name,text]of cases){await bkImp(p,text);const m=await bkMsg(p);
+        assert(await snap(p)===s0,`${lang}: "${name}" changed stored data`);
+        const exp=await p.evaluate(([l,n])=>n==='newer format'?TX[l].bkNewer:/damaged/.test(n)?TX[l].bkDmg(1):TX[l].badBackup,[lang,name]);assert(m===exp,`${lang}: "${name}" message "${m}" want "${exp}"`)}
+      assert(!p.errors.length,p.errors.join('|'));await p.ctx.close()}},
+  async bkConflicts(){const now=Date.now(),t=now-2*864e5;const mk=(id,w,note='',st=t)=>({id,name:'Pull',start:st,end:st+36e5,ex:[{name:'חתירה במוט',note,sets:[{w:String(w),r:'8',done:true},{w:String(w),r:'8',done:true}]}]});
+    const bk=h=>JSON.stringify({app:'gym-log',v:2,made:now,hist:h});
+    /* edited differently on two devices (weights changed): this device's copy is kept, nothing duplicated, reported */
+    for(const lang of['he','en','ru']){let p=await page({lang,data:{'gym.hist':[mk('c1',60)],'gym.settings':{plan:{}}}});const s0=await snap(p);await bkImp(p,bk([mk('c1',62.5)]));
+      assert(await snap(p)===s0,`${lang}: conflicting copy changed data`);const m=await bkMsg(p),exp=await p.evaluate(l=>TX[l].bkRes({conf:1}),lang);assert(m===exp,`${lang}: conflict message "${m}" want "${exp}"`);await p.ctx.close();
+      /* the same workout saved under another id (same start, same sets): not added again */
+      p=await page({lang,data:{'gym.hist':[mk('c1',60)],'gym.settings':{plan:{}}}});const s1=await snap(p);await bkImp(p,bk([mk('c9',60)]));assert(await snap(p)===s1,`${lang}: same workout under a new id was added`);
+      /* another id with the same start but different sets: ambiguous, not added */
+      await bkImp(p,bk([mk('c8',70)]));assert(await snap(p)===s1,`${lang}: ambiguous same-start workout was added`);
+      /* same sets, a different note: this device's note is kept (no silent overwrite) */
+      await p.ctx.close();p=await page({lang,data:{'gym.hist':[mk('c1',60,'mine')],'gym.settings':{plan:{}}}});const s2=await snap(p);
+      await bkImp(p,bk([mk('c1',60,'other note')]));assert(await snap(p)===s2,`${lang}: note overwritten`);
+      /* same sets, the backup's note continues this device's note (typed further during the workout): taken */
+      await bkImp(p,bk([mk('c1',60,'mine, felt strong')]));assert((await store(p,'gym.hist'))[0].ex[0].note==='mine, felt strong',`${lang}: extended note not taken`);
+      await p.ctx.close();p=await page({lang,data:{'gym.hist':[mk('c1',60)],'gym.settings':{plan:{}}}});
+      /* a genuinely new workout in the same file is still added */
+      await bkImp(p,bk([mk('c1',62.5),mk('n1',50,'',t-864e5)]));const H=await store(p,'gym.hist');assert(H.length===2&&H.find(w=>w.id==='c1').ex[0].sets[0].w==='60',`${lang}: mixed file ${H.map(w=>w.id)}`);
+      assert(!p.errors.length,p.errors.join('|'));await p.ctx.close()}},
+  async bkOversize(){const now=Date.now(),w=i=>({id:'o'+i,name:'x',start:now-(i+1)*6e4,end:now-i*6e4,ex:[{name:'סקוואט',note:'',sets:[{w:'80',r:'5',done:true}]}]});
+    const p=await page({lang:'en'});const s0=await snap(p);
+    /* pasted text over 10 MB */
+    await p.evaluate(()=>{document.querySelector('#hset').click()});await wait(p,600);
+    await p.evaluate(()=>{const big=JSON.stringify({app:'gym-log',v:2,hist:[],pad:'x'.repeat(10.2e6)});document.querySelector('#bk').value=big});await click(p,'[data-act=importB]');await wait(p,800);
+    assert(await bkMsg(p)===await p.evaluate(()=>TX.en.bkBig),`pasted >10 MB: "${await bkMsg(p)}"`);assert(await snap(p)===s0,'pasted >10 MB changed data');
+    /* too many workouts in an otherwise valid file */
+    const many=JSON.stringify({app:'gym-log',v:2,hist:Array.from({length:20001},(_,i)=>w(i))});await bkImp(p,many,true);
+    assert(await bkMsg(p)===await p.evaluate(()=>TX.en.bkBig),`20001 workouts: "${await bkMsg(p)}"`);assert(await snap(p)===s0,'too many workouts changed data');
+    /* a file over 10 MB chosen with "Open file" is refused before it is read */
+    const fs=require('fs'),os=require('os'),f=path.join(os.tmpdir(),'hx-big-backup.json');fs.writeFileSync(f,JSON.stringify({app:'gym-log',v:2,hist:[],pad:'x'.repeat(10.5e6)}));
+    await p.setInputFiles('#bkf',f);await wait(p,1200);fs.unlinkSync(f);
+    assert(await bkMsg(p)===await p.evaluate(()=>TX.en.bkBig),`file >10 MB: "${await bkMsg(p)}"`);assert(await snap(p)===s0,'file >10 MB changed data');
+    /* a normal file through "Open file" still imports */
+    const g=path.join(os.tmpdir(),'hx-ok-backup.json');fs.writeFileSync(g,JSON.stringify({app:'gym-log',v:2,hist:[w(1)]}));await p.setInputFiles('#bkf',g);await wait(p,1200);fs.unlinkSync(g);
+    assert((await store(p,'gym.hist')).some(x=>x.id==='o1'),'normal file not imported');assert(!p.errors.length,p.errors.join('|'));await p.ctx.close()},
+  async bkSafeRestore(){const now=Date.now(),t=now-30*6e4;
+    /* the open workout's recovery copy (Phase 2.1) restores once; the open workout itself is untouched; a repeat is a no-op */
+    const cur={id:'live1',name:'Push',start:t,ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'60',r:'8',done:true},{w:'60',r:'',done:false}]}]};
+    let p=await page({data:{...SEED(),'gym.cur':cur}});const h0=(await store(p,'gym.hist')).length;
+    const rec=JSON.stringify({app:'gym-log',v:2,hist:[{id:'live1',name:'Push',start:t,end:now,ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'60',r:'8',done:true}]}]}]});
+    await bkImp(p,rec);const s1=await snap(p);await bkImp(p,rec);const H=await store(p,'gym.hist'),C=await store(p,'gym.cur');
+    assert(H.length===h0+1&&C&&C.id==='live1'&&C.ex[0].sets.length===2,`open workout: hist ${H.length}/${h0+1}, cur ${C&&C.id} ${C&&C.ex[0].sets.length}`);assert(await snap(p)===s1,'second restore changed data');await p.ctx.close();
+    /* an older program in a backup does not replace this device's newer program */
+    const pr=(cr,lvl)=>({created:cr,split:'fb',lvl,goal:1,days:[{dow:1,t:'full',A:[{n:'סקוואט',k:'qd',c:1,s:3,r:'8-10',rest:120}],B:[{n:'סקוואט',k:'qd',c:1,s:3,r:'8-10',rest:120}]}]});
+    p=await page({data:{...SEED(),'gym.program':pr(now-864e5,2)}});const k='gym.program';
+    const before=await p.evaluate(k=>localStorage.getItem(k),k);await bkImp(p,JSON.stringify({app:'gym-log',v:2,hist:[],program:pr(now-30*864e5,0)}));
+    assert(await p.evaluate(k=>localStorage.getItem(k),k)===before,'older program replaced the newer one');
+    await bkImp(p,JSON.stringify({app:'gym-log',v:2,hist:[],program:pr(now-36e5,0)}));assert(JSON.parse(await p.evaluate(k=>localStorage.getItem(k),k)).lvl===0,'newer program not restored');await p.ctx.close();
+    /* a v1 backup (first release: hist and routines only) still restores */
+    p=await page({data:{'gym.settings':{plan:{}}}});await bkImp(p,JSON.stringify({app:'gym-log',v:1,hist:[{id:'v1a',name:'Old',start:now-9e8,end:now-9e8+36e5,ex:[{name:'סקוואט',note:'',sets:[{w:'70',r:'5',done:true}]}]}],routines:[{id:'v1r',name:'R',created:now-9e8,ex:['סקוואט']}]}));
+    assert((await store(p,'gym.hist')).length===1&&(await store(p,'gym.routines')).length===1,'v1 backup not restored');assert(!p.errors.length,p.errors.join('|'));await p.ctx.close()},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);

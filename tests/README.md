@@ -68,6 +68,12 @@ node tests/dock.js                     # Home action dock
 | qaCoachSets (P3B step 8) | Coach weekly sets equal Stats' 7-day sets in a first week (6, not 3) and keep the 14-day average with longer history; period named |
 | qaSearchResults (P3B step 8) | Exercise search in he/en/ru: no empty or doubled separators; chest machines not tagged "pull" or listed for row/חתירה/тяга |
 | a11yScreens (P3B step 8) | Every main screen and sheet at 360 px in he/en/ru: named controls, labelled fields, no duplicate ids, no target under 24 px, lang/dir |
+| bkPartialFull (P4A) | A full backup completes a partial copy of the same workout (no duplicate); a partial backup never replaces a full copy; both copies in one file; notes typed further |
+| bkRepeatImport (P4A) | he/en/ru: importing the same file three times changes nothing after the first; correct message |
+| bkInvalidFiles (P4A) | 13 empty, broken, damaged, wrong-type or newer-format files: no stored key changes, correct message |
+| bkConflicts (P4A) | he/en/ru: differently edited copies, same workout under a new id, same start with other sets, different notes: kept as on this device, never duplicated; new workouts in the same file still added |
+| bkOversize (P4A) | Pasted text over 10 MB, 20,001 workouts, a file over 10 MB from Open file: refused, nothing changed; a normal file still imports |
+| bkSafeRestore (P4A) | Open workout's recovery copy restores once without touching the open workout; an older program does not replace a newer one; v1 backup restores |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |
