@@ -158,6 +158,8 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before step 6b (Recovery map) | `checkpoint/phase3b-step6a` (= gym-v85, `28d94ce`) |
+| Before step 6 (Exercises and Recovery) | `checkpoint/phase3b-step6-start` (= gym-v84, `07cdab3`) |
 | Before QA-5 follow-up | `checkpoint/phase3b-qa5b-start` (= gym-v83, `ba7621b`) |
 | Before QA-4/QA-5 fixes | `checkpoint/phase3b-qa45-start` (= gym-v82, `74834d5`) |
 | Before step 5b (Program) | `checkpoint/phase3b-step5a` (= gym-v81, `786260d`) |
@@ -577,3 +579,102 @@ QA reviewed gym-v83. QA-4 is approved. The 50% exercise rule from section 13 cou
 - **Limitations:**
   - a session where planned exercises were swapped for alternatives, or sets were left unticked, shows "Workout logged", not done;
   - extra sets or extra exercises do not stop it from counting as done.
+
+## 15. Step 6: Exercises and Recovery map (gym-v85 Exercises, gym-v86 Recovery map)
+
+Step 6 of the approved order (PHASE3A_DESIGN.md section 5), done in two commits:
+- `28d94ce`: Exercises (gym-v85), checkpoint `checkpoint/phase3b-step6a`;
+- `c2c1c98`: Recovery map (gym-v86), checkpoint `checkpoint/phase3b-step6b`.
+
+The start point is `checkpoint/phase3b-step6-start` = `07cdab3` (gym-v84).
+
+### 15.1 Exercises (design: one search field, one scrolling chip row, equipment in a sheet, list on the first screen)
+**Layout:**
+- search field;
+- the "describe it" words in one scrolling row;
+- muscle groups as one chip row with counts (it replaces the figure tiles);
+- a compact group header: name, count, recovery word and % (only with workout history), Start group and Filters on one row. The "with the 5 recommended exercises" note is now the button's screen-reader description;
+- level and equipment filters in a sheet, with active filters shown as removable chips and "Clear filters";
+- rows: figure, name, "Recommended" tag, level, equipment, main muscles, and Add. The tip moved into details.
+
+**Details sheet (new).** Opened by tapping an exercise in the list or in search results:
+- main and helper muscles, level, equipment, rest;
+- how-to (the full tip);
+- the lifter's history: workouts, last time, best estimated 1-rep max, and "Progress in Stats", which opens the existing Stats progress for that exercise;
+- current recovery of its main muscles, with the estimate note;
+- Add (shows "In workout" once added) and Demo.
+
+**Unchanged:**
+- the exercise database, groups, exercise-to-muscle links;
+- search (including describe-words and autocomplete), 3D/video demos, the add flow, Start group;
+- the weekly plan section;
+- stored data. Filters are view state only and are not saved.
+
+**Equipment.** It comes from the existing `EQ()` classification (barbell, dumbbells, machine or cable, bodyweight). Machine and cable are one category because `EQ()` does not separate them.
+
+### 15.2 Recovery map (design: same body map in red/amber, counts, front/back, tap for % and ready time)
+**Unchanged:** the body paths, figure rendering, tap, front/back flip (`gym.mapSide`), This week mode and `recovery()`.
+
+**Colour scale** (approved in Phase 3B: green, amber, red, grey for no data, always with a word). The colour now follows the state instead of blending between colours:
+- below 50% fatigued, red (`--hi`, the same red as active muscles);
+- 50–89% recovering, amber (`--warn`);
+- 90% and above ready, green (`--ok`; muted on the figure so the body is not a lime block);
+- no data, grey.
+
+`recCol()` is also used by the Home recovery bars and the library chip, so those follow the same three states.
+
+**Counts and note.** Counts per state appear above the figure. The estimate note there now says "An estimate … Not a medical measurement: listen to your body too" (all three languages). The same note appears in exercise details.
+
+**Selecting a muscle:**
+- tapping a muscle shows its name, state word, %, ready time, and a link to that muscle group's exercises in the library;
+- the muscle list is buttons, so it works with a keyboard and screen readers. It shows the up to 4 least recovered muscles, and "All muscles (14)" expands it to all 14. Each row has name, state word, %, bar and ready time;
+- choosing a muscle from the list highlights it on the figure, marks the row, and flips to the back when the muscle is only on the back.
+
+**Most rested today:** three rows (figure, group, state word and %) instead of three cards. In Russian the word "Восстанавливаются" did not fit a third of the width.
+
+**Empty history:** no numbers, the legend with the no-data state, and "The recovery map fills in after your first workout".
+
+### 15.3 Files
+| File | Change |
+|---|---|
+| `js/app.js` | `viewLib()` new markup; `openLibFilt()`, `openExInfo()`, `libFiltOk()`, `eqF`; actions `eqF`, `libClr`, `libFilt`, `exInfo`, `xdProg`; `addLib` refreshes open details; search result rows open details; `recSt()`, `recWord()`, `recFill()`, `musGrp()`, `recCol()` by state; `mapCard()` recovery branch; `musShow()`; actions `musTap`, `musPick`, `rmAll` |
+| `js/i18n.js`, `js/i18n-ru.js` | New `lb*`, `eqN`, `xd*`, `rm*` keys; `recP` wording (estimate, not medical) |
+| `css/app.css` | "Phase 3B · step 6 · Exercises" and "· Recovery map" blocks |
+| `sw.js` | gym-v85, then gym-v86 |
+| `tests/baseline.js` | New `libraryScreen`, `recoveryMap` |
+
+### 15.4 Tests
+- `libraryScreen` (he/en/ru × 360/390):
+  - search plus one row of group chips (right to left in Hebrew), and an exercise on the first screen;
+  - the group chip has a state word and %;
+  - barbell + intermediate filters: every row matches, the sheet count matches the list, the badge and chips appear, and Clear restores the full list;
+  - details are complete: muscles, how-to, 3 history figures, recovery, estimate note, demo, no raw code;
+  - "Progress in Stats" opens that exercise;
+  - Add from a row; details then show it as in the workout;
+  - Demo opens from details, and search results open details;
+  - nothing stored changes except the workout;
+  - a new user sees no recovery chip, and details say "not logged yet".
+- `recoveryMap` (he/en/ru):
+  - empty history: no numbers or colours, 4-item legend, note;
+  - fatigued, recovering and ready muscles in one history: each of 14 rows has the word and colour of its %, the counts equal the list, and the figure uses all three colours;
+  - keyboard selection updates the panel and highlights the figure;
+  - a back-only muscle flips the figure;
+  - figure tap still works, and the exercises link opens that group;
+  - This week mode still works;
+  - stored data is unchanged.
+
+**Results (gym-v86):**
+| Check | Result |
+|---|---|
+| `tests/baseline.js` | **39/39 PASS** (37 existing + 2 new) |
+| `tests/check-sw-version.js` | OK |
+| `tests/dock.js` | 16/16 |
+| `tests/components.js` | 18 pages, 0 problems |
+| `tests/layout.js --strict-start` | 126 shots, 0 problems |
+| Pixel comparison with gym-v84 (same matrix) | 186 identical. Differences: Exercises (36 of 36), Home end (18 of 18, the map) and Home first screen (12 of 18, the recovery bars' state colours). Workout, Program, Profile and Stats are identical. |
+
+### 15.5 Known issues
+- The recovery map is on Home, so Home screenshots change below the fold (map, list, rested rows), and the Home recovery bars use the state colours.
+- Equipment has four classes because the data has no finer split. Machine and cable are one class.
+- A muscle that appears only on the back is selected by flipping the figure. Combined regions (for example abs and obliques) highlight together.
+- Desktop Chromium only; the real-device checks in section 7 still apply.
