@@ -52,6 +52,8 @@ node tests/dock.js                     # Home action dock
 | oldBackup (P2) | A backup made by gym-v73 restores fully |
 | readinessConsistent (P3B) | QA case (one 50 kg × 10 bench set): Home readiness status and tip never claim full recovery while a muscle is below 90%; number equals the muscle average; full and low cases unchanged (he/en/ru) |
 | workoutCard (P3B) | Active workout card in he/en/ru: shows the next set, steppers (2.5 kg / 5 lb, reps ≥ 0) and typing write the same set as the table, 0 reps refused, Done set saves and starts the rest, rest-timer bar fits, earlier sets editable, reload keeps position, Finish from the dock; supersets round-robin; desktop card button; gym mode opens |
+| qaEditSync (P3B QA-2) | Editing a done set from its chip, key by key, in he/en/ru: focus and caret kept, chip, header volume/sets and PR badge update at once, same after refresh |
+| qaRestTimerClear (P3B QA-3) | After Done set, the rest timer does not cover the card's steppers or the Done set dock, and the steppers are not under the header: he/en/ru at 320×568, 360×640, 360×740, 390×664, 390×844 |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |

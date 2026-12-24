@@ -158,6 +158,7 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before QA-2/QA-3 fixes | `checkpoint/phase3b-qa23-start` (= gym-v79, `df9a5d2`) |
 | Before step 4 (active workout) | `checkpoint/phase3b-step4-start` (= gym-v78, `36a1f90`) |
 | Before step 3 | `checkpoint/phase3b-step2` |
 | Before step 2 | `checkpoint/phase3b-step1` |
@@ -327,3 +328,64 @@ It also covers, separately:
 - The repeat-last-workout branch never checks recovery.
 
 So right after the QA bench session, Home suggests "Repeat last workout: Push" while chest is 58% and the readiness card says "Partial recovery · Good for a normal session, pick fresh muscles". Changing which session Home suggests is a recommendation-logic change, so it is left for review during the Home redesign.
+
+## 11. QA corrections 2 and 3 (gym-v80)
+
+Independent QA of gym-v79 (`dd69ed3`) passed the main flow but found two problems. Both are fixed here with small, isolated changes. Workout logic and the saved data are unchanged: 216 of 216 layout screenshots are pixel-identical to gym-v79, because both fixes only act while editing or right after Done set.
+
+### QA-2: stale chip and volume after editing a completed set
+**Cause.** Typing in a set field saved the value but never redrew the screen, to keep focus and the caret. The chip for that set, the header's Sets and Volume, and the PR badge are only built during a full render, so they showed old values until a refresh.
+
+**Fix.** A new `wkLive(i,j)` runs on every keystroke from the existing `set` input handler. It updates only the text of four places:
+- that set's chip;
+- `#wsets` and `#wvol` (the header tiles now have these ids);
+- the PR badge in that row.
+
+There is no re-render, so the field being typed in keeps focus and the caret.
+
+**Test `qaEditSync`** (he/en/ru). The scenario: a done set of 52.5 × 9 (473 kg) is opened from its chip and the weight is retyped key by key. It checks:
+- focus stays on the field after every key;
+- the chip shows 55 × 9 and Volume shows 495;
+- a digit inserted in the middle of the number lands where the caret is;
+- the PR badge appears above the best set and goes again when the value is corrected;
+- editing reps in the table updates the chip and Volume (550);
+- the same values are shown after a refresh.
+
+### QA-3: rest timer covering the workout controls on short phones
+**Cause.** The rest timer bar is fixed above the Done set dock. On short screens it covered the card's weight and reps steppers right after Done set (for example Hebrew at 360 × 640, and English and Russian).
+
+**Fix:**
+- **Lower timer bar.** On phones up to 760 px tall the bar is shorter: 52 px instead of 64, and a 26 px clock.
+- **New `cwReveal()`.** It runs right after Done set while the card is shown. If the timer, the dock or the sticky header hides the steppers, the page scrolls just enough to bring them back into view. It uses the timer's resting position, not its slide-in animation. It never pushes the steppers under the header.
+- **Superset hand-off.** When a superset moves to the next exercise, the page no longer jumps to that exercise's table while the card is shown, because the card already shows that set.
+
+The timer logic (durations, −15, +30, skip, per-exercise rest) is unchanged.
+
+**Test `qaRestTimerClear`.** It runs he/en/ru at 320 × 568, 360 × 640, 360 × 740, 390 × 664 and 390 × 844. After Done set it checks that:
+- the timer is on;
+- the steppers are below the header and fully above the timer;
+- the timer is above the Done set dock.
+
+Both new tests fail on gym-v79 and pass on gym-v80.
+
+### Files
+| File | Change |
+|---|---|
+| `js/app.js` | `wkLive()`, `cwReveal()`, ids on the header Sets/Volume values, the `set` input handler calls `wkLive`, `done` calls `cwReveal`, superset hand-off skips the table scroll while the card is shown |
+| `css/app.css` | Lower rest timer bar on short phones |
+| `sw.js` | gym-v80 |
+| `tests/baseline.js` | `qaEditSync`, `qaRestTimerClear` |
+
+### Tests
+| Check | Result |
+|---|---|
+| `tests/baseline.js` | **32/32 PASS** (30 existing + 2 new) |
+| `tests/check-sw-version.js` | OK |
+| `tests/dock.js` | 16/16 |
+| `tests/components.js` | 0 problems |
+| `tests/layout.js --strict-start` | 108 shots, 0 problems |
+| Pixel comparison with gym-v79 | 216 of 216 identical |
+
+### Notes
+- After Done set on a short phone the page may scroll a little, so the top of the card (set label and name) can sit under the header. The steppers and Done set stay visible, and the rest of the card is one swipe away.
+- Desktop Chromium only; the real-device checks in section 7 still apply.

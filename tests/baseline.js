@@ -249,6 +249,47 @@ const TESTS={
       await click(p,'.cwdone');await wait(p,400);const r=await S(p);assert(r.c.ex[0].sets[1].done&&r.ij==='0,2','1280: card Done set did not complete the set');
       await click(p,'[data-act=gm]');await wait(p,500);assert(await p.evaluate(()=>!document.getElementById('gym').hidden),'gym mode did not open');
       assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()}},
+  /* QA-2 (gym-v79): editing a done set must update its chip, the header volume/sets and the PR badge at once, while typing keeps focus */
+  async qaEditSync(){
+    const CUR={id:'q2',name:'Push A',start:Date.now()-15*6e4,ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'52.5',r:'9',done:true},{w:'',r:'',done:false},{w:'',r:'',done:false}]}]};
+    const S=p=>p.evaluate(()=>({chip:document.querySelector('.cwchip[data-i="0"][data-j="0"]')?.textContent.trim(),vol:document.getElementById('wvol')?.textContent.replace(/\D/g,''),
+      sets:document.getElementById('wsets')?.textContent.trim(),act:document.activeElement?.id,val:document.getElementById('w-0-0')?.value,badge:!!document.getElementById('w-0-0')?.closest('tr').querySelector('.badge'),
+      st:JSON.parse(localStorage.getItem('gym.cur')).ex[0].sets[0]}));
+    for(const lang of['he','en','ru']){const p=await page({lang,w:390,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.cur':CUR}}),tag=lang+':';
+      let r=await S(p);assert(r.chip.includes('52.5 × 9')&&r.vol==='473'&&r.sets==='1',`${tag} start: chip "${r.chip}", volume ${r.vol}`);
+      /* open the done set from its chip and retype the weight key by key, as on a phone */
+      await click(p,'.cwchip');await wait(p,500);assert((await S(p)).act==='w-0-0',`${tag} chip did not focus the set`);
+      await p.keyboard.press('Control+A');await p.keyboard.press('Backspace');
+      for(const k of '55'){await p.keyboard.type(k);r=await S(p);assert(r.act==='w-0-0',`${tag} focus lost while typing (now on "${r.act}")`)}
+      r=await S(p);assert(r.val==='55'&&r.st.w==='55',`${tag} typed weight not kept: field "${r.val}", stored "${r.st.w}"`);
+      assert(r.chip.includes('55 × 9')&&!r.chip.includes('52.5'),`${tag} chip not updated after the edit: "${r.chip}"`);
+      assert(r.vol==='495'&&r.sets==='1',`${tag} header volume not updated: ${r.vol} (expected 495)`);
+      /* the caret stays where the person is typing: insert a digit in the middle */
+      await p.evaluate(()=>document.getElementById('w-0-0').setSelectionRange(1,1));await p.keyboard.type('7');r=await S(p);assert(r.val==='575'&&r.act==='w-0-0',`${tag} caret moved during the update (field "${r.val}")`);
+      /* above the best set: PR badge appears; back to normal: it goes */
+      assert(r.badge,`${tag} PR badge missing for 575 kg`);
+      await p.evaluate(()=>document.getElementById('w-0-0').setSelectionRange(2,2));await p.keyboard.press('Backspace');r=await S(p);
+      assert(r.val==='55'&&!r.badge&&r.vol==='495',`${tag} PR badge or volume stale after correcting to 55 (badge ${r.badge}, volume ${r.vol})`);
+      /* reps of the done set, typed in the table */
+      await p.fill('#r-0-0','10');r=await S(p);assert(r.chip.includes('55 × 10')&&r.vol==='550',`${tag} reps edit: chip "${r.chip}", volume ${r.vol}`);
+      /* same values after a refresh (the stored data was always right) */
+      await p.reload();await wait(p,1000);r=await S(p);assert(r.chip.includes('55 × 10')&&r.vol==='550'&&r.st.w==='55'&&r.st.r==='10',`${tag} after refresh: chip "${r.chip}", volume ${r.vol}`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
+  /* QA-3 (gym-v79): after Done set the rest timer must not cover the card's weight/reps controls or the Done set button, on narrow and short phones */
+  async qaRestTimerClear(){
+    const CUR={id:'q3',name:'Push A',start:Date.now()-15*6e4,ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'72.5',r:'8',done:true},{w:'72.5',r:'8',done:false},{w:'',r:'',done:false},{w:'',r:'',done:false}]},
+      {name:'לחיצת כתפיים במוט',note:'',sets:[{w:'',r:'',done:false},{w:'',r:'',done:false}]}]};
+    for(const[w,h]of[[320,568],[360,640],[360,740],[390,664],[390,844]])for(const lang of['he','en','ru']){
+      const p=await page({lang,w,h,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.cur':CUR}}),tag=`${lang} ${w}×${h}:`;
+      await click(p,'#dkdone');await wait(p,1100);
+      const g=await p.evaluate(()=>{const R=s=>document.querySelector(s)?.getBoundingClientRect(),f=R('#cwc .cwf'),t=R('#timer'),d=R('#dock'),hd=R('header');
+        return{on:document.getElementById('timer').classList.contains('on'),f:f&&[f.top,f.bottom],t:t&&[t.top,t.bottom],d:d&&[d.top,d.bottom],hd:hd.bottom,set:document.querySelector('.cw .cwset')?.textContent}});
+      assert(g.on,`${tag} rest timer did not start`);
+      assert(g.set&&g.f,`${tag} card missing after Done set`);
+      assert(g.f[0]>=g.hd-1,`${tag} weight/reps controls under the header (top ${g.f[0]|0}, header ${g.hd|0})`);
+      assert(g.f[1]<=g.t[0]+1,`${tag} rest timer covers the weight/reps controls (controls end ${g.f[1]|0}, timer starts ${g.t[0]|0})`);
+      assert(g.t[1]<=g.d[0]+1,`${tag} rest timer covers the Done set dock`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);
