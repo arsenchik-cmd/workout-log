@@ -185,7 +185,72 @@ unverified metrics; (4) enforce Firestore only after the stale-client steps of s
 Production enforcement was **not** enabled and no App Check code was added in this phase.
 
 ## 5. Stale-client rollout strategy
-(section filled in the final substep)
 
-## 6. Production release blockers
-(section filled in the final substep)
+Builds on `docs/PHASE4B1_FIREBASE_SECURITY.md` section 10.6 (what a release does and does not reach, measured by
+`tests/stale-client.js`); this section adds the order of steps with the Phase 4B.2 changes and the limits.
+
+### 5.1 Order of a release (each step needs the owner's approval; none is done in this phase)
+| Step | What | Why first / risk |
+|---|---|---|
+| 0 | Test Firebase project: deploy the proposed rules there; set API key restrictions, authorized domains, password policy (Notify) and enumeration protection on a test key; run real sign-in (email and Google popup) and sync under the CSP | Nothing about the real endpoints under these settings can be tested from here (C6) |
+| 1 | Production: confirm enumeration protection; password policy in **Notify** mode | No effect on old clients |
+| 2 | Production: deploy `firestore.rules` | Compatible with gym-v73; stops cross-account reads and writes on the server |
+| 3 | Production: API key restrictions (APIs, then HTTP referrers) | A missing referrer or API breaks every version at once; reversible in the console |
+| 4 | Release the new version (merge into `main` after QA) | Old tabs keep running until reopened (10.6) |
+| 5 | Per device: close fully, wait 10 minutes (HTTP cache), reopen online, check the sign-out text (10.6 step 3) | Only way to know a device updated; no version label in the app |
+| 6 | Optional, separate approval: App Check, monitored with enforcement off, then enforced | Cuts off every unattested client (section 4) |
+
+### 5.2 Limits of client-version checks
+- A version field written by the client (10.6 step 5) is **cooperative only**: it stops old honest apps that do not know
+  the field; anyone calling the REST API with their own token can write any value. It is a migration tool, not a
+  security control; per-user isolation comes from the rules.
+- It changes the cloud document format and breaks old apps' sync by design: needs a separate approval and a grace period.
+- A stale app that is **never reopened** is not reached by any client-side change; only a server-side check reaches it
+  (a version field in the rules, App Check enforcement, or revoking sessions).
+- The app's version is not shown to the user; a visible label would be a small new feature (not added).
+- After a release, an open old tab runs old code; the switch notice and lock of gym-v92+ do not exist in gym-v73.
+
+### 5.3 Browsers without Web Locks
+- gym-v92+ uses Web Locks (`hx-acct`) to serialise account switches between tabs. Supported in current Chrome, Edge,
+  Firefox and Safari 15.4+; older browsers (e.g. iOS 15.3 and earlier) lack it.
+- Without it, the app falls back to the switch journal (`gym.acct.txn`) plus the 350 ms notice: the tab that writes the
+  journal first wins and others see the switch, but two tabs starting a switch within the same few milliseconds could
+  both proceed. The journal makes every move all-or-nothing and recoverable at the next start (crash replay, 42 points),
+  so the expected worst case is one tab reloading into the other's state, not data loss; this is **not tested** on such
+  a browser (Chromium always has Web Locks; the fallback path is exercised only by code review).
+- Recommendation: on such browsers, use one tab; documented, not enforced.
+
+### 5.4 Rollback
+| What | How |
+|---|---|
+| CSP breaks something in production | Remove the `<meta http-equiv="Content-Security-Policy">` line from `index.html` and bump `sw.js` (no data involved) |
+| Auth messages | Revert commit of step 2; no data involved |
+| Legacy hiding (gym-v94) | Not below gym-v94 on devices that had legacy data: older versions do not know `gym.acct.~*` and show an empty guest workspace (data stays stored, reappears after upgrading). Fix forward preferred |
+| API key / domains / password policy / enumeration | Console changes, reversible there; record the old values before changing |
+| Rules | Independent of the app; previous rules re-deployable |
+| `develop` | `git reset --hard checkpoint/phase4b2-start` (gym-v93) or revert the substep commits (each is its own checkpoint) |
+
+## 6. Production release blockers (consolidated)
+
+Production is still gym-v73 (`main` = `a8ef147`). Everything since is on `develop` only.
+
+| # | Blocker | Owner action / status | Source |
+|---|---|---|---|
+| 1 | Independent QA approval of Phase 4B.2 (this document, gym-v96) | Pending | — |
+| 2 | Production Firestore rules not reviewed or deployed (`firestore.rules` proposed, 45/45 on the emulator) | Owner: provide current rules; deploy after test project | 4B.1 |
+| 3 | Test Firebase project: real sign-in (email, Google popup) and sync with the rules, CSP and key restrictions (C6) | Owner | 3.2, 5.1 |
+| 4 | API key restrictions and authorized domains unverified (K1) | Owner: section 1.3 | 1 |
+| 5 | Email enumeration protection and password policy unverified | Owner: section 2.3 | 2 |
+| 6 | Stale gym-v73 clients: release steps and per-device check (5.1) | Owner, at release | 5; 4B.1 10.6 |
+| 7 | Real-device checks D1–D9 (iPhone Safari and Home Screen app; Android Chrome and installed app) | Owner | `docs/AUDIT_PHASE2.md` |
+| 8 | Real-device checks of the Phase 3B UI (safe areas, dock, keypad, short phones) | Owner | `docs/AUDIT_PHASE3B.md` |
+| 9 | Camera spotter on a real phone camera (B4), also under the CSP | Owner | `docs/AUDIT_PHASE1.md` |
+| 10 | Real-device account isolation: shared device, two accounts, storage full, legacy data (simulated only) | Owner | 4B.1; 4B.2 legacy |
+| 11 | Accounts already affected by F6 under gym-v73: manual review | Owner | 4B.1 10.6 step 6 |
+| 12 | Before release: `node tests/check-sw-version.js`, full suite, approval to merge `develop` into `main` | Process | — |
+
+Not blockers (documented decisions or limitations): `style-src 'unsafe-inline'` (C3); no `frame-ancestors` on GitHub Pages
+(C4); B5 3D arm positions; App Check (section 4, later step); sign-up still reveals existing emails (2.1, inherent);
+Web Locks fallback untested (5.3); legacy data without evidence stays hidden (4B.1 11.5).
+Resolved on `develop`: S3 (CSP, gym-v96), S4 (backup size, gym-v90), F6 (gym-v92/93), legacy ownership (gym-v94),
+reset-message enumeration (gym-v95), MediaPipe usage log (C2, gym-v96).
