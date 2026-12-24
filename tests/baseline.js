@@ -444,9 +444,24 @@ const TESTS={
       assert(co.includes(L.done)&&/💪/.test(L.done),`${tag} A: coach line "${co}"`);
       assert(await p.evaluate(()=>localStorage.getItem('gym.hist'))===before,`${tag} A: history changed`);
       assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close();
-      /* B. a workout today with the planned exercises (3 of 4): done */
-      p=await page({lang,data:{'gym.hist':[W('u1',['לחיצת חזה במוט','חתירה במוט','לחיצת כתפיים במוט'],1)],'gym.profile':PROFILE,'gym.program':PROG}});
-      await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(r.ok&&!r.log&&r.dot==='ok',`${tag} B: matching workout not shown as done (${JSON.stringify(r)})`);await p.ctx.close();
+      /* B. every planned exercise with all its planned sets (4+4+3+3): done */
+      const full={id:'u1',name:'x',start:now-6e4,end:now,ex:up.map(x=>({name:x.n,note:'',sets:Array.from({length:x.s},()=>({w:'60',r:'8',done:true}))}))};
+      p=await page({lang,data:{'gym.hist':[full],'gym.profile':PROFILE,'gym.program':PROG}});
+      await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(r.ok&&!r.log&&r.dot==='ok',`${tag} B: fully completed planned workout not shown as done (${JSON.stringify(r)})`);await p.ctx.close();
+      /* B2. every planned exercise but one set short on the last: logged, not done */
+      const short={...full,id:'u3',ex:full.ex.map((e,i)=>i===3?{...e,sets:e.sets.slice(1)}:e)};
+      p=await page({lang,data:{'gym.hist':[short],'gym.profile':PROFILE,'gym.program':PROG}});
+      await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(!r.ok&&r.log===L.lt&&r.dot==='lg',`${tag} B2: one set short shown as done (${JSON.stringify(r)})`);await p.ctx.close();
+      /* E. QA review case: 22 planned sets (4+4+4+4+3+3), only 3 performed (one set of three exercises): logged, not done */
+      const big=[it('לחיצת חזה במוט',4,'ch',1),it('חתירה במוט',4,'lt',1),it('לחיצת כתפיים במוט',4,'fd',1),it('סקוואט',4,'qd',1),it('כפיפת מרפקים במוט',3,'bi',0),it('פשיטת מרפקים בפולי',3,'tr',0)];
+      assert(big.reduce((a,x)=>a+x.s,0)===22,'test setup: 22 planned sets');
+      const P22={...PROG,days:[{dow:td,t:'full',A:big,B:big},PROG.days[1]]};
+      const three={id:'u4',name:'x',start:now-6e4,end:now,ex:big.slice(0,3).map(x=>({name:x.n,note:'',sets:[{w:'60',r:'8',done:true}]}))};
+      p=await page({lang,data:{'gym.hist':[three],'gym.profile':PROFILE,'gym.program':P22}});
+      await click(p,'#t-pg');await wait(p,500);r=await S(p);
+      assert(!r.ok&&r.log===L.lt&&r.dot==='lg',`${tag} E: 3 of 22 planned sets shown as a completed planned workout (${JSON.stringify(r)})`);
+      const al=await p.evaluate(()=>document.querySelector('.pgstrip .pgs.tdy')?.getAttribute('aria-label')||'');const dw=await p.evaluate(l=>TX[l].pgDoneWk,lang);
+      assert(!al.includes(dw),`${tag} E: strip says done: ${al}`);await p.ctx.close();
       /* C. only 1 of 4 planned exercises: logged, not done */
       p=await page({lang,data:{'gym.hist':[W('u2',['לחיצת חזה במוט','סקוואט'],1)],'gym.profile':PROFILE,'gym.program':PROG}});
       await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(!r.ok&&r.log===L.lt,`${tag} C: a mostly different workout counted as done (${JSON.stringify(r)})`);await p.ctx.close();
