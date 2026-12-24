@@ -2506,3 +2506,33 @@ html .gmb.ghost{min-height:var(--hx-tap)!important;box-shadow:none!important;bac
 .rst i{width:8px;height:8px;border-radius:50%;background:var(--rc);flex:none}
 .rs0{--rc:var(--hi)}.rs1{--rc:var(--warn)}.rs2{--rc:var(--ok)}
 @media (max-width:379px){.lbx b{font-size:15px}.lba{min-width:56px;padding:0 10px}.xdtop{grid-template-columns:88px minmax(0,1fr)}.xdtop .fig.xdf{width:88px}}
+/* ==========================================================================
+   Phase 3B · step 6 · Recovery map: counts per state, estimate note, selected-muscle panel, selectable muscle list
+   ========================================================================== */
+.rs-{--rc:var(--mus)}
+.rcnt{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.rcnt span{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:var(--hx-r-chip);background:var(--hx-s2);color:var(--hx-ink);font-size:13.5px;font-weight:600}
+.rcnt i,.rleg i{width:9px;height:9px;border-radius:50%;background:var(--rc);flex:none;margin:0}
+.rcnt b{font-family:var(--hx-font-num);font-variant-numeric:tabular-nums}
+.rleg span{display:inline-flex;align-items:center;gap:6px}
+.mapcard .rmest{margin:-4px 0 0;max-width:40ch;text-align:center;font-size:12.5px;line-height:1.45}
+.mapcard .bmtip{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px;min-height:44px;padding:0 6px;font-weight:500;line-height:1.35}
+.mapcard .bmtip b{font-weight:700}
+.mapcard .bmgo{min-height:36px;padding:0 2px}
+.rmus{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:4px}
+.rmus button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n s" "t e";align-items:center;gap:6px 12px;min-height:48px;padding:6px 10px;border-radius:var(--hx-r-ctl);background:none;box-shadow:none;color:var(--hx-ink);text-align:start;font:inherit}
+.rmus button:hover{background:var(--hx-s2)}
+.rmus button[aria-pressed=true]{background:var(--hx-s2);box-shadow:inset 0 0 0 1.5px var(--hx-acc)}
+.rmus .rmn{grid-area:n;font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmus .trk{grid-area:t;height:7px;border-radius:4px;background:var(--hx-s2);overflow:hidden}
+.rmus .trk i{display:block;height:100%;border-radius:4px}
+.rmus .rst{grid-area:s;justify-self:end;font-size:13px}
+.rmus small{grid-area:e;justify-self:end;font-size:12px;color:var(--hx-mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rmus small:empty{display:none}
+.rmall{justify-self:center;padding:0 6px}
+.mapcard .rgroups{grid-template-columns:1fr;gap:6px}
+.mapcard .rgroups button{grid-template-columns:auto minmax(0,1fr) auto;justify-items:start;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 8px;border-radius:var(--hx-r-ctl)}
+.mapcard .rgroups .fig{width:40px}
+.mapcard .rgroups b{font-size:15px}
+.mapcard .rgroups .rst{justify-self:end;font-size:13px;font-weight:600;color:var(--hx-ink)}
+.mapcard .rgroups .rst bdi{font-variant-numeric:tabular-nums}

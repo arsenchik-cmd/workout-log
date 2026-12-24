@@ -517,6 +517,54 @@ const TESTS={
       assert(!await p.$('.lbt .rchip'),`${lang}: new user sees a recovery chip`);await click(p,'#xi-0');await wait(p,400);
       const N=await p.evaluate(l=>({noh:document.querySelector('#m.on')?.innerText.includes(TX[l].xdNoH),rec:!!document.querySelector('#m.on .xdrec')}),lang);
       assert(N.noh&&!N.rec,`${lang}: new user details ${JSON.stringify(N)}`);assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()}},
+  /* Phase 3B step 6b: recovery map. Empty history shows no numbers; with recent workouts every muscle has a state word that matches its %
+     (below 50 fatigued, 50-89 recovering, 90+ ready) and colour; counts add up; the estimate note is shown; muscles can be selected from the
+     figure or from the list (keyboard too), which flips to the back when needed and links to the muscle's exercises. */
+  async recoveryMap(){const now=Date.now(),H=36e5;
+    const W=(id,ago,names)=>({id,name:'x',start:now-ago,end:now-ago+40*6e4,ex:names.map(n=>({name:n,note:'',sets:[1,2,3,4].map(()=>({w:'60',r:'8',done:true}))}))});
+    const hist=[W('a',2*H,['לחיצת חזה במוט','לחיצת חזה בשיפוע עליון','פרפר במכונה']),W('b',30*H,['סקוואט','לחיצת רגליים']),W('c',100*H,['חתירה במוט','מתח'])];
+    const toMap=p=>p.evaluate(()=>{const m=document.querySelector('.mapcard');scrollTo(0,m.getBoundingClientRect().top+scrollY-80)});
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      /* A. empty history */
+      let p=await page({lang,data:{'gym.settings':{plan:{}}}});await toMap(p);await wait(p,200);
+      const E=await p.evaluate(l=>{const m=document.querySelector('.mapcard'),f=m.querySelector('.bmface')?.getAttribute('style')||'';return{pct:/\d+%/.test(m.innerText),cnt:!!m.querySelector('.rcnt'),list:!!m.querySelector('.rmus'),
+        none:m.innerText.includes(TX[l].recNone),leg:m.querySelectorAll('.rleg span').length,note:m.innerText.includes(TX[l].recP),col:/var\(--hi\)|var\(--warn\)|var\(--ok\)/.test(f)}},lang);
+      assert(!E.pct&&!E.cnt&&!E.list&&E.none&&E.leg===4&&E.note&&!E.col,`${tag} A empty history ${JSON.stringify(E)}`);await p.ctx.close();
+      /* B. recent workouts: fatigued, recovering and ready muscles */
+      p=await page({lang,data:{'gym.hist':hist,'gym.profile':PROFILE,'gym.settings':{plan:{}}}});const snap0=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>!/^gym\.(map|mapSide)$/.test(k)).sort()));
+      await toMap(p);await wait(p,200);await click(p,'#rmall');await wait(p,300);
+      const B=await p.evaluate(l=>{const m=document.querySelector('.mapcard'),w=TX[l].recLeg,col=['var(--hi)','var(--warn)','var(--ok)'];
+        const rows=[...m.querySelectorAll('.rmus button')].map(b=>{const v=+b.querySelector('.rst bdi').textContent.replace('%','');const st=v>=90?2:v>=50?1:0;
+          return{v,word:b.querySelector('.rst').textContent.includes(w[st]),cls:b.querySelector('.rst').classList.contains('rs'+st),bar:b.querySelector('.trk i').getAttribute('style').includes(col[st]),st}});
+        const cnt=[...m.querySelectorAll('.rcnt span')].map(x=>+x.querySelector('b').textContent),f=m.querySelector('.bmface').getAttribute('style');
+        return{rows,cnt,exp:rows.length,note:m.querySelector('.rmest')?.textContent===TX[l].recP,fig:['var(--hi)','var(--warn)','color-mix(in srgb,var(--ok) 42%'].map(c=>f.includes(c)),
+          aria:m.querySelector('.bmface').getAttribute('aria-label').includes(w[0])}},lang);
+      assert(B.exp===14&&B.rows.every(r=>r.word&&r.cls&&r.bar),`${tag} B rows: state word/colour does not match % ${JSON.stringify(B.rows.filter(r=>!(r.word&&r.cls&&r.bar)))}`);
+      const by=[0,1,2].map(x=>B.rows.filter(r=>r.st===x).length);
+      assert(by.every(n=>n>0),`${tag} B expected fatigued, recovering and ready muscles, got ${by}`);
+      assert(JSON.stringify(B.cnt)===JSON.stringify(by)&&B.cnt.reduce((a,b)=>a+b,0)===14,`${tag} B counts ${B.cnt} vs list ${by}`);
+      assert(B.note&&B.fig.every(Boolean)&&B.aria,`${tag} B estimate note / figure colours / label ${JSON.stringify(B)}`);
+      assert(await p.$eval('#rmall',x=>x.getAttribute('aria-expanded'))==='true',`${tag} All muscles not expanded`);
+      /* C. select from the list with the keyboard: panel shows name, word, %, and links to exercises */
+      await p.focus('.rmus li:first-child button');await p.keyboard.press('Enter');await wait(p,300);
+      const C=await p.evaluate(l=>{const b=document.querySelector('.rmus li:first-child button'),t=document.querySelector('.bmtip');return{pressed:b.getAttribute('aria-pressed'),name:b.querySelector('.rmn').textContent,
+        tip:t.textContent,word:TX[l].recLeg.some(w=>t.textContent.includes(w)),sel:document.querySelectorAll('.bmface path.sel').length,go:t.querySelector('.bmgo')?.dataset.g}},lang);
+      assert(C.pressed==='true'&&C.tip.includes(C.name)&&C.word&&/\d+%/.test(C.tip)&&C.sel>0,`${tag} C list selection ${JSON.stringify(C)}`);
+      /* D. a back muscle selected while the front shows flips the figure */
+      await p.evaluate(()=>{if(document.querySelector('.bmfl.bk'))document.querySelector('.bmsd button[data-s=f]').click()});await wait(p,200);
+      const bk=await p.evaluate(()=>[...document.querySelectorAll('.rmus button')].map(b=>b.dataset.k).find(k=>!document.querySelector(`.bm-f path[data-r="${k}"]`)&&document.querySelector(`.bm-b path[data-r="${k}"]`)));
+      assert(bk,`${tag} D no back-only muscle found`);await click(p,`.rmus button[data-k="${bk}"]`);await wait(p,400);
+      assert(await p.evaluate(k=>!!document.querySelector('.bmfl.bk')&&!!document.querySelector(`.bm-b path.sel[data-r="${k}"]`),bk),`${tag} D selecting ${bk} did not flip to the back`);
+      /* E. tap on the figure still works, then the exercises link opens that group in the library */
+      await click(p,'.bmsd button[data-s=f]');await wait(p,300);const box=await (await p.$('.bm-f')).boundingBox();await p.mouse.click(box.x+box.width*.42,box.y+box.height*.25);await wait(p,300);
+      const E2=await p.evaluate(()=>({tip:document.querySelector('.bmtip').textContent,g:document.querySelector('.bmtip .bmgo')?.dataset.g}));
+      assert(/\d+%/.test(E2.tip)&&E2.g,`${tag} E figure tap ${JSON.stringify(E2)}`);
+      await click(p,'.bmtip .bmgo');await wait(p,500);const L=await p.evaluate(()=>({t:document.querySelector('#lq')?1:0,g:document.querySelector('.lbgrp [aria-selected=true]')?.dataset.g}));
+      assert(L.t&&L.g===E2.g,`${tag} E exercises link opened ${JSON.stringify(L)}`);
+      /* F. This week mode still works and the data did not change */
+      await click(p,'#t-now');await wait(p,400);await toMap(p);await click(p,'#mm-week');await wait(p,400);assert(await p.$('.mapcard .bmface')&&!await p.$('.mapcard .rmus'),`${tag} F week mode`);await click(p,'#mm-rec');await wait(p,300);
+      const snap1=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>!/^gym\.(map|mapSide)$/.test(k)).sort()));
+      assert(snap0===snap1,`${tag} the map changed stored data`);assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);

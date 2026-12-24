@@ -158,7 +158,11 @@ function recovery(){const t=Date.now(),ws=[...(cur?[cur]:[]),...hist.filter(w=>w
 const grpReady=(r,g)=>Math.round(MUS[g][0].reduce((a,k)=>a+r[k],0)/MUS[g][0].length);
 /* recovery states, always shown with a word: below 50 % fatigued, 50-89 % recovering, 90 %+ ready */
 const recSt=v=>v>=90?2:v>=50?1:0,recWord=v=>T.recLeg[recSt(v)];
-const recCol=v=>v>=90?'var(--ok)':v>=50?`color-mix(in srgb,var(--ok) ${Math.round((v-50)/40*100)}%,var(--warn))`:`color-mix(in srgb,var(--warn) ${Math.round(v/50*100)}%,var(--hi))`;
+/* Phase 3B step 6: the colour follows the state instead of blending (approved scale: red / amber / green, grey = no data) */
+const recCol=v=>['var(--hi)','var(--warn)','var(--ok)'][recSt(v)];
+const recFill=v=>v>=90?'color-mix(in srgb,var(--ok) 42%,var(--mus))':recCol(v);
+const musGrp=k=>Object.keys(LIB).find(g=>MUS[g]?.[0].includes(k));
+let rmAll=false;
 function recFig(r,cls){const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}%`).join(', ');
   return figSVG(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(!vs.length)return'var(--mus)';const v=Math.min(...vs);return v>=90?'color-mix(in srgb,var(--ok) 62%,var(--mus))':recCol(v)},lab,cls)}
 let mapMode=ls.get('gym.map','rec')==='week'?'week':'rec';
@@ -166,18 +170,23 @@ function mapCard(last7){
   const seg=`<div class="seg mseg">${[['rec',T.recT],['week',T.weekT]].map(([m,l])=>`<button id="mm-${m}" data-act="mapMode" data-m="${m}" aria-pressed="${mapMode===m}">${l}</button>`).join('')}</div>`;
   if(mapMode==='week'){const ld=muscleLoad(last7),max=Math.max(1,...Object.values(ld)),sets=last7.reduce((a,w)=>a+w.ex.reduce((b,e)=>b+doneSets(e).length,0),0);
     const lab=Object.keys(ld).filter(k=>ld[k]>0).sort((a,b)=>ld[b]-ld[a]).map(mn).join(', ')||T.none;
-    mapInfo=r=>{const k=BREG[r]?.find(x=>kv(ld,x)!=null)||BREG[r]?.[0];if(!k||!MN[k])return'';const v=kv(ld,k)||0;return`${mn(k)} · ${v?T.bmSetsOf(Math.round(v*10)/10):T.bmRest}`};
+    mapInfo=r=>{const k=BREG[r]?.find(x=>kv(ld,x)!=null)||BREG[r]?.[0];if(!k||!MN[k])return'';const v=kv(ld,k)||0;return`${esc(mn(k))} · ${v?T.bmSetsOf(Math.round(v*10)/10):T.bmRest}`};
     return `<div class="mapcard">${seg}<div class="bmx">${bmStat(last7.length,T.bmWk)}${figHero(ks=>{const v=Math.max(0,...ks.map(k=>kv(ld,k)||0));return v?`color-mix(in srgb,var(--hi) ${Math.round(35+65*v/max)}%,var(--mus))`:'var(--mus)'},lab)}${bmStat(sets,T.bmSets)}</div>${bmSide()}<p class="bmtip" aria-live="polite">${T.bmTap}</p><p class="cap">${T.weekMap}</p></div>`}
-  const{r,eta}=recovery(),low=Object.keys(r).filter(k=>r[k]<90).sort((a,b)=>r[a]-r[b]),groups=Object.keys(LIB).filter(g=>g!=='בטן').map(g=>[g,grpReady(r,g)]).sort((a,b)=>b[1]-a[1]);
-  const lastT=hist.length?Math.max(...hist.map(w=>w.end||w.start)):0,hrs=lastT?(Date.now()-lastT)/36e5:0,ready=Object.keys(RECH).filter(k=>r[k]>=90).length;
-  const nd=recNo();mapInfo=x=>{const k=BREG[x]?.find(q=>kv(r,q)!=null);if(!k||!MN[k])return'';const v=kv(r,k);if(nd)return`${mn(k)} · ${T.hRdNone}`;return`${mn(k)} · ${T.recPct(v)}${v<90&&eta[k]?' · '+T.recIn(eta[k]):''}`};
-  const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}%`).join(', ');
-  return `<div class="mapcard">${seg}<div class="bmx">${lastT?(hrs<48?bmStat(Math.max(0,Math.round(hrs)),T.bmHours):bmStat(Math.floor(hrs/24),T.bmDays)):bmStat('–',T.bmDays)}${figHero(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(nd||!vs.length)return'var(--mus)';const v=Math.min(...vs);return v>=90?'color-mix(in srgb,var(--ok) 42%,var(--mus))':recCol(v)},lab)}${bmStat(nd?'–':`${ready}/${Object.keys(RECH).length}`,T.bmReady)}</div>${bmSide()}<p class="bmtip" aria-live="polite">${T.bmTap}</p>
-   <div class="rleg">${T.recLeg.map((l,i)=>`<span><i class="l${i}"></i>${l}</span>`).join('')}</div>
-   ${low.length?`<ul class="rlist">${low.slice(0,4).map(k=>`<li><span>${esc(mn(k))}</span><span class="trk"><i style="width:${Math.max(4,r[k])}%;background:${recCol(r[k])}"></i></span><em>${T.recIn(eta[k]||'110+')}</em></li>`).join('')}</ul>`:`<p class="cap">${nd?T.recNone:T.recAll}</p>`}
-   ${nd?'':`<p class="rbest">${T.recBest}</p>`}
-   <div class="rgroups">${nd?'':groups.slice(0,3).map(([g,v])=>`<button data-act="libGo" data-g="${esc(g)}">${exFig(g,'rg')}<b>${esc(nm(g))}</b><span style="--rc:${recCol(v)}">${T.recPct(v)}</span></button>`).join('')}</div>
-   <p class="note">${T.recP}</p></div>`}
+  /* Phase 3B step 6: counts per state, the estimate note up front, a selected-muscle panel (word, %, ready time, its exercises)
+     and a muscle list that selects on the figure, for keyboard and screen readers. The calculation is unchanged. */
+  const{r,eta}=recovery(),K=Object.keys(RECH),groups=Object.keys(LIB).filter(g=>g!=='בטן').map(g=>[g,grpReady(r,g)]).sort((a,b)=>b[1]-a[1]);
+  const lastT=hist.length?Math.max(...hist.map(w=>w.end||w.start)):0,hrs=lastT?(Date.now()-lastT)/36e5:0,ready=K.filter(k=>r[k]>=90).length;
+  const nd=recNo(),C=[0,0,0];K.forEach(k=>C[recSt(r[k])]++);
+  mapInfo=x=>{const k0=BREG[x]?.find(q=>kv(r,q)!=null);if(!k0||!MN[k0])return'';const k=k0==='ob'?'ab':k0,v=r[k];if(nd)return`<b>${esc(mn(k0))}</b> · ${T.hRdNone}`;const g=musGrp(k);
+    return`<b>${esc(mn(k0))}</b> <span class="rst rs${recSt(v)}"><i></i>${recWord(v)}</span> <bdi>${T.recPct(v)}</bdi>${v<90&&eta[k]?' · '+T.recIn(eta[k]):''}${g?` <button class="slink bmgo" data-act="libGo" data-g="${esc(g)}">${T.rmFor(esc(nm(g)))}</button>`:''}`};
+  const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}% ${recWord(r[k])}`).join(', ');
+  const rows=K.slice().sort((a,b)=>r[a]-r[b]),low=rows.filter(k=>r[k]<90),shown=rmAll?rows:low.slice(0,4);
+  const li=k=>`<li><button data-act="musPick" data-k="${k}" aria-pressed="false"><span class="rmn">${esc(mn(k))}</span><span class="trk" aria-hidden="true"><i style="width:${Math.max(4,r[k])}%;background:${recCol(r[k])}"></i></span><span class="rst rs${recSt(r[k])}"><i></i>${recWord(r[k])} <bdi>${r[k]}%</bdi></span><small>${r[k]<90?T.recIn(eta[k]||'110+'):''}</small></button></li>`;
+  return `<div class="mapcard">${seg}${nd?'':`<div class="rcnt">${[0,1,2].map(x=>`<span class="rs${x}"><i></i><b><bdi>${C[x]}</bdi></b> ${T.recLeg[x]}</span>`).join('')}</div>`}<p class="note rmest">${T.recP}</p>
+   <div class="bmx">${lastT?(hrs<48?bmStat(Math.max(0,Math.round(hrs)),T.bmHours):bmStat(Math.floor(hrs/24),T.bmDays)):bmStat('–',T.bmDays)}${figHero(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(nd||!vs.length)return'var(--mus)';return recFill(Math.min(...vs))},lab)}${bmStat(nd?'–':`${ready}/${K.length}`,T.bmReady)}</div>${bmSide()}<p class="bmtip" aria-live="polite">${T.bmTap}</p>
+   ${nd?`<div class="rleg">${T.recLeg.map((l,i)=>`<span class="rs${i}"><i></i>${l}</span>`).join('')}<span class="rs-"><i></i>${T.hRdNone}</span></div><p class="cap">${T.recNone}</p>`
+    :`${shown.length?`<ul class="rmus" aria-label="${T.rmList}">${shown.map(li).join('')}</ul>`:`<p class="cap">${T.recAll}</p>`}<button class="slink rmall" id="rmall" data-act="rmAll" aria-expanded="${rmAll}">${rmAll?T.rmLess:T.rmAll(K.length)}</button>
+   <p class="rbest">${T.recBest}</p><div class="rgroups">${groups.slice(0,3).map(([g,v])=>`<button data-act="libGo" data-g="${esc(g)}">${exFig(g,'rg')}<b>${esc(nm(g))}</b><span class="rst rs${recSt(v)}"><i></i>${recWord(v)} <bdi>${v}%</bdi></span></button>`).join('')}</div>`}</div>`}
 const loadOf=names=>{const m={};names.forEach(n=>{const mm=MUS[n];if(mm){mm[0].forEach(k=>m[k]=(m[k]||0)+1);mm[1].forEach(k=>m[k]=(m[k]||0)+.5)}});return m};
 function streak(){const has=new Set(hist.map(h=>weekStart(h.start)));let w=weekStart(Date.now());if(!has.has(w))w=weekStart(w-1);let n=0;while(has.has(w)){n++;w=weekStart(w-1)}return n}
 function series(name){return hist.slice().reverse().map(w=>{const e=w.ex.find(x=>x.name===name);if(!e)return null;const d=doneSets(e).filter(s=>+s.r>0);if(!d.length)return null;
@@ -212,6 +221,10 @@ function figBig(c,label,cls){const g=bSex(),base=bVars(c),
   <text x="50" y="216" class="fxl">${T.figF}</text><text x="150" y="216" class="fxl">${T.figB}</text></svg>`}
 /* The hero map: one large figure that flips between front and back, muscles shaded as rounded forms; tap a muscle for its status. */
 let mapSide=ls.get('gym.mapSide','f')==='b'?'b':'f',mapInfo=()=>'';
+/* select a muscle region: highlight it on the figure, show its status, mark it in the muscle list */
+function musShow(rg,key){const t=mapInfo(rg);document.querySelectorAll('.bmface path.sel').forEach(p=>p.classList.remove('sel'));
+  document.querySelectorAll(`.bmface path[data-r="${rg}"]`).forEach(p=>p.classList.add('sel'));const tip=document.querySelector('.bmtip');if(tip&&t)tip.innerHTML=t;
+  const ks=BREG[rg]||[];document.querySelectorAll('.rmus button').forEach(b=>b.setAttribute('aria-pressed',String(key?b.dataset.k===key:ks.some(q=>q===b.dataset.k||(b.dataset.k==='ab'&&q==='ob')))))}
 const BVB={m:['0 0 724 1448','724 0 724 1448'],w:['-50 -40 734 1538','756 0 774 1448']};
 function figHero(c,label){const g=bSex(),base=bVars(c),over=v=>Object.keys(BREG).map(r=>`--b-${r}:${typeof v==='function'?v(BREG[r]):v}`).join(';');
   const face=(sd,i)=>`<svg class="bfig bmface bm-${sd}" viewBox="-8 -6 116 214" role="img" aria-label="${esc(label)} · ${sd==='f'?T.figF:T.figB}" style="${base}">${i?'':`<defs>
@@ -2477,8 +2490,11 @@ const ACT={
     saveCur();closeM();render();toast(T.wuAdded);$('ex-'+wuI)?.scrollIntoView({block:'start',behavior:'smooth'})},
   mapSide:d=>{mapSide=d.s==='b'?'b':'f';ls.set('gym.mapSide',mapSide);document.querySelectorAll('.bmfl').forEach(x=>x.classList.toggle('bk',mapSide==='b'));
     document.querySelectorAll('.bmsd button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===mapSide))},
-  musTap:d=>{const t=mapInfo(d.r);document.querySelectorAll('.bmface path.sel').forEach(p=>p.classList.remove('sel'));
-    document.querySelectorAll(`.bmface path[data-r="${d.r}"]`).forEach(p=>p.classList.add('sel'));const tip=document.querySelector('.bmtip');if(tip&&t)tip.textContent=t},
+  musTap:d=>musShow(d.r),
+  musPick:d=>{const R=Object.keys(BREG).filter(x=>BREG[x].some(q=>q===d.k||(d.k==='ab'&&q==='ob')));if(!R.length)return;
+    const on=s=>R.find(x=>document.querySelector(`.bm-${s} path[data-r="${x}"]`));if(!on(mapSide)&&on(mapSide==='f'?'b':'f'))ACT.mapSide({s:mapSide==='f'?'b':'f'});
+    musShow(on(mapSide)||R[0],d.k)},
+  rmAll:(d,el)=>{rmAll=!rmAll;renderKeep(el?.id)},
   mapMode:(d,el)=>{mapMode=d.m==='week'?'week':'rec';ls.set('gym.map',mapMode);renderKeep(el.id)},
   libGo:d=>{if(LIB[d.g])libG=d.g;ACT.tab({t:'lib'})},
   bkFile:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bkData()],{type:'application/json'}));a.download=`tork-backup-${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);bkMark();if($('bkmsg'))$('bkmsg').textContent=T.achSaved},
