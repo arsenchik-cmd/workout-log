@@ -158,6 +158,8 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before step 5b (Program) | `checkpoint/phase3b-step5a` (= gym-v81, `786260d`) |
+| Before step 5 (Home and Program) | `checkpoint/phase3b-step5-start` (= gym-v80, `76328bd`) |
 | Before QA-2/QA-3 fixes | `checkpoint/phase3b-qa23-start` (= gym-v79, `df9a5d2`) |
 | Before step 4 (active workout) | `checkpoint/phase3b-step4-start` (= gym-v78, `36a1f90`) |
 | Before step 3 | `checkpoint/phase3b-step2` |
@@ -388,4 +390,115 @@ Both new tests fail on gym-v79 and pass on gym-v80.
 
 ### Notes
 - After Done set on a short phone the page may scroll a little, so the top of the card (set label and name) can sit under the header. The steppers and Done set stay visible, and the rest of the card is one swipe away.
+- Desktop Chromium only; the real-device checks in section 7 still apply.
+
+## 12. Step 5: Home and Program (gym-v81 Home, gym-v82 Program)
+
+Step 5 of the approved order (PHASE3A_DESIGN.md section 5) is "Home and Program". It was done as one step in two commits, so each screen can be reviewed and rolled back on its own:
+- `786260d`: Home (gym-v81), checkpoint `checkpoint/phase3b-step5a`;
+- `37b8e3e`: Program (gym-v82), checkpoint `checkpoint/phase3b-step5b`.
+
+The start point is `checkpoint/phase3b-step5-start` = `76328bd` (gym-v80).
+
+### 12.1 Home
+**Layout, top to bottom on phones:**
+- greeting with the date ("Good evening, Noa", from the profile name, which is optional);
+- notices, each on one line: cloud save, first steps (progress and the next step), weekly report, photo reminder;
+- today card: session, exercises/sets/minutes, the first 3 exercises, the readiness ring with its status;
+- three key numbers: weeks in a row, workouts this week, volume vs last week;
+- recovery summary: 3 muscle groups (today's first, then the least recovered), "Open map", the readiness tip, the last workout;
+- the coach line;
+- Start in the dock (the card's own button on wide screens).
+
+Below that, unchanged: the body map (recovery / this week), history, quick actions (random, cardio, stretching, empty workout), the repeat button, my routines and ready routines.
+
+**Replaced on Home (visual only; no calculation changed):**
+- the session output bars (volume forecast, sets, duration) and the 8-workout trend line; sets and minutes are now in the today card's meta line;
+- the weekly-load and consistency tiles, replaced by the three key numbers from the design;
+- the first-steps checklist card, now one line that opens the next step; ✕ hides it for good, using the same key `gym.gsx`.
+
+The old `gsCard()` is left in the code unused, for step 8 (cleanup).
+
+**Recommendation fix: "repeat last workout" versus recovery.** Recorded in section 10 and now addressed.
+- **Program day:** never replaced. If one of its main muscles is below 60%, Home shows a recovery note.
+- **Weekly plan:** never replaced. It keeps the warning it already had.
+- **Neither (the old "repeat last workout" case):**
+  - if the last workout's least recovered main muscle is at 90% or more, the suggestion is unchanged;
+  - if it is below 90%, Home suggests the freshest of the user's routines and the ready routines (scored by their least recovered main muscle), when one is at least 60% and fresher than the last workout. It says why (for example "Chest is still recovering (58%), so today's suggestion trains fresh muscles") and offers "Repeat last workout (Push) instead" in the same card. The existing Repeat button below also stays;
+  - if nothing fresher exists, repeating stays the suggestion, with a recovery warning when a muscle is below 60%.
+- **Coach:** the coach code is unchanged. Its brief reads the same today's-session function, so its "Today: …" line now names the same session as the Home card. Its algorithm and its other outputs are untouched.
+
+Note: the app ships a default weekly plan (`PLAN0`) for some weekdays, so on those days the weekly-plan branch applies instead.
+
+### 12.2 Program
+**Layout:**
+- header: split and days per week, level and goal;
+- week card:
+  - week N, with the lighter week ahead ("Lighter week: week 4", or "Deload week" during one);
+  - the current 4-week block as segments (lighter week in blue, the existing info colour);
+  - the coach chips;
+  - "Build with coach" and "Rebuild";
+- 7-day strip: training days marked, today highlighted, done-this-week check. Tapping a day opens that day's card and scrolls to it;
+- A/B switch: the current week is marked with a dot;
+- day cards: day, session, exercises/sets/minutes, done-this-week check, Start on today's card. Tapping a card still opens the exercise list with swap and the existing Start button.
+
+**A/B is view only.** Swaps and Start always act on the current week (as before). While the other week is shown, the screen is a read-only preview with a note, and swap and Start are hidden.
+
+**Unchanged:**
+- generator, coach program, rebuild, delete, A/B weeks, deload, swap, which day cards are open (`gym.pgopen`);
+- the saved program format (`gym.program`);
+- the no-program screen.
+
+**Approximations:**
+- minutes per day are estimated as sets × 2.6, the same estimate Home already used when there is no workout history;
+- "done this week" means a workout was logged on that weekday this week;
+- the week strip starts on Sunday, like the rest of the app's weeks.
+
+### 12.3 Files
+| File | Change |
+|---|---|
+| `js/app.js` | `dash()` new markup; `viewStart()` order; `gsLine()`; `sessScore()`; `sessInfo()` recovery-aware no-plan branch and program note; `viewPlan()` new markup; `pgVw` view state; actions `hxMap`, `pgVw`, `pgJump` |
+| `js/i18n.js`, `js/i18n-ru.js` | New keys `hxToday`, `hxFresh`, `hxFreshWhy`, `hxRepAlt`, `hxEx`, `hxSets`, `hxMin`, `hxMore`, `hxStreak`, `hxWeek`, `hxVol`, `hxRec`, `hxMap`, `hxStart`, `pgLightAt`, `pgDoneWk`, `pgThisWk`, `pgPreview` |
+| `css/app.css` | "Phase 3B · step 5 · Home" and "· Program" blocks |
+| `sw.js` | gym-v81, then gym-v82 |
+| `tests/baseline.js` | New `homeRecoverySuggestion`, `homeLayout`, `programScreen`; `newUserRecovery` reads the readiness number as `.dash .rdn` (it moved into the today card) |
+| `tests/layout.js` | New screen `plan` (Program with a saved program, week 3); the matrix is now 126 screenshots |
+
+### 12.4 Tests (gym-v82)
+| Check | Result |
+|---|---|
+| `tests/baseline.js` | **35/35 PASS** (32 existing + 3 new) |
+| `tests/check-sw-version.js` | OK |
+| `tests/dock.js` | 16/16 |
+| `tests/components.js` | 18 pages, 0 problems |
+| `tests/layout.js --strict-start` (he/en/ru × dark/light × 360/390/1280, 7 screens) | 126 shots, 0 problems |
+| Pixel comparison with gym-v80 | Only Home changed; the workout, Program without a program, exercises, profile and stats screenshots are identical |
+
+**`homeRecoverySuggestion`** (he/en/ru) covers four cases:
+- push session 1 h ago, no plan: a fresh-muscles suggestion with the reason; readiness is not "full"; the coach line agrees; "repeat last workout" starts that workout; Start starts the fresh session;
+- the same session 5 days ago: "repeat last workout" as before;
+- a weekly plan for today: the plan is kept with its warning, and Start starts it;
+- a program day today: the program day is kept with a recovery note.
+
+**`homeLayout`** (he/en/ru × 360/390):
+- the greeting includes the name;
+- 3 key numbers, and every notice is one line;
+- 3 recovery rows;
+- the today card is on the first screen;
+- "Open map" reaches the map;
+- the first-steps line hides for good;
+- a new user sees "–" and no recovery rows.
+
+**`programScreen`** (he/en/ru):
+- header, week card and segments, a 7-day strip with 3 training days and today marked;
+- Start only on today's card;
+- week B is a read-only preview, keeps focus and does not change the saved program;
+- the strip opens and shows a day;
+- swap still changes the program;
+- Start starts today's session of the current week.
+
+### 12.5 Known issues
+- Home is longer below the fold than the mockup, because the existing body map, history, quick actions and routines stay. Nothing was removed.
+- The coach line on Home is the existing coach card, restyled only by position. The coach screen itself is step 7.
+- Russian labels make the today card and day cards taller at 360 px (two-line meta), but nothing is clipped.
 - Desktop Chromium only; the real-device checks in section 7 still apply.

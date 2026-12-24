@@ -54,6 +54,9 @@ node tests/dock.js                     # Home action dock
 | workoutCard (P3B) | Active workout card in he/en/ru: shows the next set, steppers (2.5 kg / 5 lb, reps ≥ 0) and typing write the same set as the table, 0 reps refused, Done set saves and starts the rest, rest-timer bar fits, earlier sets editable, reload keeps position, Finish from the dock; supersets round-robin; desktop card button; gym mode opens |
 | qaEditSync (P3B QA-2) | Editing a done set from its chip, key by key, in he/en/ru: focus and caret kept, chip, header volume/sets and PR badge update at once, same after refresh |
 | qaRestTimerClear (P3B QA-3) | After Done set, the rest timer does not cover the card's steppers or the Done set dock, and the steppers are not under the header: he/en/ru at 320×568, 360×640, 360×740, 390×664, 390×844 |
+| homeRecoverySuggestion (P3B step 5) | Home in he/en/ru: right after a push session with no plan, it suggests fresh muscles with the reason, keeps "repeat last workout" working, and the coach line agrees; recovered: repeat as before; weekly plan and program day are kept with a recovery note |
+| homeLayout (P3B step 5) | Home at 360/390 in he/en/ru: greeting with name, 3 key numbers, one-line notices, 3 recovery rows, today card on the first screen, Open map, first-steps line hides; new user sees no invented numbers |
+| programScreen (P3B step 5) | Program in he/en/ru: week card and segments, 7-day strip, Start only on today, week B read-only preview that keeps focus and storage unchanged, strip opens a day, swap works, Start starts this week's session |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |
