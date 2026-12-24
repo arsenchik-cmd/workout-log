@@ -158,6 +158,7 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before step 7 (Stats, Profile, Coach) | `checkpoint/phase3b-step7-start` (= gym-v86 + docs, `5dd3cad`) |
 | Before step 6b (Recovery map) | `checkpoint/phase3b-step6a` (= gym-v85, `28d94ce`) |
 | Before step 6 (Exercises and Recovery) | `checkpoint/phase3b-step6-start` (= gym-v84, `07cdab3`) |
 | Before QA-5 follow-up | `checkpoint/phase3b-qa5b-start` (= gym-v83, `ba7621b`) |
@@ -678,3 +679,84 @@ The start point is `checkpoint/phase3b-step6-start` = `07cdab3` (gym-v84).
 - Equipment has four classes because the data has no finer split. Machine and cable are one class.
 - A muscle that appears only on the back is selected by flipping the figure. Combined regions (for example abs and obliques) highlight together.
 - Desktop Chromium only; the real-device checks in section 7 still apply.
+
+## 16. Step 7: Stats, Profile, Coach (gym-v87)
+
+Scope from `docs/PHASE3A_DESIGN.md` section 5 item 7 and the section 4 rows for these screens:
+
+| Screen | Approved change | Kept exactly as before |
+|---|---|---|
+| Stats | Period switch, one large estimated-max trend per lift, three totals, recent records | All numbers and formulas |
+| Profile | Profile header, body-weight and nutrition tiles, one settings list, sync and backup status | kg storage, backup format, sign-in, sync |
+| Coach | One "today's call" with reasons, short insight cards, quick questions | Coaching algorithm and its output |
+
+Commit `ee996a7` (gym-v87), checkpoint `checkpoint/phase3b-step7`. Start point `checkpoint/phase3b-step7-start` = `5dd3cad`.
+
+### 16.1 Stats
+- The page tabs are one row that scrolls sideways (44 px targets); the page itself no longer overflows.
+- The overview starts with the new block: period switch (4 weeks, 12 weeks, 1 year; view state only, not stored), lift chips for
+  the three exercises logged most often with weight in the period, the estimated 1RM of the latest session of that lift with its
+  change over the period, and a trend chart (`series()` points, same Epley formula), then workouts, volume (`vol()`, `volF()`)
+  and new records for the period, and up to five recent records.
+- A record is a set in the period that beats every earlier set of that exercise. With earlier history this is the weekly
+  report's rule; the first ever session of an exercise is not a record.
+- The weekly summary card, all-time numbers, consistency calendar, muscle sets and every sub-page are unchanged below.
+
+### 16.2 Profile
+- After the header: a body-weight tile (latest weigh-in, change since the weigh-in about 3 weeks earlier, small trend line;
+  opens the body-weight section in Stats) and an eaten-today tile (today's kcal of target and protein, the same numbers as the
+  nutrition ring; opens the nutrition section). Without a profile the second tile opens profile setup.
+- One settings list on the page: weight unit, language, appearance, default rest (the existing handlers and stored keys),
+  workout reminders (existing sheet) and all settings (the existing sheet: timer, progression, bar, backup).
+- `setUnit`, `setTheme` and `setLang` now reopen the settings sheet only when it is open, so using them on the page keeps the
+  page and keeps focus. Stored weights stay in kg.
+- Sync and backup status: signed in shows "Saved to your account" with the live sync status and Sync now; otherwise "Saved on
+  this device only" with the last backup date, Sign in (existing sign-in in settings) and Backup (the existing backup file,
+  same format).
+- The nutrition goal and food diary follow under a "Nutrition" heading, unchanged. History, achievements, measurements and photos
+  links stay at the end; the settings link moved into the settings list.
+
+### 16.3 Coach
+- Today's call: the heading and text are `coBrief()` output, unchanged, with its existing buttons. Under it, three facts read from
+  data the call already uses: average estimated recovery, this week's workouts of the goal, and the last workout. They are shown
+  only with history and do not change the call.
+- Purple and blue surfaces replaced by neutral cards with one accent (scoped to the coach sheet; the Home coach card and the
+  post-workout note are unchanged). Today's weights, insights and the questions are the existing content.
+- No new buttons: insight cards keep the one action that existed (stretching); the approved mock-up's example actions ("Apply to
+  today", "Plan my week") have no existing function and were not added. The quick questions are the existing questions with
+  their answers.
+
+### 16.4 Files
+- `js/app.js`: `prsWin()`, `stProgress()` and the overview call; `meTiles()`, `meSet()`, the order in `viewMe()`, `meLinks()`
+  without the settings row; `coWhy()` and the brief markup in `openCoach()`; `stPer`/`stLift` actions; `setUnit`/`setTheme`/
+  `setLang` sheet condition; `syPaint()` also updates the Profile status line.
+- `js/i18n.js`, `js/i18n-ru.js`: 29 keys per language (`st*`, `me*`, `coCall`, `coWhyL`, `coR_*`).
+- `css/app.css`: three blocks appended ("Phase 3B · step 7 · Stats / Profile / Coach sheet").
+- `sw.js`: gym-v87. `tests/baseline.js`: `statsScreen`, `profileScreen`, `coachSheet`.
+
+### 16.5 Tests
+- `node tests/baseline.js`: **42/42 PASS** (39 existing + 3 new). The three new tests fail on `5dd3cad`.
+  - `statsScreen`: he/en/ru at 360 px: no page overflow, tab row scrolls; default 12 weeks; estimated max, workouts, volume and
+    record count checked against an independent calculation from the stored workouts, for 12 and 4 weeks; keyboard switch keeps
+    focus; lift switch; existing sections and the strength picker; no stored change; empty history.
+  - `profileScreen`: he/en/ru at 360 px: tiles show stored values and open their sections; six settings rows, named controls,
+    no overflow; unit, theme, rest and language work on the page without opening a sheet, stored kg and data unchanged; all
+    settings, unit inside the sheet, reminders; backup file downloads; no-profile state.
+  - `coachSheet`: he/en/ru: today's call equals the coaching text for the logged-today case and for a new user; facts; no button
+    without an action; no purple surface; no raw code; all questions present and open; the call's action runs without errors.
+- `check-sw-version` OK; dock 16/16; components 18 pages, 0 problems; layout 126 shots, 0 problems.
+- Pixel comparison with `5dd3cad` (252 shots): only Stats and Profile differ (72); Home, Workout, Program, Plan and Exercises
+  are identical.
+
+### 16.6 Known issues and limitations
+- Profile puts settings and sync above the food diary as approved; someone who logs food daily scrolls further (the eaten-today
+  tile jumps there in one tap).
+- The trend uses the period's sessions; with one session in the period it shows the value without a chart.
+- Insight cards have an action only where one existed; no new coach actions were invented.
+- Desktop Chromium only; the real-device checks in section 7 still apply.
+
+### 16.7 Recorded for step 8 (final polish), not fixed here
+- From step 6 QA: duplicate or trailing separators in some exercise search results. Cause found: in `libRes()` a matched
+  concept key with no label in `T.xcon` still adds " · ", so "curl" results read "Arms · ". Also seen: the search "row"
+  lists "Chest press machine" as "pull". Both are left for step 8.
+
