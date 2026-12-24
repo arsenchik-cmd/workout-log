@@ -132,7 +132,7 @@ with a stand-in that issues emulator-only tokens, so real sign-in is not covered
 | acctTabsDelayedWrite | A tab that misses the switch notice writes (and has a download in flight) after another tab signed out: refused, reloaded, nothing reaches the data without an account |
 | acctTabsSimultaneous | Two tabs sign out at the same moment, offline, with an upload pending: one switch, nothing doubled or mixed, the upload reaches alice on return |
 | acctPhotos | IndexedDB photos: uploaded to the owner only, not in the backup, not visible or uploaded for bob, image kept when bob deletes a shared id, back for alice |
-| acctLegacy | Uncertain legacy ownership: other-account warning with Keep separate first, same email asked normally, expired old session put aside, mismatched session, unreadable sync record |
+| acctLegacy | Legacy data synced before (owner uncertain): hidden at the update with a notice; bob gets nothing; the same email without cloud evidence gets nothing; with evidence it is offered (Keep hidden / Add from Settings) and the hidden copy is kept; reopened gym-v93 guest copy hidden; storage full locks; genuine guest data stays visible; unreadable sync record; expired and mismatched old sessions |
 
 `tests/stale-client.js [old-ref]` (no emulator) serves the real gym-v73 files from `main`, then this checkout, on one local
 origin, and measures what a release reaches: an open old tab keeps the old code, a new tab gets the new code (two

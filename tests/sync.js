@@ -101,6 +101,9 @@ const cloudP=async uid=>{const r=await fetch(`${E.base}/v1/projects/${PROJECT}/d
 /* the manual backup from Settings (shown while signed out) */
 async function backup(p){await p.click('#hset');await p.waitForTimeout(600);if(!(await p.$('[data-act=bkFile]')))throw new Error('no backup button; sheet: '+(await p.evaluate(()=>(document.querySelector('#m.on')?.innerText||'none').slice(0,200)))+' sync '+(await p.evaluate(()=>localStorage.getItem('gym.sync'))));const dl=p.waitForEvent('download',{timeout:8000});await p.evaluate(()=>document.querySelector('[data-act=bkFile]').click());
   const d=await dl;const f=await d.path();const t=require('fs').readFileSync(f,'utf8');await p.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await p.waitForTimeout(300);return t}
+const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length.toString(36)};
+/* hidden legacy copies on the device: [{m: meta, hist}] */
+const legacy=p=>p.evaluate(()=>{const o=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^gym\.acct\.(~[^.]+)\.meta$/.exec(k||'');if(m)o.push({m:JSON.parse(localStorage.getItem(k)),hist:JSON.parse(localStorage.getItem(`gym.acct.${m[1]}.gym.hist`)||'[]')})}return o});
 const close=async(...ps)=>{for(const p of ps){assert(!p.errors.length,'page errors: '+p.errors.join(' | '));await p.ctx.close()}};
 
 const TESTS={
@@ -351,28 +354,49 @@ const TESTS={
     assert((await A.evaluate(()=>localStorage.getItem('gym.photos')))==='[]'&&await hasPhoto(A,'PA1'),'deleting in bob\'s list removed alice\'s image');
     await A.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await A.waitForTimeout(500);
     await signOut(A);await signIn(A,'alice');assert((await photosShown(A))===1,'alice photo not shown after return');await close(A)},
-  /* legacy data whose owner is uncertain is never linked automatically */
-  async acctLegacy(){await E.reset();const SY=e=>({uid:'',email:e,name:'',last:'2026-01-01',snap:{'gym.hist':{X:'h1'}},kvU:{},phUp:{},at:1});
-    /* signed out on gym-v91 or earlier after syncing with alice: bob is warned and Keep separate leads */
-    let A=await device({data:{'gym.hist':[FULL()],'gym.sync':SY('alice@example.test')}});await A.click('#hset');await A.waitForTimeout(600);await A.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});
-    await A.fill('#sye','bob@example.test');await A.fill('#syp','correct-horse');await A.click('[data-act=syIn]');await A.waitForTimeout(900);
-    const t=await A.evaluate(()=>document.querySelector('#m.on .sub')?.textContent||''),first=await A.evaluate(()=>document.querySelector('.acbtns .pri')?.dataset.act);
-    assert(t.includes('synced before with another account')&&first==='acSep','bob not warned: '+t.slice(0,70)+' / '+first);if(process.env.SYSHOTS)await A.screenshot({path:process.env.SYSHOTS+'/legacy-en.png'});
-    const nav=A.waitForNavigation({timeout:5000}).catch(()=>null);await A.click('[data-act=acSep]');await nav;await A.waitForTimeout(1500);
-    assert(!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~'))&&(await hist(A)).length===0,'uncertain data reached bob');await close(A);
-    /* the same account that synced it: the normal question */
-    A=await device({data:{'gym.hist':[FULL()],'gym.sync':SY('alice@example.test')}});await signIn(A,'alice','sep');
-    assert(A.asked&&await A.evaluate(()=>!!document)&&!(await cloud('alice'))['w~X'],'alice: uncertain data linked without a choice');await close(A);
-    /* signed in on an old version, but the session is gone: the data goes aside under that account, not to the next one */
-    A=await device({data:{'gym.hist':[FULL()],'gym.profile':{...PROFILE,name:'Alice'},'gym.sync':{...SY('alice@example.test'),uid:'alice'}}});await A.waitForTimeout(2500);
-    assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!/Session X/.test(await A.evaluate(()=>document.body.innerText)),'session gone: data still shown or not kept for alice');
-    await signIn(A,'bob');assert(!A.asked&&(await hist(A)).length===0&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'bob got alice data');await close(A);
-    /* the sync record names alice but the browser's session is bob's: alice's data goes aside, bob gets none of it */
-    A=await device({data:{'gym.hist':[FULL()],'gym.sync':{...SY('alice@example.test'),uid:'alice'},'__fbUid':'bob'}});await A.waitForTimeout(3000);
-    assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'mismatched session: alice data not isolated');await close(A);
-    /* an unreadable sync record: data without an account, asked before linking */
+  /* Phase 4B.2 legacy checkpoint: data synced before with an account, owner uncertain (signed out on gym-v91 or earlier).
+     Hidden and isolated at the update; offered back only to an account whose own cloud proves this device synced with it,
+     never on the email alone, and only with the user's confirmation; nothing deleted; genuine guest data unaffected. */
+  async acctLegacy(){await E.reset();const N1=W('new1',1,[{name:'סקוואט',note:'',sets:sets(3,75)}]);
+    const SY=(e,snap)=>({uid:'',email:e,name:'',last:'2026-01-01',snap,kvU:{},phUp:{},at:1}),EV={'gym.hist':{X:hsh(JSON.stringify(FULL()))}};
+    /* hidden at the first start; bob gets nothing and is not asked */
+    let A=await device({data:{'gym.hist':[FULL(),N1],'gym.profile':{...PROFILE,name:'Alice'},'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(1200);
+    const t0=await A.evaluate(()=>document.querySelector('#toastm')?.textContent||'');
+    assert((await hist(A)).length===0&&!/Session X|Alice/.test(await A.evaluate(()=>document.body.innerText))&&(await legacy(A)).length===1,'legacy data not hidden');
+    assert(t0===await A.evaluate(()=>TX.en.acLegHid),'no notice: '+t0);
+    await A.click('#hset');await A.waitForTimeout(600);assert(await A.$('#aclegacy'),'no legacy note in settings');await A.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await A.waitForTimeout(300);
+    await signIn(A,'bob');await syncNow(A);assert(!A.asked&&!(await A.$('#aclegq'))&&(await hist(A)).length===0&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'bob got or was offered legacy data');await close(A);
+    /* the same email, no evidence in the account's cloud: not offered, stays hidden */
+    A=await device({data:{'gym.hist':[FULL(),N1],'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(800);await signIn(A,'alice');await A.waitForTimeout(1500);
+    assert(!(await A.$('#aclegq'))&&(await hist(A)).length===0&&!Object.keys(await cloud('alice')).some(k=>k.startsWith('w~')),'offered or uploaded on a matching email alone');await close(A);
+    /* evidence: alice's cloud holds X exactly as this device last synced it. Offered (1 item never uploaded); Keep hidden first, then Add */
+    await E.reset();await writeAs('alice',FULL());
+    A=await device({data:{'gym.hist':[FULL(),N1],'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(800);await signIn(A,'alice');await A.waitForTimeout(2000);
+    const q=await A.evaluate(()=>document.querySelector('#m.on .sub')?.textContent||'');assert(await A.$('#aclegq')&&q.includes('1 item was'),'not offered with evidence: '+q.slice(0,80));
+    if(process.env.SYSHOTS)await A.screenshot({path:process.env.SYSHOTS+'/legacy-offer-en.png'});
+    await A.click('[data-act=acLegKeep]');await A.waitForTimeout(1500);assert(!(await cloudW('alice','new1'))&&!(await hist(A)).some(w=>w.id==='new1'),'Keep hidden added data');
+    await A.click('#hset');await A.waitForTimeout(600);const nav=A.waitForNavigation({timeout:6000}).catch(()=>null);await A.click('[data-act=acLegReview]');await A.waitForTimeout(500);await A.click('[data-act=acLegAdd]');await nav;await A.waitForTimeout(3000);
+    assert((await hist(A)).map(w=>w.id).sort().join()==='X,new1'&&cnt(await cloudW('alice','new1'))===3,'Add: '+(await hist(A)).map(w=>w.id));
+    const lg=await legacy(A);assert(lg.length===1&&lg[0].m.added.includes('alice')&&lg[0].hist.length===2,'hidden copy not kept or not marked');await close(A);
+    /* data kept aside as data without an account by gym-v93 (Keep separate) that was synced before: hidden when it opens */
+    A=await device({str:{'gym.owner':'bob','gym.sync':JSON.stringify({uid:'bob',email:'bob@example.test',name:'Bob Test',last:'',snap:{},kvU:{},phUp:{},at:1}),'gym.lang':'"en"','__fbUid':'bob',
+      'gym.acct.-.gym.hist':JSON.stringify([FULL()]),'gym.acct.-.gym.sync':JSON.stringify(SY('alice@example.test',EV)),'gym.acct.-.meta':JSON.stringify({guest:true,t:now,keys:['gym.hist','gym.sync']})}});await A.waitForTimeout(1500);
+    await signOut(A);await A.waitForTimeout(800);assert((await hist(A)).length===0&&!/Session X/.test(await A.evaluate(()=>document.body.innerText))&&(await legacy(A)).length===1,'reopened legacy data shown');await close(A);
+    /* storage full at the update: locked (nothing shown), hidden properly once space is free */
+    A=await device({data:{'__full':'1','gym.hist':[FULL()],'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(1000);
+    assert(await A.$('#aclockh')&&!/Session X/.test(await A.evaluate(()=>document.body.innerText))&&(await hist(A)).length===1,'storage full: not locked or data lost');
+    await A.evaluate(()=>localStorage.removeItem('__full'));await A.reload();await A.waitForTimeout(1200);assert(!(await A.$('#aclockh'))&&(await hist(A)).length===0&&(await legacy(A)).length===1,'not hidden after space freed');await close(A);
+    /* genuine guest data (never synced) stays visible and is linked only by choice */
+    A=await device({data:{'gym.hist':[FULL()],'gym.sync':SY('',{})}});await A.waitForTimeout(800);assert((await hist(A)).length===1&&/Session X/.test(await A.evaluate(()=>document.body.innerText)),'guest data hidden');
+    await signIn(A,'bob','sep');assert(A.asked&&!(await cloud('bob'))['w~X'],'guest data linked without a choice');await close(A);
+    /* unreadable sync record: data without an account, asked before linking */
     A=await device({str:{'gym.hist':JSON.stringify([FULL()]),'gym.sync':'{broken','gym.lang':'"en"','gym.profile':JSON.stringify(PROFILE)}});await signIn(A,'bob','sep');
-    assert(A.asked&&!(await cloud('bob'))['w~X'],'unreadable sync record: linked without a choice');await close(A)},
+    assert(A.asked&&!(await cloud('bob'))['w~X'],'unreadable sync record: linked without a choice');await close(A);
+    /* signed in on an old version, session gone: put aside under that account; a mismatched session: same */
+    A=await device({data:{'gym.hist':[FULL()],'gym.sync':{...SY('alice@example.test',EV),uid:'alice'}}});await A.waitForTimeout(2500);
+    assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1,'session gone: not kept for alice');await close(A);
+    A=await device({data:{'gym.hist':[FULL()],'gym.sync':{...SY('alice@example.test',EV),uid:'alice'},'__fbUid':'bob'}});await A.waitForTimeout(3000);
+    assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'mismatched session: alice data not isolated');await close(A)},
   /* consent and kept-data texts in he/en/ru, and the sheet fits a 360 px phone */
   async acctTexts(){for(const lang of['he','en','ru']){await E.reset();const A=await device({lang,data:{'gym.hist':[FULL()]}});
     await A.setViewportSize({width:360,height:740});await A.click('#hset');await A.waitForTimeout(700);await A.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});

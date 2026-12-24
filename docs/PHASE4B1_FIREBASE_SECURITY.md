@@ -347,7 +347,59 @@ Updating the service worker is therefore **not** evidence that every client is s
 - Unsaved changes held in memory because storage failed are lost if the session ends elsewhere (privacy first).
 - A change made in another tab within 350 ms of a sign-out may be refused.
 - Stale gym-v73 apps remain unsafe until reopened; only the optional version gate (step 5) can stop them server-side.
-- Legacy data that an old version left on screen after signing out (sync record with an email, no uid) stays visible on
-  the device as data without an account, exactly as gym-v73 shows it today; it is only protected from being linked
-  without a choice. Option for the owner's decision (not implemented, it changes what a signed-out device shows after the
-  update): keep such data hidden for that email and open it only when an account with that email signs in.
+- ~~Legacy data that an old version left on screen after signing out stays visible as data without an account.~~
+  Fixed in gym-v94 (section 11).
+
+## 11. Legacy account privacy checkpoint (Phase 4B.2 start), gym-v94
+
+| Item | Value |
+|---|---|
+| Start checkpoint | branch `checkpoint/phase4b2-start` → `24045fb` (gym-v93, approved for development) |
+| Version | `gym-v94` (`develop` and staging only) |
+| Storage migration | None. The existing kept-copy mechanism is reused under a new owner name (`gym.acct.~<id>.*`); no key changes format; nothing is deleted |
+
+### 11.1 What counts as legacy data
+Data with no owner (`gym.owner` absent) whose sync record has no uid but shows that it was synced with an account
+before: an email, or a non-empty sync history (`snap`). gym-v91 and earlier left it on screen after signing out.
+Genuine guest data (never synced: no sync record, or one without an email and without sync history) is unchanged:
+visible, and linked to an account only by the explicit choice of section 9.
+
+### 11.2 Behaviour
+- At the first start of gym-v94 the legacy data is moved, all or nothing through the switch journal, into its own hidden
+  kept copy. The workspace opens as an empty guest workspace (or the guest data kept aside, if any). A one-time notice
+  says it is kept hidden and nothing was deleted; signed-out Settings say so too, without naming any account.
+- It is never shown, uploaded, merged or offered to an account on its own.
+- Storage too full to move it: the app starts locked (section 10.1, without naming an account) and retries at every start.
+- Data kept aside as "data without an account" by gym-v93 (Keep separate) that is legacy is hidden the moment it reopens.
+
+### 11.3 Establishing ownership (never on the email alone)
+For every record a device synced, its sync record holds a hash of exactly the uploaded content (`snap[key][id]`,
+the same function in gym-v73 and gym-v94). After a signed-in account's first sync, the app reads that account's own
+cloud documents and establishes ownership of a hidden legacy copy only if **both**:
+1. the email of the account the device last synced with equals the signed-in account's email (necessary, not sufficient), and
+2. at least one record of the legacy sync record exists in the signed-in account's cloud with exactly that content hash
+   (only a device that synced with this account could hold it; record ids are random).
+Then, if the legacy copy has records the account's cloud does not hold exactly (changes never uploaded), the user is
+asked "Data from an earlier version … N items were never uploaded. Add to your account?" (Add / Keep hidden; later from
+Settings). Add joins lists by id (the account's copy wins unless the legacy workout holds every completed set of it and
+more), fills only missing single values, and uploads. **The hidden copy is never removed** (no irreversible step); it is
+marked as added for that account. If everything in it is already in the account, nothing is offered.
+
+Residual risk, documented: a gym-v73 device could have uploaded another person's data into this account (F6) before the
+update; matching then proves only that this device synced with this account, which is the relevant fact for offering
+this device's data back to it, and the user still confirms.
+
+### 11.4 Tests (`acctLegacy`, rewritten)
+Hidden at the update (notice, Settings note, nothing visible); bob gets nothing and is not asked; the same email with no
+evidence in the account's cloud: nothing offered or uploaded; with evidence: offered with the right count, Keep hidden
+uploads nothing, Add from Settings uploads the never-uploaded workout and keeps the hidden copy marked; gym-v93 guest copy
+that is legacy hidden when reopened; storage full: locked, then hidden once space is free; genuine guest data visible and
+linked only by choice; unreadable sync record; expired old session; mismatched session. On gym-v93 it fails ("legacy data
+not hidden").
+
+### 11.5 Limitations
+- Legacy data with no matching evidence (never synced records only, or the account's cloud changed every record since)
+  stays hidden with no way to open it in the app; nothing is deleted. Recovering it would need a deliberate owner
+  decision (for example a support export), which is out of scope.
+- A single-person device that signed out on gym-v73 and kept using the app opens empty after the update until that
+  person signs in; their post-sign-out workouts are offered only if the evidence check passes.
