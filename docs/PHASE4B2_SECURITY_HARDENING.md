@@ -149,8 +149,40 @@ the video iframe is allowed; the camera spotter gets the fake camera and the Med
 with only the usage log blocked; progress photos (blob) and the backup download; offline reload through the service
 worker; the Firebase SDK files load; no page errors. All existing suites run with the policy in place.
 
-## 4. App Check compatibility
-(section filled in the App Check substep)
+## 4. App Check compatibility (evaluation only; nothing enabled)
+
+Sources: https://firebase.google.com/docs/app-check , https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider ,
+https://firebase.google.com/docs/app-check/web/custom-resource , https://firebase.google.com/docs/app-check/web/debug-provider ,
+https://firebase.google.com/docs/app-check/enable-enforcement
+
+### 4.1 What the documentation says
+- Web providers: reCAPTCHA Enterprise (score-based keys, invisible; "Never add localhost as a domain" to the production
+  key), reCAPTCHA v3, or a custom provider.
+- The client gets a token with `getToken()` (compat: `firebase.appCheck().getToken(false)`); the SDK caches and refreshes
+  it. For requests the app makes itself, the documented pattern is the `X-Firebase-AppCheck` header; tokens must not be
+  put in URLs.
+- Session tokens have a configurable TTL of 30 minutes to 7 days.
+- Enforcement is switched on per product in the console (Cloud Firestore and Authentication are among them); it can take
+  up to 15 minutes; then "all unverified requests to that product will be rejected". Monitor the metrics first.
+- Local development and CI use the debug provider (`self.FIREBASE_APPCHECK_DEBUG_TOKEN`); debug tokens must stay private
+  and never ship.
+
+### 4.2 Fit with this app (REST sync)
+| Point | Assessment |
+|---|---|
+| SDK | The app uses the compat SDK (`firebase-app-compat`, `firebase-auth-compat`); App Check needs `firebase-app-check-compat` of the same version vendored next to them (about one more file; offline cache list and CSP updated) |
+| Sync requests | `syFetch` is one function: adding `X-Firebase-AppCheck: <token>` to every Firestore REST request is a small change. **Whether Firestore enforces App Check on direct REST calls carrying this header is not stated in the pages read**; it must be verified in a test Firebase project (the emulator does not enforce App Check) before any reliance |
+| Authentication | If Auth enforcement were enabled, the auth SDK attaches tokens itself once App Check is initialised |
+| CSP | reCAPTCHA Enterprise needs additions (its script and frame hosts, and `firebaseappcheck.googleapis.com` in `connect-src`); the API key allowlist needs the Firebase App Check API |
+| Offline | Token fetch fails offline; sync is offline anyway. The app must never block local use on App Check; on token failure it should send without the header while enforcement is off |
+| Privacy | reCAPTCHA evaluates the device and browser; this needs a privacy notice decision by the owner |
+| Old clients | Once enforced, every client without App Check (gym-v73 to gym-v96) loses cloud access. This is the strongest available server-side cut-off for stale clients (attested, unlike a self-reported version field), and also its main risk |
+
+### 4.3 Recommendation
+A later, separately approved step: (1) test project + debug provider in CI; (2) vendor the compat App Check file, send the
+header from `syFetch`, CSP and key allowlist updated; (3) release with enforcement **off** and watch the verified /
+unverified metrics; (4) enforce Firestore only after the stale-client steps of section 5 show old versions are gone.
+Production enforcement was **not** enabled and no App Check code was added in this phase.
 
 ## 5. Stale-client rollout strategy
 (section filled in the final substep)
