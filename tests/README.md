@@ -126,7 +126,19 @@ with a stand-in that issues emulator-only tokens, so real sign-in is not covered
 | acctSimultaneousWrites | Two devices of one account, one of another, and a stale client write at the same moment: converge, full workout kept, accounts isolated |
 | acctTwoTabs | Signing out in one tab reloads the other, which cannot write the account's data back |
 | acctUpgrade | From earlier versions: a signed-in device keeps its data with that account; a signed-out device with data asks first |
-| acctStorageFull | Storage too full to keep the data aside: nothing changes, still signed in, the user is told, sync continues |
+| acctStorageFull | Storage too full to put the data aside at sign-out: signed out, data locked in place (nothing shown, nothing deleted); bob signing in is signed out again and gets nothing; alice gets her data back (gym-v93; before: stayed signed in) |
+| acctSessionEndFull | The session ends while the app runs with storage full: locked at once and after reloads; bob blocked; once space is freed the next start puts alice's data aside |
+| acctCrashRecovery | Records every storage step of a sign-out (with an open workout and kept data without an account) and starts a fresh device at each step: no journal left, nothing lost, doubled, mixed, shown or stranded |
+| acctTabsDelayedWrite | A tab that misses the switch notice writes (and has a download in flight) after another tab signed out: refused, reloaded, nothing reaches the data without an account |
+| acctTabsSimultaneous | Two tabs sign out at the same moment, offline, with an upload pending: one switch, nothing doubled or mixed, the upload reaches alice on return |
+| acctPhotos | IndexedDB photos: uploaded to the owner only, not in the backup, not visible or uploaded for bob, image kept when bob deletes a shared id, back for alice |
+| acctLegacy | Uncertain legacy ownership: other-account warning with Keep separate first, same email asked normally, expired old session put aside, mismatched session, unreadable sync record |
+
+`tests/stale-client.js [old-ref]` (no emulator) serves the real gym-v73 files from `main`, then this checkout, on one local
+origin, and measures what a release reaches: an open old tab keeps the old code, a new tab gets the new code (two
+versions side by side), the old tab ignores the switch notice, a reload or the first online start updates, an offline
+app stays old, old data stays intact and unassigned. 10 checks; Firebase switched off; it adds and removes a temporary
+git worktree.
 | acctTexts | he/en/ru: choice sheet title, 44 px buttons inside a 360 px screen; closing the sheet holds sync with the right status and uploads nothing |
 
 The sign-in helper answers the "Data on this device" sheet explicitly (Add, unless a test says otherwise), so the first 9

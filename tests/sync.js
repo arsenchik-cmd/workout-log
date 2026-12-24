@@ -20,6 +20,7 @@ const FAKE_SDK=`(()=>{const tok=uid=>{const b=o=>btoa(unescape(encodeURIComponen
     async signInWithEmailAndPassword(e,p){if(p!=='correct-horse')throw{code:'auth/wrong-password'};const uid=e.split('@')[0];localStorage.setItem('__fbUid',uid);cur=U(uid);setTimeout(()=>cb&&cb(cur),0)},
     async createUserWithEmailAndPassword(e,p){return A.signInWithEmailAndPassword(e,p)},async signOut(){localStorage.removeItem('__fbUid');cur=null;setTimeout(()=>cb&&cb(null),0)},
     async sendPasswordResetEmail(){},async signInWithPopup(){throw{code:'auth/popup-blocked'}}};
+  window.__fbEnd=()=>{localStorage.removeItem('__fbUid');cur=null;cb&&cb(null)};
   window.firebase={apps:[],initializeApp(){const a={};this.apps.push(a);return a},auth:Object.assign(()=>A,{GoogleAuthProvider:function(){}})}})();`;
 const PROFILE={name:'A',sex:'m',age:27,h:178,w:80,act:2,goal:'bulk',diet:'all'};
 const now=Date.now(),DAY=864e5,M=6e4;
@@ -42,13 +43,19 @@ async function device(o={}){const ctx=await browser.newContext({viewport:{width:
     const x=await fetch(q.url().replace('https://firestore.googleapis.com',E.base),{method:q.method(),headers:{'content-type':'application/json',...(h.authorization?{authorization:h.authorization}:{})},body:q.postData()||undefined});
     const body=await x.text();r.fulfill({status:x.status,contentType:'application/json',headers:CORS,body})});
   await ctx.addInitScript(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(localStorage.getItem('__full')&&String(k).startsWith('gym.acct.'))throw new DOMException('full','QuotaExceededError');return set.call(this,k,v)}});
-  const data=o.raw?o.data:{'gym.profile':PROFILE,'gym.settings':{plan:{}},...(o.data||{})};
-  await ctx.addInitScript(([lang,data])=>{if(sessionStorage.__seeded||localStorage.getItem('__ctxSeeded'))return;sessionStorage.__seeded=1;localStorage.clear();localStorage.setItem('__ctxSeeded','1');localStorage.setItem('gym.lang',JSON.stringify(lang));
+  await ctx.addInitScript(()=>{addEventListener('storage',e=>{if(sessionStorage.getItem('__deaf'))e.stopImmediatePropagation()},true);
+    /* storage recorder: each localStorage step while window.__rec is set, kept in sessionStorage so it survives the reload */
+    const S=Storage.prototype,set=S.setItem,rm=S.removeItem,gt=S.getItem,op=o=>{const a=JSON.parse(gt.call(sessionStorage,'__ops')||'[]');a.push(o);set.call(sessionStorage,'__ops',JSON.stringify(a))};
+    S.setItem=function(k,v){if(window.__rec&&this===localStorage)op(['s',String(k),String(v)]);return set.call(this,k,v)};
+    S.removeItem=function(k){if(window.__rec&&this===localStorage)op(['r',String(k)]);return rm.call(this,k)}});
+  if(o.str)await ctx.addInitScript(str=>{if(localStorage.getItem('__ctxSeeded'))return;localStorage.clear();localStorage.setItem('__ctxSeeded','1');for(const[k,v]of Object.entries(str))localStorage.setItem(k,v)},o.str);
+  const data=o.str?{}:o.raw?o.data:{'gym.profile':PROFILE,'gym.settings':{plan:{}},...(o.data||{})};
+  if(!o.str)await ctx.addInitScript(([lang,data])=>{if(sessionStorage.__seeded||localStorage.getItem('__ctxSeeded'))return;sessionStorage.__seeded=1;localStorage.clear();localStorage.setItem('__ctxSeeded','1');localStorage.setItem('gym.lang',JSON.stringify(lang));
     for(const[k,v]of Object.entries(data))localStorage.setItem(k,JSON.stringify(v))},[o.lang||'en',data]);
   const p=await ctx.newPage();p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));if(process.env.SYDBG)p.on('console',m=>console.log('console:',m.text().slice(0,300)));p.st=st;p.ctx=ctx;
   await p.goto(BASE+'/index.html');await p.waitForTimeout(900);return p}
 const hist=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('gym.hist')||'[]'));
-const syncAt=p=>p.evaluate(()=>(JSON.parse(localStorage.getItem('gym.sync')||'{}').at)||0);
+const syncAt=p=>p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('gym.sync')||'{}').at||0}catch{return 0}});
 async function waitSync(p,since,ms=20000){const t=Date.now();while(Date.now()-t<ms){if(await syncAt(p)>since&&!(await p.evaluate(()=>document.querySelector('.sybadge.busy'))))return;await p.waitForTimeout(250)}throw new Error('sync did not complete')}
 /* signs in through the settings form. Data not linked to any account on the device needs a choice (Phase 4B.1 follow-up):
    choice 'add' (default, the earlier behaviour, now with explicit consent), 'sep' or 'cancel'. A choice that opens kept
@@ -74,6 +81,26 @@ async function paste(p,text){await p.click('#hset');await p.waitForTimeout(700);
 async function signOut(p){if(!(await p.$('#m.on [data-act=syOut]'))){await p.click('#hset');await p.waitForTimeout(600)}await p.click('[data-act=syOut]');await p.waitForTimeout(400);
   const nav=p.waitForNavigation({timeout:8000}).catch(()=>null);await p.click('[data-act=askY]');await nav;await p.waitForTimeout(900)}
 const kept=(p,owner,k)=>p.evaluate(([o,k])=>JSON.parse(localStorage.getItem(`gym.acct.${o||'-'}.${k}`)||'[]'),[owner,k]);
+async function locked(p,when){const t=await p.evaluate(()=>document.body.innerText);
+  assert(await p.$('#aclockh'),when+': no locked screen');assert(!/Session X|Alice/.test(t),when+': alice data visible');
+  const raw=await p.evaluate(()=>JSON.parse(localStorage.getItem('gym.hist')||'[]'));assert(raw.length===1&&cnt(raw[0])===7,when+': data deleted');}
+/* storage still full: bob signs in on the locked device: he is signed out again, nothing of alice reaches him */
+async function bobBlocked(p){await p.click('#hset');await p.waitForTimeout(600);await p.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});
+  await p.fill('#sye','bob@example.test');await p.fill('#syp','correct-horse');await p.click('[data-act=syIn]');await p.waitForTimeout(2500);
+  await p.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await p.waitForTimeout(300);
+  await locked(p,'after bob signed in on the locked device');assert(!(await p.evaluate(()=>localStorage.getItem('__fbUid'))),'bob still signed in');
+  assert(!JSON.stringify(await cloud('bob')).includes('Alice')&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'alice data in bob account')}
+const seedPhoto=(p,id)=>p.evaluate(id=>new Promise((res,rej)=>{const c=document.createElement('canvas');c.width=60;c.height=80;const g=c.getContext('2d');g.fillStyle='#c33';g.fillRect(0,0,60,80);
+  c.toBlob(b=>{const r=indexedDB.open('hx-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>{const t=r.result.transaction('p','readwrite');t.objectStore('p').put({id,full:b,th:b});t.oncomplete=()=>{r.result.close();res()};t.onerror=rej}},'image/jpeg')}),id);
+const hasPhoto=(p,id)=>p.evaluate(id=>new Promise(res=>{const r=indexedDB.open('hx-photos',1);r.onsuccess=()=>{const q=r.result.transaction('p').objectStore('p').get(id);q.onsuccess=()=>{res(!!(q.result&&q.result.full));r.result.close()};q.onerror=()=>res(false)}}),id);
+/* the photo gallery, opened from the menu; counts images that actually loaded */
+async function photosShown(p){try{await p.click('#hmenu',{timeout:5000});await p.waitForTimeout(500);await p.evaluate(()=>document.querySelector('[data-act=navGo][data-go=ph]').click())}catch(e){await p.screenshot({path:'/tmp/claude-0/s/319484727342/scratchpad/s9/phfail.png'});throw new Error('gallery: '+e.message.slice(0,80))}await p.waitForTimeout(1500);
+  const n=await p.evaluate(()=>document.querySelector('#m.on')?[...document.querySelectorAll('#m img[data-ph]')].filter(i=>i.src&&i.complete&&i.naturalWidth>0).length:-1);
+  await p.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await p.waitForTimeout(400);return n}
+const cloudP=async uid=>{const r=await fetch(`${E.base}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}/p?pageSize=300`,{headers:{authorization:'Bearer owner'}});const j=await r.json();return Object.fromEntries((j.documents||[]).map(d=>[d.name.split('/').pop(),1]))};
+/* the manual backup from Settings (shown while signed out) */
+async function backup(p){await p.click('#hset');await p.waitForTimeout(600);if(!(await p.$('[data-act=bkFile]')))throw new Error('no backup button; sheet: '+(await p.evaluate(()=>(document.querySelector('#m.on')?.innerText||'none').slice(0,200)))+' sync '+(await p.evaluate(()=>localStorage.getItem('gym.sync'))));const dl=p.waitForEvent('download',{timeout:8000});await p.evaluate(()=>document.querySelector('[data-act=bkFile]').click());
+  const d=await dl;const f=await d.path();const t=require('fs').readFileSync(f,'utf8');await p.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await p.waitForTimeout(300);return t}
 const close=async(...ps)=>{for(const p of ps){assert(!p.errors.length,'page errors: '+p.errors.join(' | '));await p.ctx.close()}};
 
 const TESTS={
@@ -238,13 +265,114 @@ const TESTS={
     await A.waitForTimeout(1500);assert(cnt(await cloudW('alice','X'))===7,'signed-in device did not keep syncing');await close(A);
     const B=await device({data:{'gym.hist':[W('old',9,[{name:'סקוואט',note:'',sets:sets(2,70)}])],'gym.sync':{uid:'',email:'',name:'',last:'',snap:{},kvU:{},phUp:{},at:0}}});
     await signIn(B,'bob','sep');assert(B.asked&&!(await cloud('bob'))['w~old'],'signed-out device data uploaded without a choice');await close(B)},
-  /* storage too full to keep the account's data aside: nothing changes, still signed in, the user is told */
-  async acctStorageFull(){await E.reset();const A=await device({data:{'gym.hist':[FULL()]}});await signIn(A,'alice');
-    await A.evaluate(()=>localStorage.setItem('__full','1'));await A.click('#hset');await A.waitForTimeout(600);await A.click('[data-act=syOut]');await A.waitForTimeout(400);await A.click('[data-act=askY]');await A.waitForTimeout(1200);
-    const t=await A.evaluate(()=>document.querySelector('#toastm')?.textContent||'');
-    assert(t===await A.evaluate(()=>TX.en.acErr),'message: '+t);
-    assert((await hist(A)).length===1&&await A.evaluate(()=>JSON.parse(localStorage.getItem('gym.sync')).uid)==='alice'&&!(await A.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('gym.acct.')))),'state changed after a failed switch');
-    await A.evaluate(()=>localStorage.removeItem('__full'));await syncNow(A);assert((await profStatus(A)).startsWith('Synced'),'sync after failed switch');await close(A)},
+  /* storage too full to put the account's data aside when signing out: fail closed. Before (gym-v92): it stayed signed in
+     with the data on screen; when the session ended elsewhere the data stayed on screen signed out. Now the data is
+     locked in place, nothing is shown or deleted; another account cannot open anything; the owner gets it back. */
+  async acctStorageFull(){await E.reset();const A=await device({data:{'gym.hist':[FULL()],'gym.profile':{...PROFILE,name:'Alice'}}});await signIn(A,'alice');
+    await A.evaluate(()=>localStorage.setItem('__full','1'));await signOut(A);
+    await locked(A,'after sign-out with storage full');if(process.env.SYSHOTS)await A.screenshot({path:process.env.SYSHOTS+'/lock-en.png'});
+    assert(await A.evaluate(()=>!localStorage.getItem('__fbUid')&&JSON.parse(localStorage.getItem('gym.sync')||'{}').uid===''),'still signed in');
+    await bobBlocked(A);
+    await A.evaluate(()=>localStorage.removeItem('__full'));await signIn(A,'alice');
+    assert((await hist(A)).length===1&&cnt((await hist(A))[0])===7&&!(await A.$('#aclockh')),'alice did not get her data back');await close(A)},
+  /* the session ends while the app runs (token revoked, signed out elsewhere) and storage is full: locked at once */
+  async acctSessionEndFull(){await E.reset();const A=await device({data:{'gym.hist':[FULL()],'gym.profile':{...PROFILE,name:'Alice'}}});await signIn(A,'alice');
+    await A.evaluate(()=>localStorage.setItem('__full','1'));const nav=A.waitForNavigation({timeout:8000}).catch(()=>null);await A.evaluate(()=>window.__fbEnd());await nav;await A.waitForTimeout(1500);
+    await locked(A,'after the session ended with storage full');
+    await A.reload();await A.waitForTimeout(1500);await locked(A,'after a reload');
+    await bobBlocked(A);
+    /* space freed: the next start puts alice's data aside properly; bob then signs in with nothing of hers */
+    await A.evaluate(()=>localStorage.removeItem('__full'));await A.reload();await A.waitForTimeout(1500);
+    assert(!(await A.$('#aclockh'))&&(await kept(A,'alice','gym.hist')).length===1&&(await hist(A)).length===0,'not put aside after space was freed');
+    await signIn(A,'bob');assert((await hist(A)).length===0&&!JSON.stringify(await cloud('bob')).includes('Alice'),'bob got alice data');await close(A)},
+  /* crash or reload at every single storage step of a switch: replay each prefix of the recorded steps on a fresh device */
+  async acctCrashRecovery(){await E.reset();const G=W('g1',3,[{name:'סקוואט',note:'',sets:sets(3,70)}]),ops=[];
+    const S0={'gym.owner':'alice','gym.sync':JSON.stringify({uid:'alice',email:'alice@example.test',name:'Alice Test',last:'',snap:{},kvU:{},phUp:{},at:1}),'gym.hist':JSON.stringify([FULL()]),
+      'gym.profile':JSON.stringify({...PROFILE,name:'Alice'}),'gym.lang':'"en"','gym.cur':JSON.stringify({id:'C1',name:'Open',start:now-9*M,ex:[{name:'סקוואט',note:'',sets:[{w:'90',r:'5',done:true}]}]}),
+      'gym.acct.-.gym.hist':JSON.stringify([G]),'gym.acct.-.gym.profile':JSON.stringify({...PROFILE,name:'Guesty'}),'gym.acct.-.meta':JSON.stringify({guest:true,t:now,keys:['gym.hist','gym.profile']}),'__fbUid':'alice'};
+    const A=await device({str:S0});await A.waitForTimeout(800);await A.click('#hset');await A.waitForTimeout(600);await A.click('[data-act=syOut]');await A.waitForTimeout(400);
+    await A.evaluate(()=>{sessionStorage.removeItem('__ops');window.__rec=true});await A.click('[data-act=askY]');await A.waitForTimeout(3500);
+    ops.push(...JSON.parse(await A.evaluate(()=>sessionStorage.getItem('__ops')||'[]')));await close(A);
+    const steps=ops.filter(o=>o[1]!=='__ctxSeeded');assert(steps.length>15,'recorded steps: '+steps.length+' '+JSON.stringify(steps).slice(0,200));
+    const bad=[];
+    for(let n=0;n<=steps.length;n++){const st={...S0};for(const[o,k,v]of steps.slice(0,n)){if(o==='s')st[k]=v;else delete st[k]}
+      const D=await device({str:st});await D.waitForTimeout(2600);await D.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await D.waitForTimeout(200);
+      const r=await D.evaluate(()=>{const L={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);L[k]=localStorage.getItem(k)}
+        return{L,lock:!!document.querySelector('#aclockh'),txt:document.querySelector('#view').innerText}});
+      const L=r.L,ids=k=>{try{return(JSON.parse(L[k]||'[]')||[]).map(w=>w.id)}catch{return['?']}},wk=ids('gym.hist'),own=L['gym.owner']||'',signed=(L['__fbUid']||'')==='alice';
+      const xs=[...wk.filter(i=>i==='X'),...ids('gym.acct.alice.gym.hist').filter(i=>i==='X')],gs=[...wk.filter(i=>i==='g1'),...ids('gym.acct.-.gym.hist').filter(i=>i==='g1')];
+      const curOk=[L['gym.cur'],L['gym.acct.alice.gym.cur']].filter(x=>x&&x.includes('C1')).length===1;
+      const why=[L['gym.acct.txn']&&'journal left',r.lock&&'locked',xs.length!==1&&'alice workout x'+xs.length,gs.length!==1&&'guest workout x'+gs.length,!curOk&&'open workout',
+        wk.includes('X')&&wk.includes('g1')&&'mixed',wk.includes('X')&&own!=='alice'&&'alice data under owner "'+own+'"',wk.includes('g1')&&own&&'guest data under '+own,
+        !signed&&/Session X|Alice/.test(r.txt)&&'alice data shown signed out',!L['gym.acct.alice.meta']&&Object.keys(L).some(k=>k.startsWith('gym.acct.alice.'))&&'stray partial copy'].filter(Boolean);
+      if(why.length)bad.push(`step ${n}/${steps.length} (${(steps[n-1]||['-','start'])[1]}): ${why.join(', ')}`);await close(D)}
+    console.log(`      ${steps.length+1} crash points replayed, ${bad.length} problems`);assert(!bad.length,bad.slice(0,4).join(' | '))},
+  /* another tab misses the switch notice (delayed delivery) and then writes, while its download is still in flight:
+     the write is refused and the tab reloads; nothing reaches the data without an account; alice's data stays whole */
+  async acctTabsDelayedWrite(){await E.reset();const A=await device({data:{'gym.hist':[FULL()]}});await signIn(A,'alice');await writeAs('alice',W('late',1,[{name:'סקוואט',note:'',sets:sets(2,80)}]));
+    const T2=await A.ctx.newPage();T2.errors=[];T2.on('pageerror',e=>T2.errors.push(e.message));await T2.goto(BASE+'/index.html');await T2.waitForTimeout(1500);
+    await T2.evaluate(()=>{sessionStorage.setItem('__deaf','1');window.__mark=1});A.st.delay=3000;
+    await T2.evaluate(()=>{document.querySelector('#t-me').click()});await T2.waitForTimeout(400);await T2.evaluate(()=>document.querySelector('.mesync [data-act=syNow]')?.click());await T2.waitForTimeout(200);
+    await signOut(A);await T2.click('#hset');await T2.waitForTimeout(600);await T2.evaluate(()=>document.querySelector('[data-act=setUnit][data-u=lb]')?.click());
+    await T2.waitForTimeout(3500);A.st.delay=0;
+    const L=await A.evaluate(()=>({s:localStorage.getItem('gym.settings')||'',h:localStorage.getItem('gym.hist')||'[]',k:localStorage.getItem('gym.acct.alice.gym.hist')||'[]'}));
+    assert(!L.s.includes('"lb"')&&!L.h.includes('"X"')&&!L.h.includes('late'),'a write of the other tab reached the data without an account: '+L.s.slice(0,60)+' '+L.h.slice(0,40));
+    const kk=JSON.parse(L.k).map(w=>w.id);assert(kk.includes('X')&&kk.every(i=>i==='X'||i==='late'),'alice kept data: '+kk);
+    assert(!(await T2.evaluate(()=>window.__mark))&&!/Session X/.test(await T2.evaluate(()=>document.body.innerText)),'the other tab did not reload');
+    assert(!T2.errors.length,T2.errors.join('|'));await T2.close();
+    await signIn(A,'alice');await syncNow(A);assert((await hist(A)).map(w=>w.id).sort().join()==='X,late','alice after return: '+(await hist(A)).map(w=>w.id));await close(A)},
+  /* both tabs sign out at the same moment, offline, with an upload pending: one switch happens, nothing doubles or mixes */
+  async acctTabsSimultaneous(){await E.reset();const CURX={id:'P1',name:'Pull',start:now-30*M,ex:[{name:'חתירה במוט',note:'',sets:Array.from({length:3},(_,i)=>({w:'50',r:'8',done:i<2}))}]};
+    const A=await device({data:{'gym.hist':[FULL()],'gym.cur':CURX}});await signIn(A,'alice');
+    A.st.offline=true;await A.ctx.setOffline(true);await A.evaluate(()=>document.querySelector('#t-now')?.click());await A.waitForTimeout(400);await finish(A);await A.waitForTimeout(1500);
+    const T2=await A.ctx.newPage();T2.errors=[];T2.on('pageerror',e=>T2.errors.push(e.message));await T2.goto(BASE+'/index.html');await T2.waitForTimeout(1500);
+    for(const p of[A,T2]){await p.click('#hset');await p.waitForTimeout(600);await p.click('[data-act=syOut]');await p.waitForTimeout(400)}
+    await Promise.all([A,T2].map(p=>p.evaluate(()=>document.querySelector('[data-act=askY]').click())));await A.waitForTimeout(4500);
+    const L=await A.evaluate(()=>{const L={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);L[k]=localStorage.getItem(k)}return L});
+    const kh=JSON.parse(L['gym.acct.alice.gym.hist']||'[]').map(w=>w.id).sort().join();
+    assert(!L['gym.acct.txn']&&!L['gym.owner']&&kh==='P1,X'&&!(L['gym.hist']||'').includes('"X"')&&!Object.keys(L).some(k=>/^gym\.acct\.-\./.test(k)),'after simultaneous sign-out: kept '+kh+', keys '+Object.keys(L).filter(k=>k.startsWith('gym.acct')).join());
+    for(const p of[A,T2])assert(!/Session X/.test(await p.evaluate(()=>document.body.innerText))&&!(await p.$('#aclockh')),'a tab shows alice data or stays locked');
+    assert(!T2.errors.length&&!A.errors.length,[...A.errors,...T2.errors].join('|'));await T2.close();
+    A.st.offline=false;await A.ctx.setOffline(false);await signIn(A,'alice');await A.waitForTimeout(2500);
+    assert(cnt(await cloudW('alice','P1'))===2&&cnt(await cloudW('alice','X'))===7,'pending workout not uploaded after return');await close(A)},
+  /* photo images share one IndexedDB store: another owner never sees, uploads or backs them up, and deleting a photo
+     that a kept owner's list also names (possible after gym-v73 mixed accounts) keeps the image for that owner */
+  async acctPhotos(){await E.reset();const PL=[{id:'PA1',t:now-3*DAY,a:'f',w:60,h:80}];
+    const A=await device({data:{'gym.hist':[FULL()],'gym.photos':PL}});await seedPhoto(A,'PA1');await A.reload();await A.waitForTimeout(900);await signIn(A,'alice');await A.waitForTimeout(2500);
+    assert(Object.keys(await cloudP('alice')).includes('PA1'),'alice photo not uploaded to her account');
+    await signOut(A);const bk=await backup(A);assert(!bk.includes('PA1')&&!bk.includes('Session X'),'backup without an account holds alice data');
+    await signIn(A,'bob');await syncNow(A);
+    assert((await photosShown(A))===0,'bob sees alice photos');assert(!Object.keys(await cloudP('bob')).length&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('p~')),'alice photo in bob account');
+    assert(await hasPhoto(A,'PA1'),'alice photo image deleted');
+    /* bob's own list also names PA1 (mixed by an old version): he deletes it; the image stays for alice */
+    await A.evaluate(()=>localStorage.setItem('gym.photos',JSON.stringify([{id:'PA1',t:Date.now()-3*864e5,a:'f',w:60,h:80}])));await A.reload();await A.waitForTimeout(1200);
+    await A.click('#hmenu',{timeout:6000}).catch(e=>{throw new Error('click #hmenu: '+e.message.slice(0,40))});await A.waitForTimeout(500);await A.evaluate(()=>document.querySelector('[data-act=navGo][data-go=ph]').click());await A.waitForTimeout(900);
+    await A.click('[data-act=phView]',{timeout:6000}).catch(e=>{throw new Error('click [data-act=phView]: '+e.message.slice(0,40))});await A.waitForTimeout(500);await A.click('[data-act=phDel]',{timeout:6000}).catch(e=>{throw new Error('click [data-act=phDel]: '+e.message.slice(0,40))});await A.waitForTimeout(300);await A.click('[data-act=askY]',{timeout:6000}).catch(e=>{throw new Error('click [data-act=askY]: '+e.message.slice(0,40))});await A.waitForTimeout(800);
+    assert((await A.evaluate(()=>localStorage.getItem('gym.photos')))==='[]'&&await hasPhoto(A,'PA1'),'deleting in bob\'s list removed alice\'s image');
+    await A.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await A.waitForTimeout(500);
+    await signOut(A);await signIn(A,'alice');assert((await photosShown(A))===1,'alice photo not shown after return');await close(A)},
+  /* legacy data whose owner is uncertain is never linked automatically */
+  async acctLegacy(){await E.reset();const SY=e=>({uid:'',email:e,name:'',last:'2026-01-01',snap:{'gym.hist':{X:'h1'}},kvU:{},phUp:{},at:1});
+    /* signed out on gym-v91 or earlier after syncing with alice: bob is warned and Keep separate leads */
+    let A=await device({data:{'gym.hist':[FULL()],'gym.sync':SY('alice@example.test')}});await A.click('#hset');await A.waitForTimeout(600);await A.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});
+    await A.fill('#sye','bob@example.test');await A.fill('#syp','correct-horse');await A.click('[data-act=syIn]');await A.waitForTimeout(900);
+    const t=await A.evaluate(()=>document.querySelector('#m.on .sub')?.textContent||''),first=await A.evaluate(()=>document.querySelector('.acbtns .pri')?.dataset.act);
+    assert(t.includes('synced before with another account')&&first==='acSep','bob not warned: '+t.slice(0,70)+' / '+first);if(process.env.SYSHOTS)await A.screenshot({path:process.env.SYSHOTS+'/legacy-en.png'});
+    const nav=A.waitForNavigation({timeout:5000}).catch(()=>null);await A.click('[data-act=acSep]');await nav;await A.waitForTimeout(1500);
+    assert(!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~'))&&(await hist(A)).length===0,'uncertain data reached bob');await close(A);
+    /* the same account that synced it: the normal question */
+    A=await device({data:{'gym.hist':[FULL()],'gym.sync':SY('alice@example.test')}});await signIn(A,'alice','sep');
+    assert(A.asked&&await A.evaluate(()=>!!document)&&!(await cloud('alice'))['w~X'],'alice: uncertain data linked without a choice');await close(A);
+    /* signed in on an old version, but the session is gone: the data goes aside under that account, not to the next one */
+    A=await device({data:{'gym.hist':[FULL()],'gym.profile':{...PROFILE,name:'Alice'},'gym.sync':{...SY('alice@example.test'),uid:'alice'}}});await A.waitForTimeout(2500);
+    assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!/Session X/.test(await A.evaluate(()=>document.body.innerText)),'session gone: data still shown or not kept for alice');
+    await signIn(A,'bob');assert(!A.asked&&(await hist(A)).length===0&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'bob got alice data');await close(A);
+    /* the sync record names alice but the browser's session is bob's: alice's data goes aside, bob gets none of it */
+    A=await device({data:{'gym.hist':[FULL()],'gym.sync':{...SY('alice@example.test'),uid:'alice'},'__fbUid':'bob'}});await A.waitForTimeout(3000);
+    assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'mismatched session: alice data not isolated');await close(A);
+    /* an unreadable sync record: data without an account, asked before linking */
+    A=await device({str:{'gym.hist':JSON.stringify([FULL()]),'gym.sync':'{broken','gym.lang':'"en"','gym.profile':JSON.stringify(PROFILE)}});await signIn(A,'bob','sep');
+    assert(A.asked&&!(await cloud('bob'))['w~X'],'unreadable sync record: linked without a choice');await close(A)},
   /* consent and kept-data texts in he/en/ru, and the sheet fits a 360 px phone */
   async acctTexts(){for(const lang of['he','en','ru']){await E.reset();const A=await device({lang,data:{'gym.hist':[FULL()]}});
     await A.setViewportSize({width:360,height:740});await A.click('#hset');await A.waitForTimeout(700);await A.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});
@@ -258,6 +386,6 @@ const TESTS={
 };
 (async()=>{E=await startEmu();const srv=await serve();BASE='http://127.0.0.1:'+srv.address().port;browser=await chromium.launch();const res=[];
   try{for(const[name,fn]of Object.entries(TESTS)){if(only.length&&!only.includes(name))continue;const t0=Date.now();
-    try{await fn();res.push({name,ok:true});console.log(`PASS  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s`)}catch(e){res.push({name,ok:false});console.log(`FAIL  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s  ${String(e.message).split('\n')[0]}`)}}}
+    try{await fn();res.push({name,ok:true});console.log(`PASS  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s`)}catch(e){res.push({name,ok:false});if(process.env.SYSHOT){let i=0;for(const c of browser.contexts())for(const pg of c.pages())await pg.screenshot({path:`${process.env.SYSHOT}/${name}-${i++}.png`}).catch(()=>{})}if(process.env.SYSTACK)console.log(e.stack);console.log(`FAIL  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s  ${String(e.message).split('\n')[0]}`)}}}
   finally{await browser.close();srv.close();await E.stop()}
   const bad=res.filter(r=>!r.ok).length;console.log(`\n${res.length-bad}/${res.length} passed`);process.exit(bad?1:0)})().catch(e=>{console.error(e);process.exit(1)});

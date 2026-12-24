@@ -221,8 +221,133 @@ the result converge on the fuller copy.
   "Remove this account's data from this device" action would be a new feature.
 - Settings and language of a guest workspace with no personal data go with the first account that signs in (not
   personal data; documented).
-- If keeping data aside fails because storage is full while the session ends elsewhere, the data stays on screen
-  signed out and the user is told (switching is refused rather than losing data).
-- An interrupted switch (crash between steps) is recovered at the next start for the account case; a leftover kept
-  copy for the same owner blocks a further switch for that owner until resolved (reported as the storage error).
+- ~~If keeping data aside fails because storage is full while the session ends elsewhere, the data stays on screen
+  signed out.~~ Fixed in gym-v93 (section 10.1: locked in place).
+- ~~An interrupted switch can leave a stranded copy that blocks further switches.~~ Fixed in gym-v93 (section 10.2: journal).
 - Real Firebase sign-in, real devices and multiple real browser profiles were not tested (emulator and stand-in SDK).
+
+## 10. Final account isolation hardening, gym-v93
+
+| Item | Value |
+|---|---|
+| Start checkpoint | branch `checkpoint/phase4b1h-start` → `e96eacf` (gym-v92) |
+| Version | `gym-v93` (`develop` and staging only) |
+| Storage migration | None. New keys only (`gym.acct.txn`, the journal; present only during a switch); no existing key changes format; IndexedDB unchanged |
+
+### 10.1 Storage full when an account session ends: fail closed
+- Before (gym-v92): when the data could not be put aside, signing out was refused (the user stayed signed in), and when
+  the session ended elsewhere the data **stayed on screen signed out**.
+- Now: the data stays where it is but is **locked**. The sync record loses only its uid (a shorter value, so it can be
+  written on a full device; if even that fails, the sync record alone is removed: it holds bookkeeping, no workout
+  data, and the next sign-in rebuilds it from the account and merges by id). At every start the app sees an account's
+  data without that account signed in and tries to put it aside again; if that still fails it stays locked.
+- Locked means: every account key reads as empty, so nothing of the account is in memory; no account key can be
+  written; one screen replaces every view: "The data on this device is locked · it belongs to <email> · sign in with
+  that account to open it · nothing was deleted". Device settings (theme) still work.
+- The owner signing in unlocks it in place. Any other account signing in gets its own data only if the locked data can
+  now be put aside; otherwise it is signed out again (`acErr`) and the lock stays.
+- Voluntary sign-out with full storage now signs out and locks (the person handing over the device is no longer stuck
+  signed in). Sign-out is still refused, with the existing message, while changes are waiting for storage (Phase 2.1)
+  so they can be saved or backed up first; if the session ends elsewhere in that state, the app locks at once and those
+  unsaved in-memory changes are lost (they never reached storage).
+
+### 10.2 Interrupted switch: journal and recovery
+- Every switch writes `gym.acct.txn` `{id, f, t, p, at, lang}` before anything moves. Phases: `w` waiting for other
+  tabs (nothing moved), `c` copying the current owner aside (the workspace is untouched until the copy's meta record is
+  written, which commits it), `o` opening the next owner (workspace cleared; each kept key is moved in and only then
+  removed from the kept copy). Phase codes are one letter, so journal rewrites never need more space.
+- At start, a journal means a switch is unfinished: the app starts locked ("Finishing an account change…"), takes the
+  switch lock (Web Locks; other tabs wait), and finishes a committed switch or undoes an uncommitted one, then reloads.
+  If it cannot finish (storage full half-way), it stays locked with "Try again"; nothing is shown or deleted.
+- `acctCrashRecovery` records every storage step of a real sign-out (alice signed in, with an open workout, while data
+  without an account is kept on the device), then starts a fresh device at **every** step (a crash or reload there) and
+  checks: no journal left, not locked, alice's workout and open workout exist exactly once, the kept data without an
+  account exactly once, never both owners in the workspace, the workspace's owner matches its data, nothing of alice
+  shown signed out, no stranded partial copy. gym-v93: 0 problems at every crash point. gym-v92: 26 problems in 38 crash
+  points (stranded and duplicated copies).
+
+### 10.3 Several tabs
+- A switch is announced in the journal and starts after 350 ms, inside a Web Lock (`hx-acct`) where the browser has
+  one, so only one tab switches at a time. Other tabs reload on the notice (`storage` event).
+- If a tab misses or receives the notice late, its own writes are checked: every write of an account key first checks
+  that the owner is still the one the page loaded and that no switch is in progress; otherwise the write is refused and
+  the tab reloads. A sync reply arriving in such a tab is discarded the same way.
+- Tests: `acctTabsDelayedWrite` (a tab made deaf to the notice, with a download in flight, writes after the other tab
+  signed out: refused, reloaded, nothing reaches the data without an account; alice's data whole; on gym-v92 the write
+  landed in the data without an account), `acctTabsSimultaneous` (both tabs sign out at the same moment, offline, with
+  an upload pending: one switch, nothing doubled or mixed, the upload goes to alice on return), `acctTwoTabs`.
+- Limitation: a change made in another tab during the 350 ms before a sign-out may be refused (that tab reloads; the
+  change is not saved). Browsers without Web Locks fall back to the journal check alone.
+
+### 10.4 Photos (IndexedDB)
+- Images of all owners share the `hx-photos` store, keyed by random ids; each owner's photo list decides what it sees,
+  uploads (`syPhotos` walks only the list) and exports. Backups contain no photos and no photo ids (unchanged).
+- New: deleting a photo removes the image only if no kept owner's list on the device still names it (ids can be shared
+  only after gym-v73 mixed two accounts).
+- `acctPhotos`: alice's photo uploaded to her account only; the backup made after she signs out holds no photo id and
+  no workout of hers; bob sees no image, his account has no photo record; the image survives; bob deleting a photo whose
+  id alice's kept list also names keeps the image (on gym-v92 it was deleted); alice sees her photo again on return.
+- Limitation: images stay readable in the browser's storage (not encrypted), like all kept data.
+
+### 10.5 Legacy data with uncertain ownership
+| Upgrade case | Result |
+|---|---|
+| Signed in on an old version, session still valid | The data stays with that account (it already synced into it) |
+| Signed in on an old version, session gone (signed out elsewhere, token revoked) | Put aside under that account at the first start; the next account gets nothing |
+| Sync record names alice, the browser's session is bob's | Alice's data put aside under alice; bob gets none |
+| Signed out on an old version after syncing (sync record without uid, with an email or sync history) | Uncertain: data without an account. Signing in with a **different** email: "This device has data that was synced before with another account. Add it to … only if it is yours", **Keep separate** first. The same email: the normal question. Never linked without a choice |
+| Unreadable sync record | Data without an account; asked before linking |
+Test: `acctLegacy` (all five).
+
+### 10.6 Release and rollback strategy for stale gym-v73 clients
+**What a release does and does not reach** (measured by `tests/stale-client.js` with the real gym-v73 files from `main`):
+- gym-v73's service worker fetches app files network-first and activates new versions at once, but an **open tab keeps
+  running the old code** until it is reloaded or closed; there is no update prompt in gym-v73. A tab opened after the
+  release runs the new code, so **two versions run side by side** in one browser, and the old tab ignores the new code's
+  switch notice (it would keep writing the previous owner's data and, signed in, keep its old sync behaviour).
+- An installed app that stays offline keeps the old version until its first online start.
+- GitHub Pages serves app files with `cache-control: max-age=600`: for up to 10 minutes after a release, a reload can
+  still get old files from the browser's HTTP cache.
+- The server cannot tell gym-v73 apart: it writes the same documents, so the proposed rules accept it.
+Updating the service worker is therefore **not** evidence that every client is safe.
+
+**Plan (each step needs the owner's approval; none is done in this phase):**
+1. Deploy the proposed rules first. They are compatible with gym-v73 and immediately stop cross-account reads and writes on
+   the server (this is what protects other accounts' cloud data; it does not stop a stale gym-v73 app from uploading its
+   own on-screen data into whatever account signs in on it).
+2. Release gym-v93 to production.
+3. Wait at least 10 minutes (HTTP cache), then on **every** device that has used the app: close it completely (swipe it
+   away / close all tabs), open it online, and confirm the new version. The app shows no version number, so the check
+   is behaviour: Settings → Sign out shows "On this device it is kept but hidden until you sign in again" (gym-v92 and
+   later; gym-v73 says "stays in the cloud and on this phone"); press Cancel. Do this before anyone signs in with a
+   second account on a shared device. (A visible version label would be a small new feature; not added.)
+4. Until a device is confirmed, do not sign in with a different account on it.
+5. Optional, stronger (needs a separate approval, because it changes the cloud document format and deliberately breaks
+   sync for old apps): add a client version field to every document written by gym-v93+ and require it in the rules after
+   a grace period. Old apps then cannot upload at all (their data stays on the device, their sync shows an error) until
+   updated. It is the only server-side way to stop a stale gym-v73 app that is never reopened.
+6. Accounts already affected: gym-v93 cannot undo data a gym-v73 device uploaded into the wrong account. The owner can
+   review each account's data after the release (a manual step).
+
+**Rollback:**
+- Rules and app are independent; the rules can stay deployed if the app is rolled back.
+- **Do not roll the app back below gym-v93 on shared devices.** Older versions ignore `gym.owner`, the kept data and the
+  lock: gym-v73/v91 would bring back F6, and a device locked because of full storage would show the locked account's data
+  to anyone. Kept data stays hidden but intact under older versions and reappears after upgrading again.
+- Preferred: fix forward. If a rollback is unavoidable, roll back to gym-v93 (`develop` commit of this phase) or later,
+  and tell users to sign in with their own account before using the device.
+- `develop` rollback of this phase: `git reset --hard checkpoint/phase4b1h-start` (gym-v92) or `git revert` of this phase's
+  commit; on devices, gym-v92 ignores the journal (`gym.acct.txn`), which only exists during a switch.
+
+### 10.7 Remaining limitations
+- Not tested on real devices, real Firebase sign-in or real browser profiles (emulator, stand-in sign-in, Chromium).
+- Kept and locked data is hidden, not encrypted.
+- A locked device stays locked until the owner signs in or storage is freed; another account cannot use the device's
+  data area meanwhile (fail closed by design). There is still no "remove this account's data from this device" action.
+- Unsaved changes held in memory because storage failed are lost if the session ends elsewhere (privacy first).
+- A change made in another tab within 350 ms of a sign-out may be refused.
+- Stale gym-v73 apps remain unsafe until reopened; only the optional version gate (step 5) can stop them server-side.
+- Legacy data that an old version left on screen after signing out (sync record with an email, no uid) stays visible on
+  the device as data without an account, exactly as gym-v73 shows it today; it is only protected from being linked
+  without a choice. Option for the owner's decision (not implemented, it changes what a signed-out device shows after the
+  update): keep such data hidden for that email and open it only when an account with that email signs in.
