@@ -158,6 +158,7 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before QA-5 follow-up | `checkpoint/phase3b-qa5b-start` (= gym-v83, `ba7621b`) |
 | Before QA-4/QA-5 fixes | `checkpoint/phase3b-qa45-start` (= gym-v82, `74834d5`) |
 | Before step 5b (Program) | `checkpoint/phase3b-step5a` (= gym-v81, `786260d`) |
 | Before step 5 (Home and Program) | `checkpoint/phase3b-step5-start` (= gym-v80, `76328bd`) |
@@ -554,3 +555,25 @@ Corrections after the independent QA review of gym-v82 (`74834d5`). Commit `0945
 ### Limitation
 - Matching is by exercise names. A planned day whose exercises were mostly swapped mid-workout shows as "Workout logged today", not "done".
 - The rule may also count a workout started from somewhere else but containing the same exercises.
+
+## 14. QA-5 follow-up (gym-v84)
+
+QA reviewed gym-v83. QA-4 is approved. The 50% exercise rule from section 13 could still show a partial session as done. Fix commit `8986448`, checkpoint `checkpoint/phase3b-qa5b` (start: `checkpoint/phase3b-qa5b-start` = `ba7621b`).
+
+- **Rule:** a planned day is done only when one workout logged on that weekday this week contains every planned exercise of the current A/B week, each with at least its planned number of completed sets (halved in a deload week, exactly as Start sets them up).
+  - This is the only full confirmation the stored data allows, because workouts carry no link to a program day.
+  - Anything less shows the neutral "Workout logged" (today: "Workout logged today"), including a partial session, a different workout, or a planned session with one set skipped.
+- **Text:** the earlier-day label "Other workout logged" became the neutral "Workout logged" (he: נרשם אימון, ru: Тренировка записана). The coach heading from section 13 stays "Workout logged today".
+- **Unchanged:** history, data structures, A/B programs, recovery calculations, the Start flow.
+- **Test `programDayStatus`** (he/en/ru) now covers:
+  - full completion (all planned sets): done;
+  - one set short: logged;
+  - the QA case of 3 of 22 planned sets: logged, not done, and the strip's label does not say done;
+  - 1 of 4 exercises: logged;
+  - an unrelated workout: logged, coach agrees, history unchanged;
+  - nothing logged: no marker.
+  - Against gym-v83, both the one-set-short case and the 3-of-22 case fail (shown as done).
+- **Tests (gym-v84):** baseline **37/37 PASS**; check-sw OK; dock 16/16; components 0 problems; layout 126 shots, 0 problems.
+- **Limitations:**
+  - a session where planned exercises were swapped for alternatives, or sets were left unticked, shows "Workout logged", not done;
+  - extra sets or extra exercises do not stop it from counting as done.
