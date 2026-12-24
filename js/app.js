@@ -1833,6 +1833,8 @@ async function syRun(initial){if(!sy.uid||!syUser||syBusy||syHold||acctSwitching
     if(!initial)keys.forEach(k=>syDirty.add(k));syFails++}
   finally{syBusy=false;syPaint();if(syDirty.size||(initial&&syErr)){clearTimeout(syT);syT=setTimeout(()=>syRun(initial&&!!syErr),syErr?Math.min(3e5,15e3*2**(syFails-1)):1500)}}}
 addEventListener('online',()=>sy.uid&&syRun());
+/* Phase 4B.2: the sign-in form never submits (no inline handler, which the Content Security Policy forbids) */
+document.addEventListener('submit',e=>{if(e.target&&e.target.id==='syf')e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sy.uid&&Date.now()-sy.at>15e3)syRun()});
 /* UI */
 const syAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return !t?'':m<1?T.syNow:m<60?T.syMin(m):fmtS(t)};
@@ -1842,7 +1844,7 @@ function syCard(){if(!syOK())return'';
   if(!syA)setTimeout(()=>syLoadSdk().catch(()=>{}),0);
   return `<div class="sycard" id="sycard"><div class="syh"><i class="sycl" aria-hidden="true"></i><div><b>${T.syH}</b><small>${T.syP}</small></div></div>
    <button class="sygo" data-act="syGoogle"><i class="syg" aria-hidden="true"></i>${T.syGoogle}</button>
-   <details class="syem" ${syErr==='email'?'open':''}><summary>${T.syEmail}</summary><form id="syf" onsubmit="return false">
+   <details class="syem" ${syErr==='email'?'open':''}><summary>${T.syEmail}</summary><form id="syf">
     <input type="email" id="sye" autocomplete="email" inputmode="email" placeholder="${T.syEmailPh}" required><input type="password" id="syp" autocomplete="current-password" placeholder="${T.syPassPh}" minlength="6" required>
     <div class="row"><button type="button" class="pri" data-act="syIn">${T.syIn}</button><button type="button" class="ghost" data-act="syUp">${T.syUp}</button></div><button type="button" class="linkb" data-act="syReset">${T.syReset}</button></form></details>
    ${(k=>k.length?`<p class="note" id="ackept">${T.acKept(k.map(x=>x.email||x.name?`<bdi>${esc(x.email||x.name)}</bdi>`:'').filter(Boolean).join(', ')||'…')}</p>`:'')(acctList().filter(x=>x.id&&!x.legacy))}

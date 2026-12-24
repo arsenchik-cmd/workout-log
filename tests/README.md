@@ -25,6 +25,7 @@ node tests/dock.js                     # Home action dock
 |---|---|
 | layout.js | 6 screens × he/en/ru × dark/light × 360/390/1280 px, screenshots of the top and the end: sideways scroll, clipped tab labels, tab labels closer than 6 px, tabs under 44 px, dock overlap or clipping, Home start action not visible on the first phone screen (counted with `--strict-start`), content hidden under the bottom bars, page errors |
 | components.js | Every `.hx-*` component in 3 languages × 2 themes × 3 widths: clipped text, controls under 44 × 44 px, measured text contrast |
+| csp.js | Phase 4B.2: the Content Security Policy in `index.html` (exact sources, inline-script hash, no unsafe script sources, no inline handlers) and, with the policy enforced, no violation across tabs, menu pages and Settings in he/en/ru, the 3D demo, the video iframe, the camera spotter with MediaPipe, photos, backup download, offline reload and the Firebase SDK files (only the MediaPipe usage log is blocked, on purpose) |
 | dock.js | Dock on Home above the tab bar, starts a workout with the app's own handler; during a workout it holds Done set / Finish / Add exercise; hidden on other tabs; absent at 1280 px |
 
 | Test | Checks |

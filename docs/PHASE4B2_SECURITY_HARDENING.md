@@ -105,7 +105,49 @@ On gym-v94 it fails: "reset answers differ: Wrong email or password. / We sent y
 4. Keep only the providers in use (Email/Password, Google).
 
 ## 3. Content Security Policy
-(section filled in the CSP substep)
+
+GitHub Pages cannot send response headers, so the policy is a `<meta http-equiv="Content-Security-Policy">` in
+`index.html`, placed before every script and stylesheet. gym-v96.
+
+### 3.1 The policy
+| Directive | Value | Why |
+|---|---|---|
+| `default-src` | `'self'` | Everything not listed: the app's own files only |
+| `script-src` | `'self'`, the SHA-256 hash of the one inline script (theme before first paint), `'wasm-unsafe-eval'`, `https://apis.google.com` | App and vendor files; MediaPipe compiles WebAssembly; the Firebase sign-in popup helper (`apis.google.com/js/api.js`, referenced by the bundled auth SDK). **No `'unsafe-inline'`, no `'unsafe-eval'`** |
+| `style-src` | `'self' 'unsafe-inline' https://fonts.googleapis.com` | The app's markup uses `style=""` attributes; Google Fonts stylesheet |
+| `font-src` | `'self' https://fonts.gstatic.com` | Google Fonts files |
+| `img-src` | `'self' data: blob:` | Icons as data URIs; progress photos and 3D textures as blob URLs |
+| `media-src` | `'self' blob:` | Camera preview |
+| `connect-src` | `'self'`, `https://firestore.googleapis.com`, `https://identitytoolkit.googleapis.com`, `https://securetoken.googleapis.com` | Sync and sign-in; nothing else |
+| `frame-src` | `https://www.youtube-nocookie.com`, `https://hyperionx.firebaseapp.com` | User-added exercise videos; the Firebase auth domain's iframe used by the popup flow |
+| `worker-src`, `manifest-src` | `'self'` | Service worker, manifest |
+| `object-src` | `'none'` | No plugins |
+| `base-uri`, `form-action` | `'self'` | No base-tag or form-target injection |
+
+Code change: the only inline event handler (`onsubmit="return false"` on the sign-in form) is replaced by a listener.
+
+### 3.2 Findings
+- **C1 (fixed):** no CSP before; any injected markup could have loaded scripts from anywhere. The app already escapes
+  user text (`esc`, Phase 2 `xss` test); the CSP is a second layer.
+- **C2 (privacy, fixed by the CSP):** the bundled MediaPipe library posts usage logs to `https://odml.pa.googleapis.com/v1/log`
+  when the camera spotter loads (seen in `js/vendor/mp/vision_bundle.mjs` and as a blocked request in the CSP test). In
+  production (gym-v73, no CSP) this request is made today. The policy blocks it; the spotter works without it.
+- **C3 (limitation):** `style-src 'unsafe-inline'` is needed for `style=""` attributes; removing it means rewriting markup
+  (a design-level change, not done). Style injection without script cannot run code; user text is escaped.
+- **C4 (limitation):** a meta policy cannot set `frame-ancestors` (clickjacking) or reporting; that needs response headers,
+  which GitHub Pages does not offer. Moving hosting (or a proxy) would be needed; documented as a release note, not a blocker.
+- **C5 (maintenance):** the inline script's hash must change whenever that script changes (`tests/csp.js` fails otherwise);
+  `frame-src` contains the production auth domain (the test checks it against `js/fb-config.js`).
+- **C6 (not testable here):** the real Google sign-in popup and the real Firebase endpoints under this policy need a test
+  Firebase project (the bundled SDK's origins were read from its code; the stand-in SDK is same-origin). Owner step before release.
+
+### 3.3 Tests
+`tests/csp.js` (18 checks): 10 static checks of the policy text and the markup (no inline handlers, no `javascript:`
+URLs, hashes match, exact `connect-src`/`frame-src`, no wildcards, no unsafe script sources) and 8 browser checks with
+the policy enforced and every violation recorded: tabs, every menu page and Settings in he/en/ru; the 3D demo renders;
+the video iframe is allowed; the camera spotter gets the fake camera and the MediaPipe engine loads (WebAssembly)
+with only the usage log blocked; progress photos (blob) and the backup download; offline reload through the service
+worker; the Firebase SDK files load; no page errors. All existing suites run with the policy in place.
 
 ## 4. App Check compatibility
 (section filled in the App Check substep)
