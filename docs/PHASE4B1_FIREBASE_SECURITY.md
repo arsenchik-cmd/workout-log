@@ -51,7 +51,7 @@ they are inactive outside Claude and out of scope.
 | F3 | **A differently edited copy overwrites the device's copy.** Test `conflictKept` | Data loss (silent) | Fixed: each device keeps its copy, the cloud copy is not overwritten (same rule as Phase 4A) |
 | F4 | **A failed upload is never retried**, although the status says "Trying again soon". The pending keys were cleared before the upload; after an error or going offline they were only uploaded again after another change to the same data or a reload. Test `profileStatusAndErrors` | Data not saved to the cloud | Fixed: pending data stays pending and is retried after 15 s, doubling to 5 min; a failed first sync is retried too |
 | F5 | **Upload before download lets a partial copy overwrite the cloud.** With F4 fixed, a device that finished a partial copy offline uploaded it on reconnecting before seeing the full one (proved by test `offlinePartialDoesNotOverwrite` with the old order: cloud 2 sets instead of 5) | Data loss | Fixed: workouts are uploaded after the download; other data keeps its order |
-| F6 | **Shared device: the next account receives the previous account's data.** Signing out keeps all data on the device (by design, nothing is lost). If a different account then signs in on that device, its first sync uploads everything on the device, including the previous account's workouts and profile, into the new account. The rules cannot prevent this; it is the client's decision | Privacy (cross-account, same device) | **Open, needs a product decision** (section 5) |
+| F6 | **Shared device: the next account receives the previous account's data.** Signing out keeps all data on the device (by design, nothing is lost). If a different account then signs in on that device, its first sync uploads everything on the device, including the previous account's workouts and profile, into the new account. The rules cannot prevent this; it is the client's decision | Privacy (cross-account, same device) | **Fixed in the follow-up (gym-v92), section 9** |
 | F7 | Single values (settings, program, profile, food log) are last-writer-wins by the client's clock `u`; a device with a wrong clock can win or lose an edit | Integrity (minor) | Unchanged, documented |
 | F8 | Other lists (routines, body weight, measurements, cardio, stretching, photo list) are last-writer-wins per record | Integrity (minor) | Unchanged, documented |
 | F9 | The storage bucket is configured but unused | Hardening | `storage.rules` deny-all proposed |
@@ -149,3 +149,80 @@ Either needs new screens and texts, so it was not added in this phase.
 - Rebuild staging from that commit. Production needs nothing (nothing was deployed or changed there).
 - If the proposed rules are later deployed and cause problems: paste the previous rules text back in the console
   (prerequisite 1 keeps it).
+
+## 9. Follow-up: shared-device account isolation (F6), gym-v92
+
+| Item | Value |
+|---|---|
+| Start checkpoint | branch `checkpoint/phase4b1f-start` → `e745c5b` (gym-v91) |
+| Product decision (owner) | Never automatically transfer one account's local data to another account |
+| Version | `gym-v92` (`develop` and staging only) |
+
+### 9.1 Design (no storage migration)
+- The app's normal storage keys (the *workspace*) always hold exactly one owner's data: one account (`gym.owner` = uid)
+  or data not linked to any account (*guest*, no `gym.owner`).
+- Every other owner's data is kept unchanged under `gym.acct.<owner>.<key>` (guest: `gym.acct.-.<key>`) with
+  `gym.acct.<owner>.meta` (email, name, time, the keys kept). It is never shown, uploaded or synced until that owner
+  signs in again. Nothing is deleted automatically.
+- Account data (23 keys): the 14 synced keys, the sync record `gym.sync` (so pending uploads resume), the rest timer,
+  cardio session, velocity history, week-seen marker, open program day, last backup date, getting-started flag, last
+  cardio type. Device preferences stay: theme, install hint, body-map side, stats tab, sync banner snooze. Photo images
+  stay in IndexedDB by id; only the owner's photo list makes them visible (no code deletes unlisted images).
+- Every switch stops sync, blocks all storage writes (`acctSwitching`), moves the data and **reloads the page**, so
+  nothing of the previous owner stays in memory, timers or pending requests. Moving the current data aside is all or
+  nothing: if storage is too full, nothing changes and the user is told.
+- No existing key changes its format; devices upgrade without a migration. Old versions (rollback) simply do not see
+  kept data (it stays in storage untouched).
+
+### 9.2 Behaviour
+| Situation | Result |
+|---|---|
+| Upgrade, signed in | The data stays with that account (it is already in it); sync continues |
+| Upgrade, signed out with data | Treated as data without an account: the next sign-in asks |
+| Sign in, the workspace is that account's | Normal sync |
+| Sign in, empty workspace | That account's kept data opens if any, else an empty workspace; the cloud fills it |
+| Sign in, data without an account on the device | Sheet "Data on this device": **Add to my account** (moves it in; if the account also has data kept here, lists are joined by id with the fuller-workout rule and the account's single values win), **Keep separate** (it stays as guest data and shows again after signing out), **Cancel sign-in**. Closing the sheet keeps everything on hold: no sync, Profile says "Choose what to do with the data on this device" |
+| Sign in, another account's data on screen (e.g. it was signed out elsewhere) | That data is put aside without asking; never transferred |
+| Sign out | The account's data (with pending uploads and an unfinished workout) is put aside; data without an account (or an empty workspace) opens; the confirmation says how many changes are not uploaded yet and that an unfinished workout is kept |
+| Session ends elsewhere (signed out in another tab, token revoked) | Same as sign out |
+| Return to the account | Its data opens exactly as left; pending uploads go out on the first sync |
+| A download in flight while switching | Its reply is discarded (`syFetch`/`syPull` check the switch), the page reloads |
+| Two tabs | A switch in one tab makes the others reload (`storage` event), so they cannot write the previous owner's data back |
+| Unsaved local writes (storage failing, Phase 2.1) | Switching is refused until they are saved, so they cannot land in the wrong owner's data |
+| Signed out, settings | "Kept on this device for: <emails>. Sign in to open it." |
+
+### 9.3 Simultaneous writes
+`acctSimultaneousWrites`: two devices of one account and a device of another account sync at the same moment while a
+fourth client writes a new record and a stale partial copy. Result: both devices of the account end with the same four
+workouts, the full workout keeps all 7 sets on both devices and in the cloud, the other account holds only its own
+record. Firestore applies each commit atomically per document (last write wins per document); the Phase 4B.1 merge makes
+the result converge on the fuller copy.
+
+### 9.4 Stale gym-v73 clients during the release
+- gym-v73 (production) writes the same document shape, so the proposed rules accept it; the server cannot tell it apart
+  and cannot block it without breaking its sync.
+- Until a device updates, it keeps the old behaviour: on a shared device it can still upload the previous account's
+  local data into a newly signed-in account (F6), and it can upload a partial workout over a full one (F1–F5).
+- Mitigation:
+  1. Deploy the proposed rules first: they are compatible with gym-v73 and close server-side cross-account access at once.
+  2. Release gym-v92; the service-worker version change makes installed apps take the new version on their next start
+     (the Phase 2 update flow; not yet verified on real devices, D1).
+  3. Devices on gym-v92 repair less complete workout copies written by gym-v73 (`staleCopyRepaired`).
+  4. On upgrade, gym-v92 never transfers data: a signed-in device keeps its data with that account; a signed-out device
+     with data asks before linking (`acctUpgrade`).
+  5. Optional later step (not proposed now): once gym-v73 is no longer in use, a required client-version field in the
+     rules could refuse old clients; that needs an app change and a new approval.
+- What gym-v92 cannot undo: data a gym-v73 device already uploaded into the wrong account before updating.
+
+### 9.5 Limitations
+- Kept data is hidden in the app, not encrypted: anyone with access to the browser's storage on that device (developer
+  tools, a backup of the device) can read it. Same as before this change for the workspace.
+- There is no way yet to remove one account's kept data from a device (deliberately: no automatic deletion). A
+  "Remove this account's data from this device" action would be a new feature.
+- Settings and language of a guest workspace with no personal data go with the first account that signs in (not
+  personal data; documented).
+- If keeping data aside fails because storage is full while the session ends elsewhere, the data stays on screen
+  signed out and the user is told (switching is refused rather than losing data).
+- An interrupted switch (crash between steps) is recovered at the next start for the account case; a leftover kept
+  copy for the same owner blocks a further switch for that owner until resolved (reported as the storage error).
+- Real Firebase sign-in, real devices and multiple real browser profiles were not tested (emulator and stand-in SDK).

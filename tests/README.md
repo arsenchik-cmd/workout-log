@@ -117,4 +117,17 @@ with a stand-in that issues emulator-only tokens, so real sign-in is not covered
 | conflictKept | Differently edited copies: each kept, the cloud not overwritten |
 | noDuplicates | Three rounds of syncing on two devices: no duplicate workouts locally or in the cloud |
 | profileStatusAndErrors | he/en/ru: Synced, Sync failed (local data kept), automatic retry, Synced again |
-| signOutStatus | Sign-out keeps data on the device and Profile shows the device-only status |
+| signOutStatus | Sign-out keeps the account's data on the device but hidden; Profile shows the device-only status; signing in again brings it back (follow-up behaviour) |
+| acctSharedDevice | F6: bob signs in on alice's device: sees, uploads and syncs none of her data (workouts, profile, body weight); alice's cloud unchanged; alice gets everything back |
+| acctGuestConsent | Data without an account: Cancel (nothing uploaded, signed out), Keep separate (nothing uploaded, shows again after sign-out), Add when the account also has data kept here |
+| acctPendingOffline | Finished offline, signed out offline with the pending-upload warning, another account signs in: nothing reaches it; the workout uploads when its account returns |
+| acctActiveWorkout | An unfinished workout is noted at sign-out, hidden from the next account, and continues when its account returns |
+| acctSwitchMidSync | Sign-out while a download is in flight: the reply never reaches the next owner's data |
+| acctSimultaneousWrites | Two devices of one account, one of another, and a stale client write at the same moment: converge, full workout kept, accounts isolated |
+| acctTwoTabs | Signing out in one tab reloads the other, which cannot write the account's data back |
+| acctUpgrade | From earlier versions: a signed-in device keeps its data with that account; a signed-out device with data asks first |
+| acctStorageFull | Storage too full to keep the data aside: nothing changes, still signed in, the user is told, sync continues |
+| acctTexts | he/en/ru: choice sheet title, 44 px buttons inside a 360 px screen; closing the sheet holds sync with the right status and uploads nothing |
+
+The sign-in helper answers the "Data on this device" sheet explicitly (Add, unless a test says otherwise), so the first 9
+tests keep their original meaning with the consent step that the follow-up added.

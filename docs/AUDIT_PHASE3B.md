@@ -844,6 +844,6 @@ screenshots, report") plus the five items from the QA of gym-v87. Commit `793a06
 | 8 | B4: camera spotter never tested on a real phone camera | `docs/AUDIT_PHASE1.md` |
 | 9 | B5: 3D demo arm positions in 5 exercises not checked against motion capture | `docs/AUDIT_PHASE1.md` |
 | 10 | Signed-in sync status on Profile not tested (Firebase is off on staging) — **Phase 4B.1: tested with the real app on the emulator (he/en/ru); real Firebase sign-in and the real project still untested** | section 16; `docs/PHASE4B1_FIREBASE_SECURITY.md` |
-| 12 | F6: on a shared device, signing in with a second account uploads the first account's local data into it; needs a product decision (options in `docs/PHASE4B1_FIREBASE_SECURITY.md` section 5) | Phase 4B.1 |
+| 12 | F6: on a shared device, signing in with a second account uploads the first account's local data into it — **fixed on `develop` in the follow-up (gym-v92), pending QA; gym-v73 devices keep the old behaviour until they update** | Phase 4B.1; `docs/PHASE4B1_FIREBASE_SECURITY.md` section 9 |
 | 11 | Before any release: `node tests/check-sw-version.js`, the full test suite, and approval to merge `develop` into `main` | process |
 
