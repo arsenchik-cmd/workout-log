@@ -391,6 +391,68 @@ const TESTS={
       const P=JSON.parse(sv),want=P.days.find(d=>d.dow===td)[cvar].map(x=>x.n).join();
       assert(c&&c.ex.map(e=>e.name).join()===want,`${tag} Start on today's card did not start today's week-${cvar} session (${c&&c.ex.map(e=>e.name)})`);
       assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
+  /* QA-4 (gym-v82): no raw code or interpolation on screen. Root cause was a duplicate text key (a later function value replaced
+     a heading), so this checks: no duplicate keys in the text files, the same kind of value (text or function) per key in all
+     languages, and no "=>", "${", "function", "undefined", "NaN" or "[object" in any screen or sheet, program builder included. */
+  async noRawCode(){
+    const fs=require('fs'),path=require('path'),dups=src=>{const out=[],stack=[];let i=0,n=src.length;
+      const str=q=>{i++;while(i<n&&src[i]!==q){if(src[i]==='\\')i++;else if(q==='`'&&src[i]==='$'&&src[i+1]==='{'){i+=2;let d=1;while(i<n&&d){if(src[i]==='{')d++;else if(src[i]==='}')d--;else if('`\'"'.includes(src[i]))str(src[i]);if(d)i++}continue}i++}};
+      while(i<n){const c=src[i];if(c==='/'&&src[i+1]==='/'){while(i<n&&src[i]!=='\n')i++;continue}if(c==='/'&&src[i+1]==='*'){i=src.indexOf('*/',i+2)+2;continue}
+        if('\'"`'.includes(c)){str(c);i++;continue}if('{[('.includes(c)){stack.push({c,k:new Set()});i++;continue}if('}])'.includes(c)){stack.pop();i++;continue}
+        const top=stack[stack.length-1];if(top&&top.c==='{'&&/[A-Za-z_$]/.test(c)&&/[{,]\s*$/.test(src.slice(Math.max(0,i-40),i))){const m=/^([A-Za-z_$][\w$]*)\s*:/.exec(src.slice(i,i+80));
+          if(m){if(top.k.has(m[1]))out.push(m[1]);else top.k.add(m[1]);i+=m[0].length;continue}}i++}return out};
+    for(const f of['js/i18n.js','js/i18n-ru.js']){const d=dups(fs.readFileSync(path.join(__dirname,'..',f),'utf8'));assert(!d.length,`${f}: duplicate text keys ${d.join(', ')}`)}
+    const now=Date.now(),td=new Date().getDay(),it=(n,s,k,c)=>({n,s,r:'8-10',rest:90,k,c});
+    const PROG={created:now-16*DAY,split:'ppl',lvl:1,goal:1,dl:true,days:[td,(td+2)%7,(td+4)%7].map((dow,i)=>({dow,t:['upper','pull','legs'][i],A:[it('לחיצת חזה במוט',4,'ch',1),it('חתירה במוט',3,'lt',1)],B:[it('לחיצת חזה במשקולות',4,'ch',1)]}))};
+    const p=await page({lang:'en',data:{...SEED(),'gym.program':PROG}});
+    const kinds=await p.evaluate(()=>{const bad=[];for(const k of Object.keys(TX.en)){const t=typeof TX.en[k];for(const l of['he','ru'])if(k in TX[l]&&typeof TX[l][k]!==t)bad.push(`${l}.${k} is ${typeof TX[l][k]}, en is ${t}`)}return bad});
+    assert(!kinds.length,'text keys of different kinds: '+kinds.slice(0,6).join('; '));
+    const RAW=/=>|\$\{|\bfunction\b|\bundefined\b|\bNaN\b|\[object/;
+    const scan=async where=>{const t=await p.evaluate(()=>[document.getElementById('view')?.innerText||'',document.querySelector('#m.on')?.innerText||'',document.getElementById('dock')?.innerText||''].join('\n'));
+      const m=t.split('\n').find(x=>RAW.test(x));assert(!m,`raw code on screen (${where}): "${m}"`)};
+    for(const lang of['he','en','ru']){
+      await p.evaluate(l=>{localStorage.setItem('gym.lang',JSON.stringify(l))},lang);await p.reload();await wait(p,900);
+      for(const t of['now','pg','lib','me','stats']){await click(p,'#t-'+t);await wait(p,400);await scan(`${lang} tab ${t}`)}
+      /* program builder at every level, deload on and off (QA-4 scenario: Hebrew, Intermediate, below the deload setting) */
+      await click(p,'#t-pg');await wait(p,400);await click(p,'.pgbtns [data-act=pgNew]');await wait(p,500);
+      for(const l of[0,1,2]){await click(p,`#pl-${l}`);await wait(p,300);await scan(`${lang} builder level ${l}`);
+        const h=await p.evaluate(()=>[...document.querySelectorAll('#m.on h3')].map(x=>x.textContent));assert(h.every(x=>x&&!RAW.test(x)),`${lang} builder headings: ${h}`)}
+      await click(p,'#pgdl');await wait(p,300);await scan(`${lang} builder deload off`);await click(p,'#pgdl');await wait(p,200);
+      const want=await p.evaluate(l=>TX[l].pgPreview,lang);assert(await p.evaluate(w=>[...document.querySelectorAll('#m.on h3')].some(x=>x.textContent===w),want),`${lang}: builder preview heading "${want}" missing`);
+      await p.keyboard.press('Escape');await wait(p,300);
+      /* A/B preview note, settings, menu, coach */
+      const other=await p.evaluate(()=>document.querySelector('.pgab button[aria-pressed=false]')?.id);if(other){await click(p,'#'+other);await wait(p,300);await scan(`${lang} week preview`);await click(p,'#'+other.replace(/A$/,'X').replace(/B$/,'A').replace('X','B'));await wait(p,200)}
+      await click(p,'#hset');await wait(p,500);await scan(`${lang} settings`);await p.keyboard.press('Escape');await wait(p,300);
+      await click(p,'#t-now');await wait(p,400);await click(p,'#hmenu');await wait(p,400);await p.evaluate(()=>document.querySelector('#nav [data-go=coach]').click());await wait(p,700);assert(await p.$('#m.on'),`${lang}: coach did not open`);await scan(`${lang} coach`);await p.keyboard.press('Escape');await wait(p,300)}
+    assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()},
+  /* QA-5 (gym-v82): an unrelated workout logged today is not shown as completion of today's planned session */
+  async programDayStatus(){
+    const now=Date.now(),td=new Date().getDay(),it=(n,s,k,c)=>({n,s,r:'8-10',rest:90,k,c});
+    const up=[it('לחיצת חזה במוט',4,'ch',1),it('חתירה במוט',4,'lt',1),it('לחיצת כתפיים במוט',3,'fd',1),it('כפיפת מרפקים במוט',3,'bi',0)];
+    const PROG={created:now-60e3,split:'ul',lvl:1,goal:1,dl:true,days:[{dow:td,t:'upper',A:up,B:up},{dow:(td+3)%7,t:'lower',A:[it('סקוואט',4,'qd',1)],B:[it('סקוואט',4,'qd',1)]}]};
+    const W=(id,names,mins)=>({id,name:'x',start:now-mins*6e4,end:now-mins*6e4+30*6e4,ex:names.map(n=>({name:n,note:'',sets:[1,2,3].map(()=>({w:'60',r:'8',done:true}))}))});
+    const legs=W('l1',['סקוואט','לחיצת רגליים','דדליפט רומני'],Math.min(90,new Date().getHours()*60+new Date().getMinutes()-1));
+    const S=p=>p.evaluate(()=>{const c=document.querySelector('.pgday.tdy');return{ok:!!c?.querySelector('.pgok'),log:c?.querySelector('.pglog')?.textContent||'',dot:document.querySelector('.pgstrip .pgs.tdy i')?.className}});
+    for(const lang of['he','en','ru']){const tag=lang+':';const L=await (async()=>{const q=await page({lang,data:{}});const r=await q.evaluate(l=>({lt:TX[l].pgLoggedT,done:TX[l].coB_done.h}),lang);await q.ctx.close();return r})();
+      /* A. new program, an unrelated (legs) workout earlier today: not done; "workout logged today" instead */
+      let p=await page({lang,data:{'gym.hist':[legs],'gym.profile':PROFILE,'gym.program':PROG}});const before=await p.evaluate(()=>localStorage.getItem('gym.hist'));
+      await click(p,'#t-pg');await wait(p,500);let r=await S(p);
+      assert(!r.ok,`${tag} A: today's upper-body session is marked done after an unrelated legs workout`);
+      assert(r.log===L.lt&&r.dot==='lg',`${tag} A: expected "${L.lt}" and the logged marker, got "${r.log}" / ${r.dot}`);
+      /* coach wording: says a workout was logged, not that today's (planned) workout is done */
+      await click(p,'#t-now');await wait(p,400);const co=await p.$eval('.dash .cocta',x=>x.textContent);
+      assert(co.includes(L.done)&&/💪/.test(L.done),`${tag} A: coach line "${co}"`);
+      assert(await p.evaluate(()=>localStorage.getItem('gym.hist'))===before,`${tag} A: history changed`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close();
+      /* B. a workout today with the planned exercises (3 of 4): done */
+      p=await page({lang,data:{'gym.hist':[W('u1',['לחיצת חזה במוט','חתירה במוט','לחיצת כתפיים במוט'],1)],'gym.profile':PROFILE,'gym.program':PROG}});
+      await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(r.ok&&!r.log&&r.dot==='ok',`${tag} B: matching workout not shown as done (${JSON.stringify(r)})`);await p.ctx.close();
+      /* C. only 1 of 4 planned exercises: logged, not done */
+      p=await page({lang,data:{'gym.hist':[W('u2',['לחיצת חזה במוט','סקוואט'],1)],'gym.profile':PROFILE,'gym.program':PROG}});
+      await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(!r.ok&&r.log===L.lt,`${tag} C: a mostly different workout counted as done (${JSON.stringify(r)})`);await p.ctx.close();
+      /* D. nothing logged: neither marker */
+      p=await page({lang,data:{'gym.hist':[],'gym.profile':PROFILE,'gym.program':PROG}});
+      await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(!r.ok&&!r.log&&r.dot==='on',`${tag} D: markers without a workout (${JSON.stringify(r)})`);await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);
