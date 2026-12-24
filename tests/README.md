@@ -91,3 +91,30 @@ temporary folder.
 
 The suite was checked against deliberate faults (no escaping, saves disabled, restore disabled, a setting not
 saved): each made the matching test fail.
+
+## Firestore rules and cloud sync (Phase 4B.1)
+
+These need the official Cloud Firestore emulator (Java 21; v1.19.8 is the last version that runs on Java 21). It is not in
+the repository. Download it from Google and check it:
+```
+curl -o cloud-firestore-emulator-v1.19.8.jar https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar
+sha256sum cloud-firestore-emulator-v1.19.8.jar   # 9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d
+export FS_EMU_JAR=$PWD/cloud-firestore-emulator-v1.19.8.jar
+node tests/firestore-rules.js   # 45 checks of firestore.rules
+node tests/sync.js              # 9 end-to-end sync tests of the app
+```
+The emulator runs project `demo-hyperionx` (a demo project never reaches a real one) with fictional accounts `alice` and
+`bob`. `FS_RULES=<file>` runs the rule checks against another rules file. The sync tests replace the Firebase Auth SDK
+with a stand-in that issues emulator-only tokens, so real sign-in is not covered.
+
+| Test (tests/sync.js) | Checks |
+|---|---|
+| firstSyncAndSecondDevice | First sign-in uploads local workouts; a second device receives identical data; Profile shows Synced |
+| accountIsolation | Another account gets none of the first account's data; its token cannot query the first account |
+| partialThenFull | A partial copy uploaded first never replaces the full one on sign-in; the cloud and the first device are completed |
+| offlinePartialDoesNotOverwrite | Started on A, finished on B; A finishes offline with fewer sets and reconnects: no data loss, no duplicate |
+| staleCopyRepaired | A less complete copy written by another client is not taken and the cloud is repaired |
+| conflictKept | Differently edited copies: each kept, the cloud not overwritten |
+| noDuplicates | Three rounds of syncing on two devices: no duplicate workouts locally or in the cloud |
+| profileStatusAndErrors | he/en/ru: Synced, Sync failed (local data kept), automatic retry, Synced again |
+| signOutStatus | Sign-out keeps data on the device and Profile shows the device-only status |

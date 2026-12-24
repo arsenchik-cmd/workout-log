@@ -837,12 +837,13 @@ screenshots, report") plus the five items from the QA of gym-v87. Commit `793a06
 | 1 | Real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app): update during a workout, full storage, backup download and restore, private mode, offline, rest timer, new user, RTL/EN/RU on a small phone | `docs/AUDIT_PHASE2.md` section 9 |
 | 2 | Real-device checks of the Phase 3B UI: tab bar and dock safe areas and dynamic viewport height; active workout (Done set and spotter above the home indicator, steppers with touch and keypad, rest bar on a narrow phone, the QA-3 short-phone check); Exercises, Recovery map, Stats, Profile and Coach touch targets | sections 7, 10, 12, 15, 16 |
 | 3 | Partial-versus-full workout backup reconciliation: decide and test — **fixed on `develop` in Phase 4A (gym-v90), pending QA** | Phase 2.1; `docs/PHASE4A_DATA_INTEGRITY.md` |
-| 4 | S1: Firestore security rules are not in the repository; per-user isolation cannot be reviewed or tested | `docs/AUDIT_PHASE1.md` |
+| 4 | S1: Firestore security rules are not in the repository; per-user isolation cannot be reviewed or tested — **Phase 4B.1: least-privilege `firestore.rules` proposed and tested on the emulator (45/45); production rules not yet provided or reviewed; open until the owner reviews and deploys** | `docs/AUDIT_PHASE1.md`; `docs/PHASE4B1_FIREBASE_SECURITY.md` |
 | 5 | S2: restrict the public Firebase web API key to the app's domain | `docs/AUDIT_PHASE1.md` |
 | 6 | S3: no Content-Security-Policy | `docs/AUDIT_PHASE1.md` |
 | 7 | S4: backup restore has no size limit — **fixed on `develop` in Phase 4A (10 MB and record limits), pending QA** | `docs/AUDIT_PHASE1.md`; `docs/PHASE4A_DATA_INTEGRITY.md` |
 | 8 | B4: camera spotter never tested on a real phone camera | `docs/AUDIT_PHASE1.md` |
 | 9 | B5: 3D demo arm positions in 5 exercises not checked against motion capture | `docs/AUDIT_PHASE1.md` |
-| 10 | Signed-in sync status on Profile not tested (Firebase is off on staging) | section 16 |
+| 10 | Signed-in sync status on Profile not tested (Firebase is off on staging) — **Phase 4B.1: tested with the real app on the emulator (he/en/ru); real Firebase sign-in and the real project still untested** | section 16; `docs/PHASE4B1_FIREBASE_SECURITY.md` |
+| 12 | F6: on a shared device, signing in with a second account uploads the first account's local data into it; needs a product decision (options in `docs/PHASE4B1_FIREBASE_SECURITY.md` section 5) | Phase 4B.1 |
 | 11 | Before any release: `node tests/check-sw-version.js`, the full test suite, and approval to merge `develop` into `main` | process |
 
