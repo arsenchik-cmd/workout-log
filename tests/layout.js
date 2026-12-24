@@ -1,6 +1,6 @@
 'use strict';
 /* HYPERIONX layout check (Phase 3B): screenshots plus measured layout problems.
-   Captures six screens (home, active workout, program, exercises, profile, stats) in he/en/ru × dark/light
+   Captures seven screens (home, active workout, program empty and with a saved program, exercises, profile, stats) in he/en/ru × dark/light
    at 360, 390 and 1280 px wide, with a fixed clock and reduced motion so runs are comparable.
    Measures, per shot:
      overflowX    the page is wider than the window
@@ -21,7 +21,7 @@ const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jso
   '.png':'image/png','.glb':'model/gltf-binary','.woff2':'font/woff2','.svg':'image/svg+xml'};
 const arg=(k,d)=>{const i=process.argv.indexOf('--'+k);return i>0?process.argv[i+1].split(','):d};
 const OUT=path.resolve(process.argv[2]&&!process.argv[2].startsWith('--')?process.argv[2]:'layout-out');
-const SCREENS=arg('only',['home','workout','program','library','profile','stats']);
+const SCREENS=arg('only',['home','workout','program','plan','library','profile','stats']);
 const WIDTHS=arg('widths',['360','390','1280']).map(Number),LANGS=arg('langs',['he','en','ru']),THEMES=arg('themes',['dark','light']);
 const STRICT_START=process.argv.includes('--strict-start');
 const NOW=new Date('2026-12-23T18:30:00').getTime(),DAY=864e5;
@@ -34,7 +34,14 @@ function hist(){const H=[];let id=0;for(let d=40;d>=1;d--){const t=NOW-d*DAY;if(
     .map(([n,w,r])=>({name:n,note:'',sets:[1,2,3].map(()=>({w:String(Math.round(w*2)/2),r:String(r),done:true,f:2}))}))})}return H.sort((a,b)=>b.start-a.start)}
 const CUR={id:'c',name:'Push A',start:NOW-23*6e4,ex:[{name:'לחיצת חזה במוט',note:'',sets:[{w:'72.5',r:'8',done:true,f:2},{w:'72.5',r:'7',done:true},{w:'72.5',r:'',done:false}]},
   {name:'לחיצת כתפיים במוט',note:'',sets:[{w:'40',r:'8',done:false},{w:'40',r:'8',done:false}]}]};
-const TAB={program:'pg',library:'lib',profile:'me',stats:'stats'};
+/* Program tab with a saved program in week 3 (Phase 3B step 5): push / pull / legs / upper on Mon, Tue, Thu, Sat */
+const PX=(a)=>a.map(([n,s,r])=>({n,s,r,rest:90}));
+const PROG={created:NOW-16*DAY,split:'ppl',lvl:1,goal:1,dl:true,days:[
+  {dow:1,t:'pull',A:PX([['מתח',4,'6-8'],['חתירה במוט',4,'8-10'],['פולי עליון',3,'10-12'],['פייס פול',3,'12-15'],['כפיפת מרפקים במוט',3,'10-12']]),B:PX([['חתירה במשקולת',4,'8-10'],['פולי עליון',4,'10-12'],['פטישים',3,'10-12']])},
+  {dow:2,t:'push',A:PX([['לחיצת חזה במוט',4,'6-8'],['לחיצת כתפיים במוט',4,'8-10'],['לחיצת חזה בשיפוע עליון',3,'8-10'],['הרחקה לצדדים',3,'12-15'],['פשיטת מרפקים בכבל',2,'10-12'],['לחיצה צרפתית',2,'10-12']]),B:PX([['לחיצת חזה במשקולות',4,'8-10'],['לחיצת ארנולד',3,'8-10'],['פרפר במכונה',3,'12-15']])},
+  {dow:4,t:'legs',A:PX([['סקוואט',4,'5-8'],['דדליפט רומני',4,'8-10'],['לחיצת רגליים',3,'10-12'],['כפיפת ברכיים',3,'10-12'],['תאומים',3,'12-15']]),B:PX([['סקוואט בולגרי',3,'8-10'],['היפ תראסט',4,'8-10'],['פשיטת ברכיים',3,'12-15']])},
+  {dow:6,t:'upper',A:PX([['לחיצת חזה במשקולות',4,'8-10'],['חתירה בכבל',4,'10-12'],['לחיצת כתפיים במשקולות',3,'8-10'],['מתח בסופינציה',3,'8-10'],['פטישים',2,'10-12'],['פשיטה מעל הראש',2,'10-12']]),B:PX([['לחיצת חזה צרה',3,'8-10'],['חתירת T',4,'8-10'],['חתירה אנכית',3,'10-12']])}]};
+const TAB={program:'pg',plan:'pg',library:'lib',profile:'me',stats:'stats'};
 
 /* runs in the page: returns a list of problems */
 function measure(o){
@@ -71,7 +78,7 @@ function measureEnd(){const P=[],V=document.getElementById('view'),tabs=document
       await ctx.route(u=>/firebase|googleapis|gstatic|youtube|accounts\.google/.test(u.href),r=>r.abort());
       await ctx.clock.setFixedTime(NOW);
       const data={'gym.lang':lang,'gym.theme':theme,'gym.hist':hist(),'gym.profile':{name:'Noa',sex:'f',age:29,h:168,w:62,act:2,goal:'cut',diet:'all'},
-        'gym.bw':[{id:'b1',t:NOW-DAY,kg:62.4}],...(sc==='workout'?{'gym.cur':CUR}:{})};
+        'gym.bw':[{id:'b1',t:NOW-DAY,kg:62.4}],...(sc==='workout'?{'gym.cur':CUR}:{}),...(sc==='plan'?{'gym.program':PROG}:{})};
       await ctx.addInitScript(d=>{if(location.protocol==='about:'||sessionStorage.s)return;sessionStorage.s=1;localStorage.clear();for(const k in d)localStorage.setItem(k,JSON.stringify(d[k]))},data);
       const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
       await p.goto(BASE+'/index.html');await p.waitForTimeout(900);

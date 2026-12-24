@@ -304,7 +304,9 @@ const TESTS={
         assert(!/push|דחיפה|жим/i.test(r.h),`${tag} A: still suggests repeating the push session ("${r.h}")`);
         assert(r.warn&&/\d+%/.test(r.warn),`${tag} A: the reason (recovering muscle and %) is not shown: "${r.warn}"`);
         assert(r.st!==L.full,`${tag} A: readiness says full recovery right after the session`);
-        assert(r.co.includes(r.h),`${tag} A: the coach line names a different session than the today card ("${r.co}" vs "${r.h}")`);
+        /* the coach either names the same session, or (session already logged today) says today's workout is done */
+        const done=await p.evaluate(l=>TX[l].coB_done.h,lang);
+        assert(r.co.includes(r.h)||r.co.includes(done),`${tag} A: the coach line names a different session than the today card ("${r.co}" vs "${r.h}")`);
         /* free choice: repeating the last workout is one tap away and still works */
         assert(r.alt==='repeat',`${tag} A: no "repeat last workout" option`);
         await click(p,'.hxtoday .slink');await wait(p,700);let c=await store(p,'gym.cur');
@@ -350,6 +352,45 @@ const TESTS={
     /* new user: no numbers invented */
     const n=await page({lang:'en',data:{}});const v=await n.evaluate(()=>({rdn:document.querySelector('.dash .rdn')?.textContent,rows:document.querySelectorAll('.hxbars li').length}));
     assert(v.rdn==='–'&&v.rows===0,`new user: readiness "${v.rdn}", recovery rows ${v.rows}`);assert(!n.errors.length,n.errors.join(' | '));await n.ctx.close()},
+  /* Phase 3B step 5 (Program): week progress, 7-day strip, A/B view, day cards with Start on today; generator data unchanged */
+  async programScreen(){
+    const now=Date.now(),td=new Date().getDay(),it=(n,s,k,c)=>({n,s,r:'8-10',rest:90,k,c});
+    const days=[td,(td+2)%7,(td+4)%7].map((dow,i)=>({dow,t:['push','pull','legs'][i],A:[it('לחיצת חזה במוט',4,'ch',1),it('לחיצת כתפיים במוט',3,'fd',1),it('הרחקה לצדדים',3,'sd',0)].slice(0,3-i%2),B:[it('לחיצת חזה במשקולות',4,'ch',1),it('לחיצת ארנולד',3,'fd',1)]}));
+    const PROG={created:now-16*DAY,split:'ppl',lvl:1,goal:1,dl:true,days};
+    for(const lang of['he','en','ru']){const tag=lang+':';
+      const p=await page({lang,data:{'gym.hist':seedHist(),'gym.profile':PROFILE,'gym.program':PROG}});
+      await click(p,'#t-pg');await wait(p,500);
+      const L=await p.evaluate(l=>{const t=TX[l];return{wk3:t.pgWk(3),light:t.pgLightAt(4),split:t.splitN.ppl,ex3:t.hxEx(3),ex2:t.hxEx(2)}},lang);
+      const before=await p.evaluate(()=>localStorage.getItem('gym.program'));
+      let g=await p.evaluate(()=>({h:document.querySelector('.pghx p')?.textContent,wk:document.querySelector('.pgwkh b')?.textContent,lt:document.querySelector('.pgwkh small')?.textContent,
+        seg:[...document.querySelectorAll('.pgseg i')].map(i=>i.className),strip:document.querySelectorAll('.pgstrip li').length,on:document.querySelectorAll('.pgstrip button:not([disabled])').length,
+        tdy:!!document.querySelector('.pgstrip .pgs.tdy:not([disabled])'),st:document.querySelectorAll('.pgday .pgst').length,ab:[...document.querySelectorAll('.pgab button')].map(b=>b.getAttribute('aria-pressed'))}));
+      assert(g.h.includes(L.split),`${tag} header without the split: "${g.h}"`);
+      assert(g.wk===L.wk3&&g.lt===L.light,`${tag} week card: "${g.wk}" / "${g.lt}"`);
+      assert(g.seg.length===4&&g.seg[2].includes('now')&&g.seg[0].includes('past')&&g.seg[3].includes('dl'),`${tag} week segments: ${g.seg}`);
+      assert(g.strip===7&&g.on===3&&g.tdy,`${tag} 7-day strip: ${g.strip} days, ${g.on} training days, today marked ${g.tdy}`);
+      assert(g.st===1,`${tag} expected one Start button, on today's card (found ${g.st})`);
+      /* A/B: view the other week, read only */
+      const other=g.ab[0]==='true'?'B':'A';await click(p,`#pgvw-${other}`);await wait(p,400);
+      g=await p.evaluate(()=>({prev:!!document.querySelector('.pgprev'),st:document.querySelectorAll('.pgday .pgst,.pgday .pgstart').length,sw:document.querySelectorAll('.pgday [data-act=pgSwap]').length,meta:document.querySelector('.pgday .pghm small')?.textContent,foc:document.activeElement?.id}));
+      assert(g.prev&&g.st===0&&g.sw===0,`${tag} other week should be a read-only preview (note ${g.prev}, start ${g.st}, swap ${g.sw})`);
+      assert(g.meta.includes(L.ex2),`${tag} other week does not show its own exercises: "${g.meta}"`);
+      assert(g.foc===`pgvw-${other}`,`${tag} focus lost after switching week (${g.foc})`);
+      await click(p,`#pgvw-${other==='A'?'B':'A'}`);await wait(p,400);
+      assert(await p.evaluate(()=>localStorage.getItem('gym.program'))===before,`${tag} viewing week A/B changed the saved program`);
+      /* strip: jump to a training day opens its card */
+      const ji=await p.evaluate(()=>{const b=[...document.querySelectorAll('.pgstrip button:not([disabled])')].find(b=>!b.classList.contains('tdy'));return b?.dataset.i});
+      await click(p,`.pgstrip button[data-i="${ji}"]`);await wait(p,900);
+      assert(await p.evaluate(i=>{const c=document.getElementById('pgd-'+i),b=c?.querySelector('.pghd');const r=c.getBoundingClientRect();return b.getAttribute('aria-expanded')==='true'&&r.top<innerHeight&&r.bottom>0},ji),`${tag} strip did not open and show day ${ji}`);
+      /* swap still works on this week */
+      await p.evaluate(i=>document.querySelector(`#pgd-${i} [data-act=pgSwap]`).click(),ji);await wait(p,600);
+      const sv=await p.evaluate(()=>localStorage.getItem('gym.program'));assert(sv!==before,`${tag} swapping an exercise did not change the program`);
+      /* Start on today's card starts today's session of this week */
+      const cvar=await p.evaluate(()=>document.querySelector('.pgab .pgcur').closest('button').dataset.v);
+      await p.evaluate(()=>document.querySelector('.pgday .pgst').click());await wait(p,800);const c=await store(p,'gym.cur');
+      const P=JSON.parse(sv),want=P.days.find(d=>d.dow===td)[cvar].map(x=>x.n).join();
+      assert(c&&c.ex.map(e=>e.name).join()===want,`${tag} Start on today's card did not start today's week-${cvar} session (${c&&c.ex.map(e=>e.name)})`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);

@@ -762,13 +762,26 @@ function pgCard(inTab){
 let pgOpen=ls.get('gym.pgopen',null);
 function pgIsOpen(i){if(Array.isArray(pgOpen)&&pgOpen.length<=7&&pgOpen.every(x=>Number.isInteger(x)))return pgOpen.includes(i);
   const td=new Date().getDay(),ds=prog.days;let best=0,bd=9;ds.forEach((d,j)=>{const dd=(d.dow-td+7)%7;if(dd<bd){bd=dd;best=j}});return i===best}
+/* Phase 3B step 5: which week's exercises the Program tab shows (A or B); null = this week. View only: swaps and Start always act on this week. */
+let pgVw=null;
 function viewPlan(){if(!prog)return `<h2>${T.tabPg}</h2>${pgCard()}<p class="note pgempty">${T.pgTabEmpty}</p>`;
-  const v=pgVar(),today=new Date().getDay();
-  return `<h2>${T.tabPg}</h2>${pgCard(1)}
-  <h3 class="pgwh">${T.pgThisWeek(v)}</h3>
-  <div class="pgfull">${prog.days.map((d,i)=>{const t=d.dow===today,op=pgIsOpen(i);return `<section class="pgday${t?' tdy':''}${op?' open':''}"><button class="pghd" data-act="pgFold" data-i="${i}" aria-expanded="${op}" aria-controls="pgb-${i}">${op?'':heatFig(loadOf(d[v].map(x=>x.n)),'pgmini')}<span class="pghm"><span class="pghl"><span class="pgdw">${esc(dayName(d.dow))}</span><b>${T.split[d.t]}</b>${t?`<em class="pgtd">${T.pgToday}</em>`:''}</span>${op?'':`<small class="pgnames">${d[v].map(x=>esc(nm(x.n))).join(' · ')}</small>`}</span><small class="pgcnt">${T.pgEx(d[v].length)}</small><i class="pgchev" aria-hidden="true"></i></button>
-   ${op?`<div id="pgb-${i}"><ol class="pexl">${d[v].map((x,k)=>exRow(x,`<button class="icon swap" data-act="pgSwap" data-i="${i}" data-k="${k}" data-from="tab" aria-label="${T.pgSwap}"></button>`)).join('')}</ol>
-   <button class="${t?'pri':'ghost'} pgstart" data-act="pgStart" data-i="${i}">${T.pgStart}</button></div>`:''}</section>`}).join('')}</div>
+  const cv=pgVar(),v=pgVw&&pgVw!==cv?pgVw:cv,now_=v===cv,today=new Date().getDay(),n=progWeekN(),dlOn=prog.dl!==false,b0=Math.floor((n-1)/4)*4,ws=weekStart(Date.now());
+  const doneOn=dw=>dw<=today&&hist.some(w=>w.start>=ws&&new Date(w.start).getDay()===dw);
+  const seg=[1,2,3,4].map(k=>{const wn=b0+k;return `<i class="${wn<n?'past':wn===n?'now':''}${dlOn&&wn%4===0?' dl':''}"></i>`}).join('');
+  const meta=L=>{const st_=L.reduce((a,x)=>a+(+x.s||3),0);return [T.hxEx(L.length),T.hxSets(st_),T.hxMin(Math.round(st_*2.6))].join(' · ')};
+  const strip=[0,1,2,3,4,5,6].map(k=>{const i=prog.days.findIndex(d=>d.dow===k),d=prog.days[i];
+    return `<li><button class="pgs${k===today?' tdy':''}${i<0?' off':''}" ${i<0?'disabled':`data-act="pgJump" data-i="${i}"`} aria-label="${esc(dayName(k))}${d?' · '+T.split[d.t]:''}${d&&doneOn(k)?' · '+T.pgDoneWk:''}"><b>${esc(new Date(2026,0,4+k).toLocaleDateString(loc(),{weekday:lang==='he'?'narrow':'short'}))}</b><i class="${d?doneOn(k)?'ok':'on':''}" aria-hidden="true"></i></button></li>`}).join('');
+  return `<div class="pghx"><div><h2>${T.tabPg}</h2><p>${T.splitN[prog.split]} · ${T.pgDaysN(prog.days.length)}</p><small>${T.lvls[prog.lvl]} · ${T.goals[prog.goal]}</small></div></div>
+  <section class="hx-card pgwk"><div class="pgwkh"><b>${T.pgWk(n)}${isDeload()?` · ${T.dlOn}`:''}</b>${dlOn&&!isDeload()?`<small>${T.pgLightAt(b0+4)}</small>`:''}</div>
+   <div class="pgseg" aria-hidden="true">${seg}</div>
+   ${prog.coach?`<div class="pgchips"><span>${T.rnMin(prog.coach.len)}</span>${prog.coach.foc.map(i=>`<span>${T.cwFoc[i]}</span>`).join('')}<span>${T.cwEx[prog.coach.ex]}</span></div>`:''}
+   <div class="pgbtns"><button class="hx-btn hx-btn--secondary" data-act="coachPlan">${T.cwBtnShort}</button><button class="hx-btn hx-btn--secondary" data-act="pgNew" data-l="${prog.lvl}">${T.pgRebuild}</button></div></section>
+  <ol class="pgstrip">${strip}</ol>
+  <div class="hx-seg pgab" role="group" aria-label="${T.pgThisWeek(cv)}">${['A','B'].map(x=>`<button id="pgvw-${x}" data-act="pgVw" data-v="${x}" aria-pressed="${v===x}">${T.pgWeek(x)}${x===cv?`<i class="pgcur" aria-hidden="true"></i><span class="vh"> · ${T.pgThisWk}</span>`:''}</button>`).join('')}</div>
+  ${now_?'':`<p class="note pgprev">${T.pgPreview(T.pgWeek(v),T.pgWeek(cv))}</p>`}
+  <div class="pgfull">${prog.days.map((d,i)=>{const t=d.dow===today,op=pgIsOpen(i),dn=doneOn(d.dow);return `<section class="pgday hx-card${t?' tdy':''}${op?' open':''}" id="pgd-${i}"><div class="pgdh"><button class="pghd" data-act="pgFold" data-i="${i}" aria-expanded="${op}" aria-controls="pgb-${i}"><span class="pgdw">${esc(dayName(d.dow))}</span><span class="pghm"><b>${T.split[d.t]}${t?` <em class="pgtd">${T.pgToday}</em>`:''}</b><small>${meta(d[v])}</small></span>${dn?`<i class="pgok" role="img" aria-label="${T.pgDoneWk}"></i>`:''}<i class="hx-chev" aria-hidden="true"></i></button>${t&&now_?`<button class="hx-btn hx-btn--primary pgst" data-act="pgStart" data-i="${i}">${T.hxStart}</button>`:''}</div>
+   ${op?`<div id="pgb-${i}"><ol class="pexl">${d[v].map((x,k)=>exRow(x,now_?`<button class="icon swap" data-act="pgSwap" data-i="${i}" data-k="${k}" data-from="tab" aria-label="${T.pgSwap}"></button>`:'')).join('')}</ol>
+   ${now_?`<button class="${t?'pri':'ghost'} pgstart" data-act="pgStart" data-i="${i}">${T.pgStart}</button>`:''}</div>`:''}</section>`}).join('')}</div>
   <p class="note">${T.pgFromYou}</p>
   <button class="ghost pgdel" data-act="pgDel">${T.pgDel}</button>`}
 function openPgDay(i){const d=prog?.days[i];if(!d)return;const v=pgVar(),L=d[v];
@@ -2376,6 +2389,8 @@ const ACT={
   pgFold:d=>{const i=+d.i,cur_=prog.days.map((_,j)=>j).filter(pgIsOpen);pgOpen=cur_.includes(i)?cur_.filter(j=>j!==i):[...cur_,i];ls.set('gym.pgopen',pgOpen);const y=scrollY;render();scrollTo(0,y);
     requestAnimationFrame(()=>{const b=document.querySelector(`[data-act=pgFold][data-i="${i}"]`);if(b){b.focus({preventScroll:true});if(pgOpen.includes(i)){const r=b.closest('.pgday').getBoundingClientRect();if(r.bottom>innerHeight-80)b.closest('.pgday').scrollIntoView({block:'start',behavior:'smooth'})}}})},
   pgStart:d=>startProgDay(+d.i),
+  pgVw:(d,el)=>{pgVw=d.v===pgVar()?null:d.v;renderKeep(el?.id)},
+  pgJump:d=>{const i=+d.i;if(!pgIsOpen(i))ACT.pgFold({i:String(i)});requestAnimationFrame(()=>requestAnimationFrame(()=>$(`pgd-${i}`)?.scrollIntoView({block:'start',behavior:'smooth'})))},
   hxMap:()=>$('hxmap')?.scrollIntoView({block:'start',behavior:'smooth'}),
   pgSwap:d=>{const day=prog?.days[+d.i];if(!day)return;const L=day[pgVar()],x=L[+d.k],used=new Set(L.map(y=>y.n));
     const alt=pickFor(x.k,x.c,prog.lvl,used,new Set([x.n]));if(!alt){return}L[+d.k]={...x,n:alt,...dose(x.c&&CMP(alt),prog.lvl,prog.goal)};saveProg();if(d.from!=='tab')openPgDay(+d.i);toast(T.pgSwapped);render()},
