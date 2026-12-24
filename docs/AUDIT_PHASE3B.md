@@ -792,7 +792,7 @@ screenshots, report") plus the five items from the QA of gym-v87. Commit `793a06
   history: the 14-day average (3) is kept.
 
 ### 17.3 QA-3 and QA-4: exercise search
-- QA-3 cause: a result label joins the matched describe-words, but only 12 of the 25 have a label; a match on one without a
+- QA-3 cause: a result label joins the matched describe-words, but only 12 of the 26 have a label; a match on one without a
   label ("curl") added " · " with nothing after it. Fix: only labelled words are listed.
 - QA-4 cause: the "pull" rule tested the English name for the text "chin", which is inside "machine"; every machine was tagged
   "pull" (and "hang"). Fix: whole-word match for these two rules.
