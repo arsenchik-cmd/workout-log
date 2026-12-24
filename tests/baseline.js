@@ -468,6 +468,55 @@ const TESTS={
       /* D. nothing logged: neither marker */
       p=await page({lang,data:{'gym.hist':[],'gym.profile':PROFILE,'gym.program':PROG}});
       await click(p,'#t-pg');await wait(p,500);r=await S(p);assert(!r.ok&&!r.log&&r.dot==='on',`${tag} D: markers without a workout (${JSON.stringify(r)})`);await p.ctx.close()}},
+  /* Phase 3B step 6a: exercise library. First screen shows the list; groups are one chip row; filters (level, equipment) work in a sheet
+     and save nothing; Add works from the row; details show muscles, how-to, own history (link to Stats), recovery and the demo. */
+  async libraryScreen(){
+    for(const lang of['he','en','ru'])for(const w of[360,390]){const tag=`${lang} ${w}:`;
+      const p=await page({lang,w,h:w<380?740:844});const snap0=await p.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+      await click(p,'#t-lib');await wait(p,500);await click(p,'#gt-0');await wait(p,300);
+      const L=await p.evaluate(()=>{const g=[...document.querySelectorAll('.lbgrp button')],bar=Math.min(...[...document.querySelectorAll('#tabs,.tabs,nav.tabbar,#dock')].filter(e=>getComputedStyle(e).position==='fixed'&&e.offsetHeight).map(e=>e.getBoundingClientRect().top),innerHeight);
+        const rows=[...document.querySelectorAll('.lblist .lbr')];return{gn:Object.keys(LIB).length,groups:g.length,oneRow:new Set(g.map(b=>Math.round(b.getBoundingClientRect().top))).size===1,
+          tiles:!!document.querySelector('.gtabs,.ghero'),search:!!document.querySelector('#lq'),firstRowTop:rows[0]?.getBoundingClientRect().top,bar,n:rows.length,
+          dir:document.documentElement.dir,x0:g[0]?.getBoundingClientRect().left,x1:g[1]?.getBoundingClientRect().left,chip:document.querySelector('.lbt .rchip')?.textContent||''}});
+      assert(L.search&&!L.tiles&&L.groups===L.gn&&L.oneRow,`${tag} search and one row of ${L.groups} group chips (${JSON.stringify(L)})`);
+      assert(L.firstRowTop<L.bar-60,`${tag} no exercise on the first screen (first row at ${L.firstRowTop}, bars at ${L.bar})`);
+      assert(lang==='he'?L.dir==='rtl'&&L.x0>L.x1:L.x0<L.x1,`${tag} group chips run in the wrong direction`);
+      const words=await p.evaluate(l=>TX[l].recLeg,lang);assert(words.some(x=>L.chip.includes(x))&&/\d+%/.test(L.chip),`${tag} group recovery chip "${L.chip}" lacks a status word or %`);
+      /* filters: barbell + intermediate, then clear */
+      await click(p,'#lbfb');await wait(p,400);assert(await p.$('#m.on .lbfs'),`${tag} filters sheet did not open`);
+      await click(p,'#ef-bb');await wait(p,300);await click(p,'#lf-2');await wait(p,300);
+      const go=await p.$eval('#lbf-go',x=>x.textContent);await click(p,'#lbf-go');await wait(p,400);
+      const F=await p.evaluate(l=>({rows:[...document.querySelectorAll('.lblist .lbm')].map(x=>x.textContent),eq:TX[l].eqN.bb,lv:TX[l].lvls[1],badge:document.querySelector('#lbfb .lbn')?.textContent,chips:document.querySelectorAll('.lbact button').length,none:!!document.querySelector('.lbnone')}),lang);
+      assert(F.badge==='2'&&F.chips>=2,`${tag} active filters not shown (${JSON.stringify(F)})`);
+      assert(F.none||F.rows.length&&F.rows.every(x=>x.includes(F.eq)&&x.includes(F.lv)),`${tag} filtered list has other equipment or level: ${F.rows.join(' | ')}`);
+      assert(go.includes(String(F.rows.length)),`${tag} sheet promised "${go}", list shows ${F.rows.length}`);
+      await click(p,'#lbx-a');await wait(p,300);const nAll=await p.evaluate(()=>document.querySelectorAll('.lblist .lbr').length);
+      assert(nAll===L.n&&!await p.$('.lbact'),`${tag} clear filters: ${nAll} of ${L.n} rows`);
+      /* details of a logged exercise: muscles, how-to, history, recovery, demo; then Stats progress */
+      const nm0=await p.$eval('.lblist .lbr .lbx b',x=>x.textContent);await click(p,'#xi-0');await wait(p,400);
+      const D=await p.evaluate(l=>{const m=document.querySelector('#m.on');return{h:m?.querySelector('h2')?.textContent,main:m?.innerText.includes(TX[l].xdMain),how:!!m?.querySelector('.tipbig'),
+        hist:m?.querySelectorAll('.xdh>div').length,rec:m?.querySelectorAll('.xdrec li').length,note:m?.innerText.includes(TX[l].recP),demo:!!m?.querySelector('[data-act=demo]'),raw:/=>|\$\{|undefined|NaN/.test(m?.innerText||'')}},lang);
+      assert(D.h===nm0&&D.main&&D.how&&D.hist===3&&D.rec>=1&&D.note&&D.demo&&!D.raw,`${tag} details incomplete ${JSON.stringify(D)}`);
+      await click(p,'#xd-prog');await wait(p,600);const S=await p.evaluate(()=>({t:document.querySelector('#t-stats')?.getAttribute('aria-selected')||document.querySelector('#t-stats')?.getAttribute('aria-current'),v:document.querySelector('#pex')?.value}));
+      assert(S.v==='לחיצת חזה במוט',`${tag} Progress in Stats did not open the exercise (${JSON.stringify(S)})`);
+      /* Add from the row, then from details the button shows "in workout" */
+      await click(p,'#t-lib');await wait(p,400);await click(p,'#al-1');await wait(p,400);
+      const C=await p.evaluate(()=>{const c=JSON.parse(localStorage.getItem('gym.cur')||'null');return{n:c?.ex.length,dis:document.querySelector('#al-1')?.disabled}});
+      assert(C.n===1&&C.dis,`${tag} Add from the list did not add (${JSON.stringify(C)})`);
+      await click(p,'#xi-1');await wait(p,400);assert(await p.$eval('#xd-add',x=>x.disabled),`${tag} details do not show the exercise as in the workout`);
+      await click(p,'#m.on [data-act=demo]');await wait(p,600);assert(await p.$('#m.on #demo3, #m.on .vwrap'),`${tag} demo did not open from details`);
+      await p.keyboard.press('Escape');await wait(p,300);
+      /* search results open details too */
+      await p.fill('#lq',lang==='he'?'סקוואט':lang==='ru'?'присед':'squat');await wait(p,500);await click(p,'.xsl .xsnm');await wait(p,400);
+      assert(await p.$('#m.on .xdkv'),`${tag} search result did not open details`);await p.keyboard.press('Escape');await wait(p,200);
+      const snap1=await p.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().filter(k=>!/^gym\.(cur|stsub|tab)$/.test(k)).map(k=>[k,localStorage.getItem(k)])));
+      assert(snap1===JSON.stringify(JSON.parse(snap0).filter(([k])=>!/^gym\.(cur|stsub|tab)$/.test(k))),`${tag} the library changed stored data other than the workout`);
+      assert(!p.errors.length,`${tag} ${p.errors.join(' | ')}`);await p.ctx.close()}
+    /* a new user: no recovery chip or recovery section; details say "not logged yet" */
+    for(const lang of['he','en','ru']){const p=await page({lang,data:{}});await click(p,'#t-lib');await wait(p,400);
+      assert(!await p.$('.lbt .rchip'),`${lang}: new user sees a recovery chip`);await click(p,'#xi-0');await wait(p,400);
+      const N=await p.evaluate(l=>({noh:document.querySelector('#m.on')?.innerText.includes(TX[l].xdNoH),rec:!!document.querySelector('#m.on .xdrec')}),lang);
+      assert(N.noh&&!N.rec,`${lang}: new user details ${JSON.stringify(N)}`);assert(!p.errors.length,p.errors.join(' | '));await p.ctx.close()}},
   async staticChecks(){const out=[];const sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');
     const shell=JSON.parse(sw.match(/const SHELL=(\[[^\]]*\])/)[1].replace(/'/g,'"'));
     for(const f of shell)if(f!=='./')assert(fs.existsSync(path.join(ROOT,f)),'sw.js caches a missing file: '+f);

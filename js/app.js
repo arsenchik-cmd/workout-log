@@ -156,6 +156,8 @@ function recovery(){const t=Date.now(),ws=[...(cur?[cur]:[]),...hist.filter(w=>w
   for(let h=1;h<=110&&open.some(k=>!eta[k]);h++){const f=fatigue(t+h*36e5,ws);for(const k of open)if(!eta[k]&&(f[k]||0)<=.1)eta[k]=h}
   return{r,eta}}
 const grpReady=(r,g)=>Math.round(MUS[g][0].reduce((a,k)=>a+r[k],0)/MUS[g][0].length);
+/* recovery states, always shown with a word: below 50 % fatigued, 50-89 % recovering, 90 %+ ready */
+const recSt=v=>v>=90?2:v>=50?1:0,recWord=v=>T.recLeg[recSt(v)];
 const recCol=v=>v>=90?'var(--ok)':v>=50?`color-mix(in srgb,var(--ok) ${Math.round((v-50)/40*100)}%,var(--warn))`:`color-mix(in srgb,var(--warn) ${Math.round(v/50*100)}%,var(--hi))`;
 function recFig(r,cls){const lab=Object.keys(r).sort((a,b)=>r[a]-r[b]).map(k=>`${mn(k)} ${r[k]}%`).join(', ');
   return figSVG(ks=>{const vs=ks.map(k=>kv(r,k)).filter(v=>v!=null);if(!vs.length)return'var(--mus)';const v=Math.min(...vs);return v>=90?'color-mix(in srgb,var(--ok) 62%,var(--mus))':recCol(v)},lab,cls)}
@@ -352,23 +354,44 @@ function todayCard0(){
 }
 const dayName=d=>new Date(2026,0,4+d).toLocaleDateString(loc(),{weekday:'short'});
 let lvF=-1;
+/* Phase 3B step 6: exercise library. One search field, one row of muscle-group chips, filters (level, equipment) in a
+   sheet, then the list. Tapping an exercise opens its details. Same exercises, groups, search, demos and add flow. */
+let eqF='';const EQK=['bb','db','mc','bw'];
+const libFiltOk=n=>(lvF<0||LVL(n)===lvF+1)&&(!eqF||EQ(n)===eqF);
 function viewLib(){
   const G=Object.keys(LIB),today=new Date().getDay();
   if(!G.includes(libG))libG=(st.plan[today]||[])[0]||G[0];
   const inCur=new Set(cur?.ex.map(e=>e.name)||[]),pd=st.plan[planDay]||[];
   if(libQ.trim())return `<h2>${T.lib}</h2>${libSearchBox()}`;
+  const all=LIB[libG],L=all.map((n,i)=>[n,i]).filter(([n])=>libFiltOk(n)),nf=(lvF>=0?1:0)+(eqF?1:0),rv=recNo()?null:grpReady(recovery().r,libG);
   return `<h2>${T.lib}</h2>${libSearchBox()}
-  <div class="gtabs" role="tablist" aria-label="${T.lib}">${G.map((g,i)=>`<button role="tab" id="gt-${i}" data-act="libG" data-g="${esc(g)}" aria-selected="${g===libG}">${exFig(g,'tf')}<span>${esc(nm(g))}</span></button>`).join('')}</div>
-  <section class="ghero">${exFig(libG,'gh')}<div><h2>${esc(nm(libG))}</h2><p class="sub">${T.exCount(LIB[libG].length)}${recNo()?'':(v=>` <span class="rchip" style="--rc:${recCol(v)}">${T.recPct(v)}</span>`)(grpReady(recovery().r,libG))}</p>
-    <button class="pri" data-act="startGroup" data-g="${esc(libG)}">${T.startGroup(nm(libG))}</button><p class="note">${T.startGroupP}</p></div></section>
-  <div class="chips lvf">${[-1,0,1,2].map(l=>`<button id="lf-${l+1}" data-act="lvF" data-v="${l}" aria-pressed="${lvF===l}">${l<0?T.lvlAll:`<i class="lvd l${l}"></i>${T.lvls[l]}`}</button>`).join('')}</div>
-  ${lvF>=0&&!LIB[libG].some(n=>LVL(n)===lvF+1)?`<p class="sub es">${T.noMatch}</p>`:''}
-  <div class="exlist">${LIB[libG].map((n,i)=>{if(lvF>=0&&LVL(n)!==lvF+1)return'';const on=inCur.has(n);return `<article class="xc">${exFig(n,'pf')}<div class="xb"><b>${esc(nm(n))}</b>${i<5?` <small class="rec">${T.recStar}</small>`:''}<small class="lvb" title="${T.lvls[LVL(n)-1]}"><i class="lvd l${LVL(n)-1}"></i>${T.lvls[LVL(n)-1]}</small>${musTxt(n)}<p>${esc(tipOf(n))}</p></div>
-    <div class="xa"><button id="al-${i}" class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(n,'ghost sm')}</div></article>`}).join('')}</div>
+  <div class="lbgrp" role="tablist" aria-label="${T.lbGroups}">${G.map((g,i)=>`<button role="tab" id="gt-${i}" data-act="libG" data-g="${esc(g)}" aria-selected="${g===libG}"><span>${esc(nm(g))}</span><small><bdi>${LIB[g].length}</bdi></small></button>`).join('')}</div>
+  <section class="lbhd" aria-labelledby="lbh"><div class="lbt"><h3 id="lbh">${esc(nm(libG))}</h3><p>${nf?T.lbShown(L.length,all.length):T.exCount(all.length)}${rv==null?'':` <span class="rchip" style="--rc:${recCol(rv)}">${recWord(rv)} · <bdi>${rv}%</bdi></span>`}</p></div>
+   <button class="hx-btn hx-btn--secondary lbsg" data-act="startGroup" data-g="${esc(libG)}" aria-describedby="lbsgp">${T.startGroup(nm(libG))}</button><span class="vh" id="lbsgp">${T.startGroupP}</span>
+   <button class="hx-btn hx-btn--secondary lbfb" id="lbfb" data-act="libFilt" aria-haspopup="dialog">${T.lbFilt}${nf?` <b class="lbn"><bdi>${nf}</bdi></b>`:''}</button></section>
+  ${nf?`<div class="lbact">${lvF>=0?`<button id="lbx-l" data-act="lvF" data-v="-1" aria-label="${esc(T.lbRm(T.lvls[lvF]))}"><i class="lvd l${lvF}"></i>${T.lvls[lvF]} <span aria-hidden="true">✕</span></button>`:''}${eqF?`<button id="lbx-e" data-act="eqF" data-v="" aria-label="${esc(T.lbRm(T.eqN[eqF]))}">${T.eqN[eqF]} <span aria-hidden="true">✕</span></button>`:''}<button id="lbx-a" class="slink" data-act="libClr">${T.lbClear}</button></div>`:''}
+  ${L.length?`<ul class="lblist">${L.map(([n,i])=>{const on=inCur.has(n),lv=LVL(n)-1;return `<li class="lbr"><button class="lbi" id="xi-${i}" data-act="exInfo" data-n="${esc(n)}" aria-haspopup="dialog">${exFig(n,'pf')}<span class="lbx"><b>${esc(nm(n))}</b><small class="lbm">${i<5?`<em class="rec">${T.recStar}</em>`:''}<span><i class="lvd l${lv}"></i> ${T.lvls[lv]}</span><span>· ${T.eqN[EQ(n)]}</span></small>${musTxt(n)}</span><i class="hx-chev" aria-hidden="true"></i></button><button id="al-${i}" class="hx-btn ${on?'hx-btn--secondary':'hx-btn--primary'} lba" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''} aria-label="${esc((on?T.inW:T.addToW)+': '+nm(n))}">${on?'✓':T.lbAdd}</button></li>`}).join('')}</ul>`
+   :`<div class="lbnone"><p class="sub">${T.lbNone}</p><button class="hx-btn hx-btn--secondary" id="lbx-n" data-act="libClr">${T.lbClear}</button></div>`}
   <h3 id="plan">${T.weekPlan}</h3><p class="sub">${T.planHint}</p>
   <div class="week">${[0,1,2,3,4,5,6].map(d=>`<button id="pd-${d}" class="day${d===today?' tdy':''}" data-act="planDay" data-d="${d}" aria-pressed="${d===planDay}"><b>${esc(dayName(d))}${d===today?` · ${T.todayIs}`:''}</b><span>${(st.plan[d]||[]).length?st.plan[d].map(g=>esc(nm(g))).join(' + '):T.restDay}</span></button>`).join('')}</div>
   <div class="chips">${G.map((g,i)=>`<button id="pc-${i}" data-act="planTog" data-g="${esc(g)}" aria-pressed="${pd.includes(g)}">${esc(nm(g))}</button>`).join('')}</div>`;
 }
+/* filters sheet: level and equipment; both are view filters only (nothing is saved) */
+function openLibFilt(){const n=LIB[libG].filter(libFiltOk).length;
+  openM(`<div class="row lbfs"><h2 class="grow">${T.lbFilt}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <span class="fl">${T.pgLvl}</span><div class="chips lvf">${[-1,0,1,2].map(l=>`<button id="lf-${l+1}" data-act="lvF" data-v="${l}" aria-pressed="${lvF===l}">${l<0?T.lvlAll:`<i class="lvd l${l}"></i>${T.lvls[l]}`}</button>`).join('')}</div>
+  <span class="fl">${T.lbEq}</span><div class="chips">${['',...EQK].map(k=>`<button id="ef-${k||'all'}" data-act="eqF" data-v="${k}" aria-pressed="${eqF===k}">${k?T.eqN[k]:T.lbEqAll}</button>`).join('')}</div>
+  <div class="row lbfx"><button class="ghost" id="lbf-clr" data-act="libClr">${T.lbClear}</button><button class="pri grow" id="lbf-go" data-act="close">${T.lbShow(n)}</button></div>`)}
+const libFiltRe=id=>{if(mOpen&&$('mp').querySelector('.lbfs')){render();openLibFilt();$(id)?.focus()}else renderKeep(id)};
+/* exercise details: muscles, level, equipment, rest, how-to, the lifter's own history and current recovery; add and demo */
+function openExInfo(n){derive();const m=MUS[n]||[[],[]],lv=LVL(n)-1,s=series(n),b=bests[n],last=s.at(-1),on=!!cur?.ex.some(e=>e.name===n),nd=recNo(),r=nd?null:recovery().r;
+  const rk=[...new Set(m[0].map(k=>k==='ob'?'ab':k))].filter(k=>r&&r[k]!=null);
+  openM(`<div class="row"><h2 class="grow">${esc(nm(n))}</h2><button class="ghost" data-act="close">${T.close}</button></div>
+  <div class="xdtop">${exFig(n,'xdf')}<dl class="xdkv"><div><dt>${T.xdMain}</dt><dd>${esc(m[0].map(mn).join(' · '))||'–'}</dd></div>${m[1].length?`<div><dt>${T.xdHelp}</dt><dd>${esc(m[1].map(mn).join(' · '))}</dd></div>`:''}<div><dt>${T.pgLvl}</dt><dd><i class="lvd l${lv}"></i> ${T.lvls[lv]}</dd></div><div><dt>${T.lbEq}</dt><dd>${T.eqN[EQ(n)]}</dd></div><div><dt>${T.restL}</dt><dd><bdi dir="ltr">${clock(restFor(n)*1e3)}</bdi></dd></div></dl></div>
+  ${tipOf(n)?`<h3>${T.xdHow}</h3><p class="tipbig">${esc(tipOf(n))}</p>`:''}
+  <h3>${T.xdYou}</h3>${s.length?`<div class="xdh"><div><b><bdi>${s.length}</bdi></b><span>${T.xdSess}</span></div><div><b><bdi dir="ltr">${esc(wS(last.w))}×${esc(last.r)}</bdi></b><span>${T.xdLast} · ${esc(fmtS(last.t))}</span></div><div><b><bdi dir="ltr">${esc(nW(b.rm))}</bdi> <small>${T.kg}</small></b><span>${T.xdBest}</span></div></div><button class="slink" id="xd-prog" data-act="xdProg" data-n="${esc(n)}">${T.xdProg}</button>`:`<p class="sub">${T.xdNoH}</p>`}
+  ${rk.length?`<h3>${T.xdRec}</h3><ul class="xdrec">${rk.map(k=>`<li><span>${esc(mn(k))}</span><span class="rst rs${recSt(r[k])}"><i></i>${recWord(r[k])} · <bdi>${r[k]}%</bdi></span></li>`).join('')}</ul><p class="note">${T.recP}</p>`:''}
+  <div class="row xdact"><button class="${on?'ghost':'pri'} grow" id="xd-add" data-act="addLib" data-n="${esc(n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(n,'ghost')}</div>`)}
 const sugLine=n=>{const g=suggest(n);return g?`<span class="sug${g.k==='up'||g.k==='easy'?' up':g.k==='hold'?' hold':g.k==='deload'?' dl':''}"><small>${T.sugL.replace(/[:：]\s*$/,'')}</small><b><bdi dir="ltr">${g.w?esc(wS(g.w))+' × ':''}${esc(g.r)}</bdi></b><em>${T['sug_'+g.k]}</em></span>`:''};
 function exCard(e,i){
   /* body-weight exercises the lifter logged with body weight before start that way again */
@@ -1912,10 +1935,10 @@ const hl=(txt,q)=>{const toks=qTok(q);if(!toks.length)return esc(txt);const n=nr
 let libQ='';
 function libSearchBox(){return `<div class="xsearch"><div class="xsin"><i class="xsic" aria-hidden="true"></i><input type="search" id="lq" data-in="libQ" value="${esc(libQ)}" placeholder="${T.xsPh}" aria-label="${T.xsPh}" autocomplete="off" enterkeyhint="search">${libQ?`<button class="xsx" data-act="libQx" aria-label="${T.close}">✕</button>`:''}</div>
   <div id="xsres">${libRes()}</div></div>`}
-function libRes(){if(!libQ.trim())return `<div class="xshelp"><p>${T.xsHelp}</p><div class="chips xcon">${XCON_UI.map(k=>`<button data-act="xsCon" data-k="${k}">${esc(T.xcon[k])}</button>`).join('')}</div></div>`;
+function libRes(){if(!libQ.trim())return `<div class="xshelp"><p>${T.xsHelp}</p><div class="chips xcon xrow">${XCON_UI.map(k=>`<button data-act="xsCon" data-k="${k}">${esc(T.xcon[k])}</button>`).join('')}</div></div>`;
   const R=exSearch(libQ,24),C=exComplete(libQ),inCur=new Set(cur?.ex.map(e=>e.name)||[]);
   return `${C.length?`<div class="xcomp"><span>${T.xsComp}</span>${C.map(w=>`<button data-act="xsWord" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>`:''}
-  ${R.length?`<p class="xsn">${T.xsN(R.length)}</p><div class="xsl">${R.map((r,i)=>{const on=inCur.has(r.n);return `<article class="xsr">${exFig(r.n,'pf')}<div><b>${hl(nm(r.n),libQ)}</b><span>${r.g?esc(nm(r.g)):T.mine}${r.why.length?` · ${r.why.slice(0,3).map(k=>esc(T.xcon[k])).join(' · ')}`:''}</span>${musTxt(r.n)}</div>
+  ${R.length?`<p class="xsn">${T.xsN(R.length)}</p><div class="xsl">${R.map((r,i)=>{const on=inCur.has(r.n);return `<article class="xsr"><button class="xsi" data-act="exInfo" data-n="${esc(r.n)}" aria-haspopup="dialog" aria-label="${esc(nm(r.n))}">${exFig(r.n,'pf')}</button><div><b><button class="xsnm" data-act="exInfo" data-n="${esc(r.n)}" aria-haspopup="dialog">${hl(nm(r.n),libQ)}</button></b><span>${r.g?esc(nm(r.g)):T.mine}${r.why.length?` · ${r.why.slice(0,3).map(k=>esc(T.xcon[k])).join(' · ')}`:''}</span>${musTxt(r.n)}</div>
     <div class="xsa"><button class="${on?'ghost':'pri'} sm" data-act="addLib" data-n="${esc(r.n)}" ${on?'disabled':''}>${on?T.inW:T.addToW}</button>${demoBtn(r.n,'ghost sm')}</div></article>`}).join('')}</div>`
   :`<div class="xsnone"><p>${T.xsNone}</p><div class="chips xcon">${XCON_UI.map(k=>`<button data-act="xsCon" data-k="${k}">${esc(T.xcon[k])}</button>`).join('')}</div></div>`}`}
 const libQset=v=>{libQ=v;const i=$('lq');if(i){i.value=v;i.focus();const b=i.parentNode.querySelector('.xsx');if(!!v!==!!b){render();$('lq')?.focus()}}$('xsres')&&($('xsres').innerHTML=libRes())};
@@ -2317,7 +2340,7 @@ const ACT={
   startToday:()=>{const tg=(st.plan[new Date().getDay()]||[]).filter(g=>LIB[g]);if(!tg.length||busy())return;const per=tg.length>1?3:5;
     startW(tg.length===1?tg[0]:tg.map(nm).join(' + '),tg.flatMap(g=>LIB[g].slice(0,per)))},
   addLib:d=>{derive();if(!cur){cur={id:uid(),name:libG,start:Date.now(),ex:[]};wake()}
-    if(!cur.ex.some(e=>e.name===d.n))cur.ex.push({name:d.n,note:'',sets:seed(d.n)});saveCur();render();toast(T.addedTo(nm(d.n)))},
+    if(!cur.ex.some(e=>e.name===d.n))cur.ex.push({name:d.n,note:'',sets:seed(d.n)});saveCur();render();if(mOpen&&$('xd-add'))openExInfo(d.n);toast(T.addedTo(nm(d.n)))},
   pick:d=>{closeM();addEx(d.n)},
   pickNew:()=>{const v=$('pq')?.value.trim();if(v){closeM();addEx(REV[v.toLowerCase()]||v)}},
   done:d=>{const e=cur.ex[d.i],s=e.sets[d.j];
@@ -2402,7 +2425,12 @@ const ACT={
   pgSwap:d=>{const day=prog?.days[+d.i];if(!day)return;const L=day[pgVar()],x=L[+d.k],used=new Set(L.map(y=>y.n));
     const alt=pickFor(x.k,x.c,prog.lvl,used,new Set([x.n]));if(!alt){return}L[+d.k]={...x,n:alt,...dose(x.c&&CMP(alt),prog.lvl,prog.goal)};saveProg();if(d.from!=='tab')openPgDay(+d.i);toast(T.pgSwapped);render()},
   pgDel:()=>ask(T.pgDel,T.pgDelQ,T.pgDel,()=>{prog=null;saveProg();closeM();render();toast(T.pgDeleted)}),
-  lvF:(d,el)=>{lvF=+d.v;renderKeep(el.id)},
+  lvF:(d,el)=>{lvF=+d.v;libFiltRe(el?.id)},
+  eqF:(d,el)=>{eqF=EQK.includes(d.v)?d.v:'';libFiltRe(el?.id)},
+  libClr:(d,el)=>{lvF=-1;eqF='';libFiltRe(mOpen?'lbf-clr':'lbfb')},
+  libFilt:()=>openLibFilt(),
+  exInfo:d=>{if(EX[d.n]||MUS[d.n])openExInfo(d.n)},
+  xdProg:d=>{progEx=d.n;stSub='str';ls.set('gym.stsub','str');closeM();goTab('stats')},
   random:openRandom,
   rnSet:(d,el)=>{rnD[d.f]=+d.v;openRandom();$(el.id)?.focus({preventScroll:true})},
   rnShuffle:()=>{rnGen();$('rno').innerHTML=rnOut()},
