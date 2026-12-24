@@ -57,6 +57,8 @@ node tests/dock.js                     # Home action dock
 | homeRecoverySuggestion (P3B step 5) | Home in he/en/ru: right after a push session with no plan, it suggests fresh muscles with the reason, keeps "repeat last workout" working, and the coach line agrees; recovered: repeat as before; weekly plan and program day are kept with a recovery note |
 | homeLayout (P3B step 5) | Home at 360/390 in he/en/ru: greeting with name, 3 key numbers, one-line notices, 3 recovery rows, today card on the first screen, Open map, first-steps line hides; new user sees no invented numbers |
 | programScreen (P3B step 5) | Program in he/en/ru: week card and segments, 7-day strip, Start only on today, week B read-only preview that keeps focus and storage unchanged, strip opens a day, swap works, Start starts this week's session |
+| noRawCode (P3B QA-4) | No duplicate text keys, same kind of text value in he/en/ru, and no raw code (`=>`, `${`, `function`, `undefined`, `NaN`, `[object`) on any tab, the program builder (all levels, deload on/off), the A/B preview, settings or coach, in all three languages |
+| programDayStatus (P3B QA-4/5) | Program in he/en/ru: an unrelated workout today shows "Workout logged today", not done, and the coach line agrees; a workout with most planned exercises shows done; nothing logged shows no marker; history unchanged |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |

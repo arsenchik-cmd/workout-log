@@ -158,6 +158,7 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before QA-4/QA-5 fixes | `checkpoint/phase3b-qa45-start` (= gym-v82, `74834d5`) |
 | Before step 5b (Program) | `checkpoint/phase3b-step5a` (= gym-v81, `786260d`) |
 | Before step 5 (Home and Program) | `checkpoint/phase3b-step5-start` (= gym-v80, `76328bd`) |
 | Before QA-2/QA-3 fixes | `checkpoint/phase3b-qa23-start` (= gym-v79, `df9a5d2`) |
@@ -502,3 +503,54 @@ Note: the app ships a default weekly plan (`PLAN0`) for some weekdays, so on tho
 - The coach line on Home is the existing coach card, restyled only by position. The coach screen itself is step 7.
 - Russian labels make the today card and day cards taller at 360 px (two-line meta), but nothing is clipped.
 - Desktop Chromium only; the real-device checks in section 7 still apply.
+
+## 13. QA-4 and QA-5 (gym-v83)
+
+Corrections after the independent QA review of gym-v82 (`74834d5`). Commit `0945701`, checkpoint `checkpoint/phase3b-qa45` (start: `checkpoint/phase3b-qa45-start` = `74834d5`).
+
+### QA-4: raw JavaScript in the program builder
+- **Symptom:** in Program → Rebuild (the builder), the heading above the program preview showed the source of an arrow function with A/B placeholders. QA reported it in Hebrew at the Intermediate level; it showed in every language at every level.
+- **Cause:** step 5 added the A/B preview note under the existing text key `pgPreview`. A later duplicate key in the same language object replaces the earlier one, so the builder heading `${T.pgPreview}` printed the function. The tests compared program screens but never opened the builder.
+- **Fix:** the note has its own key, `pgPrevNote`, in he/en/ru.
+- **Older duplicates:** a scan found three duplicate text keys from before step 5: `pgToday`, `pgDel` and `pgDeleted`.
+  - `pgDel` and `pgDeleted` had identical copies, so the extra copies were removed.
+  - `pgToday` had an unused first value ("Today's workout from your program") that the later "Today" always replaced, so the first value was removed.
+  - What the app shows for these three keys is unchanged.
+- **Test `noRawCode`:**
+  - the language files must contain no duplicate keys;
+  - every text key must be the same kind (text or function) in all three languages;
+  - in he/en/ru, every tab, the builder at all three levels with deload on and off, the A/B preview, settings and the coach must show no `=>`, `${`, `function`, `undefined`, `NaN` or `[object`.
+  - Run against gym-v82, it fails with the exact text QA saw.
+
+### QA-5: unrelated workout shown as completion of the planned session
+- **Symptom:** a new program marked today's Upper body as done because a different workout was logged earlier that day.
+- **Cause:** "done this week" was any workout logged on that weekday. Workouts carry no link to the program day they came from.
+- **Fix (no data change):**
+  - a planned day is "done" only when a workout logged on that weekday this week contains at least half of that day's planned exercises (current A/B week), each with at least one done set;
+  - any other workout that day shows "Workout logged today" ("Other workout logged" for earlier days) with a hollow marker, both on the strip and on the day card;
+  - a day with no workout shows nothing.
+- **Coach wording:** after any workout today, the coach's line said "Today's workout is done". It now says "Workout logged today" (he: נרשם אימון היום, ru: Сегодня тренировка записана). Only that heading changed; the body text and the coach's logic are the same.
+- **Test `programDayStatus`** (he/en/ru):
+  - a new program and a legs workout earlier today: not done; "Workout logged today" and the logged marker; the coach line agrees; history unchanged;
+  - 3 of 4 planned exercises: done;
+  - 1 of 4: logged, not done;
+  - nothing logged: neither marker.
+  - Run against gym-v82, it fails on the first case.
+
+### Files
+- `js/app.js`: builder note key, `dayState()` replaces `doneOn()` in `viewPlan()`.
+- `js/i18n.js`, `js/i18n-ru.js`: `pgPrevNote`, `pgLogged`, `pgLoggedT`, coach heading; duplicates removed.
+- `css/app.css`: logged marker and label.
+- `sw.js`: gym-v83.
+- `tests/baseline.js`: the two new tests.
+
+### Tests (gym-v83)
+- `tests/baseline.js`: **37/37 PASS** (35 existing + 2 new).
+- `tests/check-sw-version.js`: OK.
+- `tests/dock.js`: 16/16.
+- `tests/components.js`: 18 pages, 0 problems.
+- `tests/layout.js --strict-start`: 126 shots, 0 problems.
+
+### Limitation
+- Matching is by exercise names. A planned day whose exercises were mostly swapped mid-workout shows as "Workout logged today", not "done".
+- The rule may also count a workout started from somewhere else but containing the same exercises.
