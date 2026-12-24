@@ -64,6 +64,10 @@ node tests/dock.js                     # Home action dock
 | statsScreen (P3B step 7) | Stats overview in he/en/ru at 360: no overflow, tab row scrolls; period switch, estimated max, workouts, volume and records match an independent calculation; focus kept; lift switch; existing sections; no stored change; empty history |
 | profileScreen (P3B step 7) | Profile in he/en/ru at 360: tiles match stored values and open their sections; settings list works on the page without a sheet, kg and data unchanged; all settings, reminders, backup file; no-profile state |
 | coachSheet (P3B step 7) | Coach in he/en/ru: today's call is the coaching output, facts list, every button has an action, no purple surface, no raw code, questions open; new user |
+| qaRecordRules (P3B step 8) | Stats 4-week records and the weekly summary (card and sheet) agree in five cases, including four workouts in a fresh week (0/0); record rule note shown |
+| qaCoachSets (P3B step 8) | Coach weekly sets equal Stats' 7-day sets in a first week (6, not 3) and keep the 14-day average with longer history; period named |
+| qaSearchResults (P3B step 8) | Exercise search in he/en/ru: no empty or doubled separators; chest machines not tagged "pull" or listed for row/חתירה/тяга |
+| a11yScreens (P3B step 8) | Every main screen and sheet at 360 px in he/en/ru: named controls, labelled fields, no duplicate ids, no target under 24 px, lang/dir |
 | recoveryExportFull (P2.1) | Storage full, workout not finished: the warning's backup holds the open workout |
 | recoveryExportBlocked (P2.1) | Storage blocked: same; Try again does not claim success |
 | recoveryImport (P2.1) | Restoring that backup twice, where the finished version exists, or then finishing: no duplicate, no overwrite |

@@ -158,6 +158,7 @@ Each step can be undone on `develop` by resetting to the previous checkpoint:
 
 | Back to | Checkpoint |
 |---|---|
+| Before step 8 (QA fixes, final polish) | `checkpoint/phase3b-step8-start` (= gym-v87 + docs, `926470b`) |
 | Before step 7 (Stats, Profile, Coach) | `checkpoint/phase3b-step7-start` (= gym-v86 + docs, `5dd3cad`) |
 | Before step 6b (Recovery map) | `checkpoint/phase3b-step6a` (= gym-v85, `28d94ce`) |
 | Before step 6 (Exercises and Recovery) | `checkpoint/phase3b-step6-start` (= gym-v84, `07cdab3`) |
@@ -759,4 +760,86 @@ Commit `ee996a7` (gym-v87), checkpoint `checkpoint/phase3b-step7`. Start point `
 - From step 6 QA: duplicate or trailing separators in some exercise search results. Cause found: in `libRes()` a matched
   concept key with no label in `T.xcon` still adds " · ", so "curl" results read "Arms · ". Also seen: the search "row"
   lists "Chest press machine" as "pull". Both are left for step 8.
+
+## 17. Step 8: QA fixes and final polish (gym-v88)
+
+Scope: `docs/PHASE3A_DESIGN.md` section 5 item 8 ("Remove unused CSS overrides (T5), full regression, before/after
+screenshots, report") plus the five items from the QA of gym-v87. Commit `793a060` (gym-v88), checkpoint
+`checkpoint/phase3b-step8`; start point `checkpoint/phase3b-step8-start` = `926470b`.
+
+### 17.1 QA-1: new records in Stats vs the weekly summary
+- Cause: Stats (step 7) counted a set that beat every earlier set of the exercise, including earlier sets in the same week. The
+  weekly summary counts an exercise whose best estimated 1RM in the week beats its best before the week, and never counts an
+  exercise with no history before the week. Four workouts in a fresh week therefore gave Stats 1 (or more) and the summary 0.
+- Fix: Stats' records are now taken from the weekly summary itself (`weekRep`) for every week that overlaps the period, kept
+  when the record set is inside the period, counted once per exercise (latest record shown). The weekly summary is
+  unchanged. A week's record is always in the count of a period that contains it.
+- Under Recent records, one line states the rule ("in some week of the period, an exercise beat its best estimated 1RM from
+  before that week; same rule as the weekly summary; each exercise counts once").
+- Test `qaRecordRules` (he/en/ru, 4-week period): fresh week with four rising workouts (0/0), earlier history before the
+  period (1/1), earlier history inside the period (1/1), a record in an earlier week only (week 0, period 1), the same exercise
+  in two weeks (1/1); the weekly card, the weekly sheet and the Stats totals and list are read from the screen.
+
+### 17.2 QA-2: coach "sets a week" vs Stats
+- Both count sets the same way (`muscleLoad`: a main muscle one set, a helper half a set). Stats shows the last 7 days; the
+  coach shows a weekly average of the last 14 days, and divided by 2 even when the history was younger than 14 days. With all
+  workouts in the first week this halved the number (6 in Stats, 3 in the coach).
+- Fix (`coSets`): the weekly average is taken over the history it covers, at least 7 and at most the window (14 or 28 days).
+  With 14 days or more of history nothing changes. The insight text now says "(weekly average of the last 14 days)".
+- Effect on coaching: the "few sets" / "a lot of sets" insights, the coach FAQ figure and the program interview's defaults use
+  the corrected average for users with less than 14 days of history. The rules and thresholds are unchanged.
+- Test `qaCoachSets` (he/en/ru): first week, 3 workouts × 2 chest sets: Stats 6, coach about 6 and the period named; longer
+  history: the 14-day average (3) is kept.
+
+### 17.3 QA-3 and QA-4: exercise search
+- QA-3 cause: a result label joins the matched describe-words, but only 12 of the 25 have a label; a match on one without a
+  label ("curl") added " · " with nothing after it. Fix: only labelled words are listed.
+- QA-4 cause: the "pull" rule tested the English name for the text "chin", which is inside "machine"; every machine was tagged
+  "pull" (and "hang"). Fix: whole-word match for these two rules.
+- Test `qaSearchResults` (he/en/ru, 6–7 queries each, including Hebrew and Russian words): no empty, leading or doubled
+  separators in the label or muscle line; the chest machines are never tagged "pull" and are not listed for "row", "חתירה"
+  or "тяга".
+
+### 17.4 T5: unused CSS
+- 30 class names that appear in no script, page or test (and are not built at run time) were removed from `css/app.css`:
+  79 selectors, 66 whole rules, 5.4 KB. Classes built at run time (`k-…`, `rs…`, `l…`, `z…`, `bm-…`) and the component
+  library (`hx-*`) were kept.
+- Check: the layout matrix (126 shots, 252 images) was taken with the stylesheet before and after the removal: 252/252
+  pixel-identical.
+
+### 17.5 Final polish and accessibility
+- Accessibility sweep at 360 px in he/en/ru over Home, Program, Exercises (list, search, details), Profile, settings, Stats
+  (overview, strength, weekly sheet), Coach and the active workout: every visible control has a name, every field a label, no
+  duplicate ids, document language and direction match. One finding: exercise names in search results were 23 px tall; they now
+  have a 44 px tap area without moving the layout. Kept as test `a11yScreens`.
+- Visual result: only Stats differs from gym-v87 (29 of 252 layout images: the record line and counts).
+
+### 17.6 Tests
+- `node tests/baseline.js`: **46/46 PASS** (42 existing + `qaRecordRules`, `qaCoachSets`, `qaSearchResults`,
+  `a11yScreens`); all four new tests fail on gym-v87 with the reported problems.
+- `check-sw-version` OK; dock 16/16; components 18 pages, 0 problems; layout 126 shots, 0 problems.
+- Pixel comparison with gym-v87: 223/252 identical; the 29 others are Stats.
+
+### 17.7 Known limitations
+- Searching the word "chin" still lists machines: general fuzzy search matches a word inside another ("chin" in "machine").
+  Changing the fuzzy matcher affects every search, including Hebrew prefixes, and was left as is.
+- Period records follow the weekly summary, so an exercise first logged inside the period counts from its second week on.
+- The accessibility sweep is automated (names, labels, ids, target sizes); it is not a screen-reader test on a phone.
+- Desktop Chromium only; the real-device checks in section 18 remain.
+
+## 18. Consolidated production release blockers (all open)
+
+| # | Blocker | Source |
+|---|---|---|
+| 1 | Real-device checks D1–D9 on iPhone (Safari and Home Screen app) and Android (Chrome and installed app): update during a workout, full storage, backup download and restore, private mode, offline, rest timer, new user, RTL/EN/RU on a small phone | `docs/AUDIT_PHASE2.md` section 9 |
+| 2 | Real-device checks of the Phase 3B UI: tab bar and dock safe areas and dynamic viewport height; active workout (Done set and spotter above the home indicator, steppers with touch and keypad, rest bar on a narrow phone, the QA-3 short-phone check); Exercises, Recovery map, Stats, Profile and Coach touch targets | sections 7, 10, 12, 15, 16 |
+| 3 | Partial-versus-full workout backup reconciliation: decide and test | Phase 2.1 |
+| 4 | S1: Firestore security rules are not in the repository; per-user isolation cannot be reviewed or tested | `docs/AUDIT_PHASE1.md` |
+| 5 | S2: restrict the public Firebase web API key to the app's domain | `docs/AUDIT_PHASE1.md` |
+| 6 | S3: no Content-Security-Policy | `docs/AUDIT_PHASE1.md` |
+| 7 | S4: backup restore has no size limit | `docs/AUDIT_PHASE1.md` |
+| 8 | B4: camera spotter never tested on a real phone camera | `docs/AUDIT_PHASE1.md` |
+| 9 | B5: 3D demo arm positions in 5 exercises not checked against motion capture | `docs/AUDIT_PHASE1.md` |
+| 10 | Signed-in sync status on Profile not tested (Firebase is off on staging) | section 16 |
+| 11 | Before any release: `node tests/check-sw-version.js`, the full test suite, and approval to merge `develop` into `main` | process |
 
