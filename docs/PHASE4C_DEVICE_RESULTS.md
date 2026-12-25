@@ -82,7 +82,8 @@ Limitations and findings:
 ## 3. Results log (one row per test, per mode, as performed)
 | Date | Test ID | Mode | Device | Version label seen | Result | What the tester saw | Recorded by |
 |---|---|---|---|---|---|---|---|
-| 2026-12-25 | F1 | iS | iPhone 17 Pro, iOS 27.2.1 | Not reported (asked) | **Pass** | Fictional address `hxa-test1@example.com`. 7-character password refused; 8+ character password created the account and signed in (owner's report; exact refusal text not reported) | Developer, from the owner's report |
+| 2026-12-25 | F1 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` (owner's screenshot during F2, same session) | **Pass** | Fictional address `hxa-test1@example.com`. 7-character password refused; 8+ character password created the account and signed in (owner's report; exact refusal text not reported) | Developer, from the owner's report |
+| 2026-12-25 | F2 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Incomplete** (first attempt) | Owner added a Squat set 41 × 4 to a workout, signed out and signed in again; screenshot after sign-in shows the workout still open with set 1 · 41 × 4 done and a rest timer at 0:46. Not yet reported: whether the workout disappeared while signed out, and the sign-out confirmation text. The workout was not finished first (step 1). To be repeated | Developer, from the owner's report and screenshot |
 
 ## 4. Summary
 | | iS | iP | aC | aP |
