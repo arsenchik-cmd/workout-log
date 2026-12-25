@@ -373,6 +373,11 @@ visible, and linked to an account only by the explicit choice of section 9.
 - Data kept aside as "data without an account" by gym-v93 (Keep separate) that is legacy is hidden the moment it reopens.
 
 ### 11.3 Establishing ownership (never on the email alone)
+> **Superseded in Phase 4C (gym-v97):** QA ruled that an email match plus content hashes is not conclusive proof of
+> ownership. A previously mixed account (F6) and identical records both pass this check, so the offer described below
+> was removed; hidden legacy data now stays isolated with no in-app recovery. See `docs/PHASE4C_REAL_DEVICE_TESTING.md`
+> section 4. The text below is kept as the record of gym-v94–v96.
+
 For every record a device synced, its sync record holds a hash of exactly the uploaded content (`snap[key][id]`,
 the same function in gym-v73 and gym-v94). After a signed-in account's first sync, the app reads that account's own
 cloud documents and establishes ownership of a hidden legacy copy only if **both**:

@@ -369,15 +369,14 @@ const TESTS={
     /* the same email, no evidence in the account's cloud: not offered, stays hidden */
     A=await device({data:{'gym.hist':[FULL(),N1],'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(800);await signIn(A,'alice');await A.waitForTimeout(1500);
     assert(!(await A.$('#aclegq'))&&(await hist(A)).length===0&&!Object.keys(await cloud('alice')).some(k=>k.startsWith('w~')),'offered or uploaded on a matching email alone');await close(A);
-    /* evidence: alice's cloud holds X exactly as this device last synced it. Offered (1 item never uploaded); Keep hidden first, then Add */
+    /* Phase 4C: even with evidence (alice's cloud holds X exactly as this device last synced it) nothing is offered or
+       uploaded; the hidden copy stays complete (email + hash is not proof of ownership; see legacyNotProof) */
     await E.reset();await writeAs('alice',FULL());
-    A=await device({data:{'gym.hist':[FULL(),N1],'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(800);await signIn(A,'alice');await A.waitForTimeout(2000);
-    const q=await A.evaluate(()=>document.querySelector('#m.on .sub')?.textContent||'');assert(await A.$('#aclegq')&&q.includes('1 item was'),'not offered with evidence: '+q.slice(0,80));
-    if(process.env.SYSHOTS)await A.screenshot({path:process.env.SYSHOTS+'/legacy-offer-en.png'});
-    await A.click('[data-act=acLegKeep]');await A.waitForTimeout(1500);assert(!(await cloudW('alice','new1'))&&!(await hist(A)).some(w=>w.id==='new1'),'Keep hidden added data');
-    await A.click('#hset');await A.waitForTimeout(600);const nav=A.waitForNavigation({timeout:6000}).catch(()=>null);await A.click('[data-act=acLegReview]');await A.waitForTimeout(500);await A.click('[data-act=acLegAdd]');await nav;await A.waitForTimeout(3000);
-    assert((await hist(A)).map(w=>w.id).sort().join()==='X,new1'&&cnt(await cloudW('alice','new1'))===3,'Add: '+(await hist(A)).map(w=>w.id));
-    const lg=await legacy(A);assert(lg.length===1&&lg[0].m.added.includes('alice')&&lg[0].hist.length===2,'hidden copy not kept or not marked');await close(A);
+    A=await device({data:{'gym.hist':[FULL(),N1],'gym.sync':SY('alice@example.test',EV)}});await A.waitForTimeout(800);await signIn(A,'alice');await A.waitForTimeout(2500);
+    assert(!(await A.$('#aclegq'))&&!(await cloudW('alice','new1'))&&!(await hist(A)).some(w=>w.id==='new1'),'offered or uploaded with email + hash evidence');
+    await A.click('#hset');await A.waitForTimeout(600);assert(!(await A.$('[data-act=acLegReview]')),'Settings still offers the hidden data');
+    if(process.env.SYSHOTS)await A.screenshot({path:process.env.SYSHOTS+'/legacy-signedin-en.png'});await A.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());
+    const lg=await legacy(A);assert(lg.length===1&&lg[0].hist.length===2&&!(lg[0].m.added||[]).length,'hidden copy changed');await close(A);
     /* data kept aside as data without an account by gym-v93 (Keep separate) that was synced before: hidden when it opens */
     A=await device({str:{'gym.owner':'bob','gym.sync':JSON.stringify({uid:'bob',email:'bob@example.test',name:'Bob Test',last:'',snap:{},kvU:{},phUp:{},at:1}),'gym.lang':'"en"','__fbUid':'bob',
       'gym.acct.-.gym.hist':JSON.stringify([FULL()]),'gym.acct.-.gym.sync':JSON.stringify(SY('alice@example.test',EV)),'gym.acct.-.meta':JSON.stringify({guest:true,t:now,keys:['gym.hist','gym.sync']})}});await A.waitForTimeout(1500);
@@ -397,6 +396,24 @@ const TESTS={
     assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1,'session gone: not kept for alice');await close(A);
     A=await device({data:{'gym.hist':[FULL()],'gym.sync':{...SY('alice@example.test',EV),uid:'alice'},'__fbUid':'bob'}});await A.waitForTimeout(3000);
     assert((await hist(A)).length===0&&(await kept(A,'alice','gym.hist')).length===1&&!Object.keys(await cloud('bob')).some(k=>k.startsWith('w~')),'mismatched session: alice data not isolated');await close(A)},
+  /* Phase 4C: an email match plus matching content hashes is not proof of ownership. (1) Previously mixed account: a
+     gym-v73 device signed in as bob uploaded alice's on-screen workout X into bob's cloud, so bob's cloud holds X exactly
+     as the device synced it; the device's hidden legacy copy (alice's X and her never-uploaded N1) must not be offered
+     to bob. (2) Identical records: carol's cloud holds a record identical to one on the device (the same backup restored
+     in two accounts) and the device's old sync record names carol's email; still not offered. In both, nothing is
+     uploaded, nothing is shown, and the hidden copy stays complete. */
+  async legacyNotProof(){const N1=W('new1',1,[{name:'סקוואט',note:'',sets:sets(3,75)}]);
+    const SY=(e,snap)=>({uid:'',email:e,name:'',last:'2026-01-01',snap,kvU:{},phUp:{},at:1}),EV={'gym.hist':{X:hsh(JSON.stringify(FULL()))}};
+    for(const [who,label] of [['bob','previously mixed account'],['carol','identical records']]){await E.reset();await writeAs(who,FULL());
+      const A=await device({data:{'gym.hist':[FULL(),N1],'gym.profile':{...PROFILE,name:'Alice'},'gym.sync':SY(who+'@example.test',EV)}});await A.waitForTimeout(800);
+      assert((await hist(A)).length===0&&(await legacy(A)).length===1,label+': legacy data not hidden');
+      await signIn(A,who);await A.waitForTimeout(2500);
+      assert(!(await A.$('#aclegq')),`${label}: hidden legacy data offered to ${who} on email + hash`);
+      await A.click('#hset');await A.waitForTimeout(600);const rev=!!(await A.$('[data-act=acLegReview]'));await A.evaluate(()=>document.querySelector('#m [data-act=close]')?.click());await A.waitForTimeout(300);
+      const offered=!!(await A.$('#aclegq'))||rev;
+      assert(!offered,`${label}: hidden legacy data offered to ${who} on email + hash`);
+      assert(!(await cloudW(who,'new1'))&&!(await hist(A)).some(w=>w.id==='new1'),`${label}: legacy data uploaded or shown`);
+      const lg=await legacy(A);assert(lg.length===1&&lg[0].hist.length===2&&!(lg[0].m.added||[]).length,`${label}: hidden copy changed`);await close(A)}},
   /* Phase 4B.2 authentication messages: no answer reveals whether an account exists (sign-in, password reset); new
      passwords need 8+ characters while existing shorter passwords still sign in */
   async authMessages(){await E.reset();const A=await device({});await A.click('#hset');await A.waitForTimeout(600);await A.evaluate(()=>{document.querySelector('.syem').open=true});
