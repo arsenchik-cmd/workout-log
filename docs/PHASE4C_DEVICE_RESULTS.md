@@ -82,12 +82,12 @@ Limitations and findings:
 ## 3. Results log (one row per test, per mode, as performed)
 | Date | Test ID | Mode | Device | Version label seen | Result | What the tester saw | Recorded by |
 |---|---|---|---|---|---|---|---|
-| — | — | — | — | — | — | No test performed yet | — |
+| 2026-12-25 | F1 | iS | iPhone 17 Pro, iOS 27.2.1 | Not reported (asked) | **Pass** | Fictional address `hxa-test1@example.com`. 7-character password refused; 8+ character password created the account and signed in (owner's report; exact refusal text not reported) | Developer, from the owner's report |
 
 ## 4. Summary
 | | iS | iP | aC | aP |
 |---|---|---|---|---|
-| Performed | 0 | 0 | 0 | 0 |
-| Passed | 0 | 0 | 0 | 0 |
+| Performed | 1 | 0 | 0 | 0 |
+| Passed | 1 | 0 | 0 | 0 |
 | Failed | 0 | 0 | 0 | 0 |
 | Blocked | 0 | 0 | 0 | 0 |
