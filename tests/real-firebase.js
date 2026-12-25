@@ -7,11 +7,12 @@
          test-config.json = the TEST project's web config {apiKey, authDomain, projectId, ...} (docs/PHASE4C_REAL_DEVICE_TESTING.md, section 2)
    Safety: refuses to run when projectId is "hyperionx" or the key equals the one in js/fb-config.js (production).
    Accounts: fictional, created by this script (hx-test-<random>-<n>@example.com, random passwords, never printed) and
-   deleted at the end together with their documents. Results are printed; nothing is written to the repository. */
+   deleted at the end (also the two made through the app). Test records stay in the test project. Results are printed; nothing is written to the repository. */
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const EMU=process.argv.includes('--emulator'),appArg=process.argv.indexOf('--app'),APP=appArg>0?process.argv[appArg+1]:'';
 const res=[];const T=(name,ok,detail='')=>{res.push({name,ok});console.log(`${ok===null?'SKIP':ok?'PASS':'FAIL'}  ${name}${detail?'  ('+detail+')':''}`)};
 const rnd=()=>crypto.randomBytes(6).toString('hex');
+const uiAccts=[];
 (async()=>{let cfg,emu,DOCROOT,FS,ref='';
   if(EMU){const {startEmu,token,PROJECT}=require('./fs-emu');emu=await startEmu();cfg={projectId:PROJECT};FS=emu.base;emu.token=token}
   else{const f=process.env.HX_TEST_CONFIG;if(!f||!fs.existsSync(f)){console.error('Set HX_TEST_CONFIG to the test project\'s web config JSON (or use --emulator).');process.exit(2)}
@@ -69,18 +70,21 @@ const rnd=()=>crypto.randomBytes(6).toString('hex');
     T('photo: another account cannot read it',await call(B.tok,'GET',`/users/${A.uid}/p/P1`)===403);
     T('photo: owner deletes it',await call(A.tok,'DELETE',`/users/${A.uid}/p/P1`)===200);
     /* ---------- the app (staging build for the test project), optional ---------- */
-    if(APP&&!EMU)await appChecks(APP,cfg,T);else T('app: sign-in, sync, two accounts on one device, photos, CSP in the browser',null,'pass --app with a staging build for the test project');
+    if(APP&&!EMU)await appChecks(APP,cfg,T,(email,pw)=>uiAccts.push({email,pw}));else T('app: sign-in, sync, two accounts on one device, photos, CSP in the browser',null,'pass --app with a staging build for the test project');
   }catch(e){T('harness',false,e.message)}
   finally{
     if(!EMU)for(const a of accts){if(!a.tok)continue;
       for(const id of['w~t1'])await call(a.tok,'GET',`/users/${a.uid}/d/${id}`).catch(()=>{});/* records stay as test data in the test project; the accounts go */
       await idt('accounts:delete',{idToken:a.tok}).catch(()=>{})}
+    if(!EMU){let left=0;for(const u of uiAccts){const r=await idt('accounts:signInWithPassword',{email:u.email,password:u.pw,returnSecureToken:true}).catch(()=>({status:0}));
+      const d=r.status===200?await idt('accounts:delete',{idToken:r.j.idToken}).catch(()=>({status:0})):{status:0};if(d.status!==200)left++}
+      if(uiAccts.length)console.log(left?`NOTE  ${left} account(s) made through the app could not be deleted (remove hx-test-*@example.com in the console)`:`NOTE  ${uiAccts.length} account(s) made through the app deleted`)}
     if(emu)await emu.stop()}
   const bad=res.filter(r=>r.ok===false).length,skip=res.filter(r=>r.ok===null).length;console.log(`\n${res.length-bad-skip}/${res.length-skip} passed, ${skip} skipped`);process.exit(bad?1:0)})();
 
 /* Browser checks on a staging build that uses the test project (build with HX_TEST_FB, see the doc). Email/password
    only: Google sign-in and receiving the reset email are manual (they need a real Google account and a mailbox). */
-async function appChecks(APP,cfg,T){const {chromium}=require('playwright');const b=await chromium.launch();const V=[];
+async function appChecks(APP,cfg,T,track=()=>{}){const {chromium}=require('playwright');const b=await chromium.launch();const V=[];
   const dev=async()=>{const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.addInitScript(()=>{if(window!==window.top)return;if(!localStorage.getItem('__s')){localStorage.setItem('__s','1');localStorage.setItem('gym.lang','"en"')}
       document.addEventListener('securitypolicyviolation',e=>{if(!/odml\.pa\.googleapis\.com/.test(e.blockedURI))(window.__v=window.__v||[]).push(e.violatedDirective+' '+e.blockedURI)})});
     const p=await ctx.newPage();await p.goto(APP);await p.waitForTimeout(2500);p.ctx=ctx;return p};
@@ -88,7 +92,7 @@ async function appChecks(APP,cfg,T){const {chromium}=require('playwright');const
   const form=async(p,email,pw,act)=>{if(!(await p.$('#m.on #sye'))){await p.click('#hset');await p.waitForTimeout(800)}await p.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});
     await p.fill('#sye',email);await p.fill('#syp',pw);await p.click(`[data-act=${act}]`);await p.waitForTimeout(6000);if(await p.$('#acq'))await p.click('[data-act=acAdd]'),await p.waitForTimeout(6000)};
   const synced=p=>p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('gym.sync')||'{}')}catch{return{}}});
-  try{const e1=`hx-test-${rnd()}-ui@example.com`,p1=crypto.randomBytes(12).toString('base64url'),e2=`hx-test-${rnd()}-ui2@example.com`;
+  try{const e1=`hx-test-${rnd()}-ui@example.com`,p1=crypto.randomBytes(12).toString('base64url'),e2=`hx-test-${rnd()}-ui2@example.com`,p2=crypto.randomBytes(12).toString('base64url');track(e1,p1);track(e2,p2);
     let A=await dev();await form(A,e1,p1,'syUp');const s1=await synced(A);T('app: sign-up through the app, first sync',!!s1.uid&&s1.at>0,s1.uid?'signed in':'not signed in');
     /* a workout on device 1 reaches device 2 */
     await A.evaluate(()=>{const h=JSON.parse(localStorage.getItem('gym.hist')||'[]');h.push({id:'ui1',name:'Fictional UI workout',start:Date.now()-36e5,end:Date.now()-3e5,ex:[{name:'סקוואט',note:'',sets:[{w:'50',r:'5',done:true}]}]});localStorage.setItem('gym.hist',JSON.stringify(h))});
@@ -96,7 +100,7 @@ async function appChecks(APP,cfg,T){const {chromium}=require('playwright');const
     T('app: second device receives the workout',(await Bp.evaluate(()=>localStorage.getItem('gym.hist')||'')).includes('ui1'));await grab(Bp);await Bp.ctx.close();
     /* shared device: sign out, sign up a second account: the first account's workout is not shown or uploaded */
     await A.click('#hset');await A.waitForTimeout(800);await A.click('[data-act=syOut]');await A.waitForTimeout(500);await A.click('[data-act=askY]');await A.waitForTimeout(5000);
-    await form(A,e2,crypto.randomBytes(12).toString('base64url'),'syUp');
+    await form(A,e2,p2,'syUp');
     T('app: second account on the same device does not get the first account\'s data',!(await A.evaluate(()=>localStorage.getItem('gym.hist')||'')).includes('ui1'));
     /* neutral password reset answer */
     await A.click('#hset').catch(()=>{});await A.waitForTimeout(800);

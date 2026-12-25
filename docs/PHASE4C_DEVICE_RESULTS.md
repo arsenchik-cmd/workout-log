@@ -30,13 +30,47 @@ service-account credentials were requested or received.
 | Web app `hyperionx-staging` registered (no Hosting); public web configuration received | Done |
 | Browser key restricted: websites `https://hyperionx-staging.github.io/*`, `https://hyperionx-test.firebaseapp.com/*`; APIs Identity Toolkit, Token Service, Cloud Firestore | Done (console shows "HTTP referrers, 3 APIs") |
 | Key restriction spot check by the developer (no account created): staging referrer reaches sign-in (wrong-password answer); no referrer, another site and an unlisted API are refused | Pass |
-| Staging built for the test project | Local build only (label `STAGING · gym-v98 · 8777ddc · TEST FIREBASE`); not deployed |
+| Staging built for the test project | Deployed with the owner's approval (staging commit `41ad9cd`; `version.json` firebase `test:hyperionx-test`; label `STAGING · gym-v98 · 8777ddc · TEST FIREBASE`); no file references the production project |
 | Google account for Google sign-in tests | The account that owns the test project (owner's choice); its password stays with the owner |
-| `tests/real-firebase.js` against the test project | Not run |
+| `tests/real-firebase.js` against the test project | Run twice, 27/27 each (section 2a) |
 
 Incident: while opening the Cloud console the browser first showed the **production** project `hyperionx` (another
 account), on its API key's edit page. The owner was told to stop and leave without saving; the owner confirmed that
 nothing was changed or saved there. No production setting was changed by the developer.
+
+## 2a. Automated integration test against the test project (developer, 2026-12-25 UTC)
+`HX_TEST_CONFIG=<test config> node tests/real-firebase.js --app https://hyperionx-staging.github.io`; project ID checked
+as `hyperionx-test` before the run (the script also refuses `hyperionx` and the production key). Fictional accounts
+`hx-test-<random>-<n>@example.com` with random passwords; fictional workout records.
+
+| Area | Checks | Result |
+|---|---|---|
+| Sign-up, sign-in, token refresh | 3 | Pass |
+| Email enumeration protection (same error for unknown email and wrong password; neutral reset; createAuthUri) | 3 | Pass |
+| Password policy, Require mode (7 characters refused by the server) | 1 | Pass |
+| API key: other website refused; non-Firebase API refused | 2 | Pass |
+| Security rules as published: owner read/write/query; other account cannot read, query or write; signed out refused; no delete of records (tombstones only); unknown record shape refused; photos owner-only | 13 | Pass |
+| App in a browser (desktop Chromium at phone size, not a phone): sign-up through the app and first sync; a second device receives the workout; a second account on the same device does not get the first account's data; real Firebase SDK under the CSP; no CSP violation | 5 | Pass |
+| **Total** | **27** | **27/27, both runs** |
+
+Rules verification: the published rules were seen in the console (owner's photo, version "Today 9:56 PM", text equal
+to `firestore.rules` on `develop`), and their behaviour was checked by the 13 rule checks above. The developer has no
+admin access to the project, so the deployed rules text was not read directly.
+
+Live staging checks on this build: `live4a` 15/15; `verify-live` 78/84; the 6 differences are the label
+(" · TEST FIREBASE" suffix) and "Firebase config disabled" in 3 languages, which that script expects only for the
+Firebase-disabled build. Expected, not defects.
+
+Limitations and findings:
+- **RF2 (fixed in the test, not the app):** the first run did not delete the two accounts the test makes through the
+  app. `tests/real-firebase.js` now deletes them (second run: "2 account(s) made through the app deleted").
+  **Two fictional accounts from the first run remain** in the test project (`hx-test-…-ui@example.com`,
+  `hx-test-…-ui2@example.com`; their random passwords were not kept). The owner may delete them in Authentication →
+  Users; harmless meanwhile.
+- Fictional test records stay in the test project's Firestore under the deleted accounts (by design; no real data).
+- Google sign-in, password-reset email delivery and real phones are not covered by this script; they are manual tests
+  (checklist F and D sections).
+- Desktop Chromium only; this is not a physical-device result.
 
 ## 3. Results log (one row per test, per mode, as performed)
 | Date | Test ID | Mode | Device | Version label seen | Result | What the tester saw | Recorded by |
