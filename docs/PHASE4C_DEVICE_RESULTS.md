@@ -85,12 +85,13 @@ Limitations and findings:
 | 2026-12-25 | F1 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` (owner's screenshot during F2, same session) | **Pass** | Fictional address `hxa-test1@example.com`. 7-character password refused; 8+ character password created the account and signed in (owner's report; exact refusal text not reported) | Developer, from the owner's report |
 | 2026-12-25 | F2 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Incomplete** (first attempt) | Owner added a Squat set 41 × 4 to a workout, signed out and signed in again; screenshot after sign-in shows the workout still open with set 1 · 41 × 4 done and a rest timer at 0:46. Not yet reported: whether the workout disappeared while signed out, and the sign-out confirmation text. The workout was not finished first (step 1). To be repeated | Developer, from the owner's report and screenshot |
 | 2026-12-25 | F2 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** (repeated) | Signed out with a workout open: message "Signed out. hxa-test1@example.com's data is kept on this device and comes back when you sign in."; while signed out no account data shown (Start workout, "No data yet"). Signed in: the open workout (Squat 41 × 4) came back; finished it (1 set, 164 kg). Signed out and in again: History shows "1 workout", Thursday December 24, 1 set, 164 kg, Squat 41×4. Owner's screenshots. Settings sync status screenshot not provided | Developer, from the owner's report and screenshots |
+| 2026-12-25 | F7 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** | Wrong password for `hxa-test1@example.com`: "Wrong email or password." Unknown address `nobody-test9@example.com`: "Wrong email or password." Same message both times (owner's screenshots). A first try with a trailing comma in the address correctly showed "Enter a valid email." without contacting Firebase | Developer, from the owner's screenshots |
 
 ## 4. Summary
 | | iS | iP | aC | aP |
 |---|---|---|---|---|
-| Performed | 2 | 0 | 0 | 0 |
-| Passed | 2 | 0 | 0 | 0 |
+| Performed | 3 | 0 | 0 | 0 |
+| Passed | 3 | 0 | 0 | 0 |
 | Failed | 0 | 0 | 0 | 0 |
 | Blocked | 0 | 0 | 0 | 0 |
 
@@ -100,4 +101,4 @@ Limitations and findings:
 | N4 | F2, iPhone 17 Pro | A workout with only Squat is named "Shoulders": the name comes from today's planned day ("Shoulders + Abs"), not from the exercises done |
 | N5 | F2, iPhone 17 Pro | History says "1 sets" (English plural used for one) |
 | N6 | F1–F2, iPhone 17 Pro | The staging label covers part of the HYPERIONX wordmark (staging overlay only; not in the app or production) |
-
+| N7 | F7, iPhone 17 Pro | Signed out, Settings lists every address whose data is kept on the device ("Kept on this device for: …"); here it also lists a non-test account from an earlier sign-in on the staging site (address not recorded here). Anyone holding the device can read the list. Behaviour of the Phase 4C account isolation; privacy point for the owner's review |
