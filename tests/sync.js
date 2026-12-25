@@ -42,6 +42,8 @@ async function device(o={}){const ctx=await browser.newContext({viewport:{width:
     if(st.fail&&q.method()!=='OPTIONS'){st.fail--;return r.fulfill({status:403,contentType:'application/json',body:'{"error":{"code":403,"status":"PERMISSION_DENIED"}}'})}
     const x=await fetch(q.url().replace('https://firestore.googleapis.com',E.base),{method:q.method(),headers:{'content-type':'application/json',...(h.authorization?{authorization:h.authorization}:{})},body:q.postData()||undefined});
     const body=await x.text();r.fulfill({status:x.status,contentType:'application/json',headers:CORS,body})});
+  /* Phase 4C: SYNOLOCKS=1 runs every page as a browser without Web Locks (older Safari): the journal-only fallback */
+  if(process.env.SYNOLOCKS)await ctx.addInitScript(()=>{try{Object.defineProperty(Navigator.prototype,'locks',{get:()=>undefined,configurable:true})}catch{}});
   await ctx.addInitScript(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(localStorage.getItem('__full')&&String(k).startsWith('gym.acct.'))throw new DOMException('full','QuotaExceededError');return set.call(this,k,v)}});
   await ctx.addInitScript(()=>{addEventListener('storage',e=>{if(sessionStorage.getItem('__deaf'))e.stopImmediatePropagation()},true);
     /* storage recorder: each localStorage step while window.__rec is set, kept in sessionStorage so it survives the reload */
@@ -338,6 +340,26 @@ const TESTS={
     assert(!T2.errors.length&&!A.errors.length,[...A.errors,...T2.errors].join('|'));await T2.close();
     A.st.offline=false;await A.ctx.setOffline(false);await signIn(A,'alice');await A.waitForTimeout(2500);
     assert(cnt(await cloudW('alice','P1'))===2&&cnt(await cloudW('alice','X'))===7,'pending workout not uploaded after return');await close(A)},
+  /* Phase 4C: two tabs sign in with two different accounts at the same moment. Whatever order wins, exactly one account
+     owns the workspace, no switch is left half done, neither account's data reaches the other's cloud, and no tab ends
+     up showing the other account's data. Run with SYNOLOCKS=1 as well (journal-only fallback). */
+  async acctTabsSwitchRace(){await E.reset();await writeAs('alice',FULL());await writeAs('bob',W('Y',1,[{name:'סקוואט',note:'',sets:sets(2,70)}]));
+    const A=await device({data:{}});const T2=await A.ctx.newPage();T2.errors=[];T2.on('pageerror',e=>T2.errors.push(e.message));await T2.goto(BASE+'/index.html');await T2.waitForTimeout(1500);
+    const locks=await A.evaluate(()=>!!navigator.locks);assert(locks===!process.env.SYNOLOCKS,'Web Locks mode not as requested: '+locks);
+    for(const [p,u] of [[A,'alice'],[T2,'bob']]){await p.click('#hset');await p.waitForTimeout(700);await p.evaluate(()=>{const d=document.querySelector('.syem');if(d)d.open=true});await p.fill('#sye',u+'@example.test');await p.fill('#syp','correct-horse')}
+    await Promise.all([A,T2].map(p=>p.evaluate(()=>document.querySelector('[data-act=syIn]').click())));
+    for(let i=0;i<8;i++){await A.waitForTimeout(1500);for(const p of[A,T2])if(await p.$('#acq').catch(()=>null))await p.click('[data-act=acSep]').catch(()=>{})}
+    await A.waitForTimeout(4000);
+    const L=await A.evaluate(()=>{const L={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);L[k]=localStorage.getItem(k)}return L});
+    const own=String(L['gym.owner']||'').replace(/"/g,''),other=own==='alice'?'bob':'alice',mine=own==='alice'?'X':'Y',theirs=own==='alice'?'Y':'X';
+    assert(own==='alice'||own==='bob','no single owner after the race: '+L['gym.owner']);
+    assert(!L['gym.acct.txn'],'a switch was left half done');
+    const ids=JSON.parse(L['gym.hist']||'[]').map(w=>w.id);assert(!ids.includes(theirs),`${own} workspace holds ${other}'s record`);
+    const kh=JSON.parse(L[`gym.acct.${other}.gym.hist`]||'[]').map(w=>w.id);assert(!kh.includes(mine),`${other}'s kept copy holds ${own}'s record`);
+    assert(!(await cloudW('bob','X'))&&!(await cloudW('alice','Y')),'one account\'s data reached the other\'s cloud');
+    assert(cnt(await cloudW('alice','X'))===7&&cnt(await cloudW('bob','Y'))===2,'cloud data changed');
+    for(const p of[A,T2]){await p.reload().catch(()=>{});await p.waitForTimeout(1500);const t=await p.evaluate(()=>document.body.innerText);assert(!t.includes('Session '+theirs),`a tab shows ${other}'s data while ${own} owns the device`)}
+    assert(!T2.errors.length&&!A.errors.length,[...A.errors,...T2.errors].join('|'));await close(A);return[`owner after race: ${own}${process.env.SYNOLOCKS?' (no Web Locks)':''}`]},
   /* photo images share one IndexedDB store: another owner never sees, uploads or backs them up, and deleting a photo
      that a kept owner's list also names (possible after gym-v73 mixed accounts) keeps the image for that owner */
   async acctPhotos(){await E.reset();const PL=[{id:'PA1',t:now-3*DAY,a:'f',w:60,h:80}];
@@ -440,6 +462,6 @@ const TESTS={
 };
 (async()=>{E=await startEmu();const srv=await serve();BASE='http://127.0.0.1:'+srv.address().port;browser=await chromium.launch();const res=[];
   try{for(const[name,fn]of Object.entries(TESTS)){if(only.length&&!only.includes(name))continue;const t0=Date.now();
-    try{await fn();res.push({name,ok:true});console.log(`PASS  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s`)}catch(e){res.push({name,ok:false});if(process.env.SYSHOT){let i=0;for(const c of browser.contexts())for(const pg of c.pages())await pg.screenshot({path:`${process.env.SYSHOT}/${name}-${i++}.png`}).catch(()=>{})}if(process.env.SYSTACK)console.log(e.stack);console.log(`FAIL  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s  ${String(e.message).split('\n')[0]}`)}}}
+    try{const notes=await fn();res.push({name,ok:true});console.log(`PASS  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s`);if(Array.isArray(notes))for(const n of notes)console.log('      note: '+n)}catch(e){res.push({name,ok:false});if(process.env.SYSHOT){let i=0;for(const c of browser.contexts())for(const pg of c.pages())await pg.screenshot({path:`${process.env.SYSHOT}/${name}-${i++}.png`}).catch(()=>{})}if(process.env.SYSTACK)console.log(e.stack);console.log(`FAIL  ${name.padEnd(30)} ${((Date.now()-t0)/1000).toFixed(1)}s  ${String(e.message).split('\n')[0]}`)}}}
   finally{await browser.close();srv.close();await E.stop()}
   const bad=res.filter(r=>!r.ok).length;console.log(`\n${res.length-bad}/${res.length} passed`);process.exit(bad?1:0)})().catch(e=>{console.error(e);process.exit(1)});

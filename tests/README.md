@@ -146,3 +146,7 @@ The sign-in helper answers the "Data on this device" sheet explicitly (Add, unle
 tests keep their original meaning with the consent step that the follow-up added.
 | authMessages | Phase 4B.2: password reset and sign-in answers never reveal whether an account exists; new accounts need 8+ characters; existing 6-character passwords still sign in |
 | legacyNotProof | Phase 4C: email + content hash is not proof of ownership: a previously mixed account and identical records get no offer, no upload, and the hidden copy stays complete |
+| acctTabsSwitchRace | Phase 4C: two tabs sign in with two different accounts at the same moment: one owner, no half-done switch, no data across accounts (run with and without Web Locks) |
+
+**Without Web Locks (Phase 4C):** `SYNOLOCKS=1 node tests/sync.js acctTwoTabs acctTabsDelayedWrite acctTabsSimultaneous acctTabsSwitchRace acctSwitchMidSync acctSimultaneousWrites acctActiveWorkout acctPhotos acctUpgrade acctCrashRecovery` runs the switching and multi-tab tests as a browser without `navigator.locks` (journal-only fallback). A simulation in Chromium, not Safari.
+

@@ -71,9 +71,10 @@ function acctResume(j){if(!j)return true;if(j.p==='w'||(j.p==='c'&&!acctMeta(j.f
   return acctFinish(j)}
 /* every switch made while the app runs: one tab at a time (Web Locks where the browser has them), announced in the journal
    first and started after a short pause, so other tabs stop writing before anything is copied */
+let acctMine='';/* Phase 4C: id of this tab's own switch while it runs (see the storage listener) */
 function acctSwitch(from,to,meta){acctSwitching=true;
   const run=async()=>{if(acctTxn()||acctOwner()!==(from&&from[0]!=='~'?from:''))return false;const j={id:uid(),f:from,t:to,p:'w',at:Date.now()};if(!acctTxnSet(j))return false;
-    await new Promise(r=>setTimeout(r,350));return acctMove(from,to,meta,j)};
+    acctMine=j.id;try{await new Promise(r=>setTimeout(r,350));return acctMove(from,to,meta,j)}finally{acctMine=''}};
   try{if(navigator.locks)return navigator.locks.request('hx-acct',run)}catch{}return run()}
 /* Phase 4B.2 legacy checkpoint: data with no account whose sync record shows it was synced with an account before
    (versions up to gym-v91 signed out without putting it aside). Its owner is uncertain, so at start-up it is moved into
@@ -96,7 +97,8 @@ if(acctLocked==='busy'){const fin=()=>{let ok=false;try{ok=acctResume(acctTxn())
   try{if(navigator.locks)navigator.locks.request('hx-acct',{ifAvailable:true},l=>{if(l)fin()});/* held: the other tab's switch reloads this one */
     else setTimeout(()=>{const j=acctTxn();if(!j||Date.now()-(j.at||0)>5000)fin();else setTimeout(()=>location.reload(),3000)},500)}catch{}}
 /* another tab switched owner or started a switch: reload so this tab never writes the previous owner's data back */
-addEventListener('storage',e=>{if(e.key==='gym.owner'||e.key===TXN||e.key===null){if(e.key===TXN&&!e.newValue&&acctLocked!=='busy'&&!acctSwitching&&acctOwner()===acctPage)return;acctSwitching=true;location.reload()}});
+addEventListener('storage',e=>{if(e.key===TXN&&acctMine&&acctTxn()?.id===acctMine)return;/* Phase 4C: without Web Locks two tabs can announce a switch at once; the one whose journal entry is in storage finishes it (the other sees a different id and reloads) */
+  if(e.key==='gym.owner'||e.key===TXN||e.key===null){if(e.key===TXN&&!e.newValue&&acctLocked!=='busy'&&!acctSwitching&&acctOwner()===acctPage)return;acctSwitching=true;location.reload()}});
 const DAY=864e5,RESTS=[30,45,60,90,120,150,180,240,300],PLATES=[25,20,15,10,5,2.5,1.25];
 const first=(...a)=>a.find(x=>x!==undefined&&x!==null&&x!=='')??'';
 
