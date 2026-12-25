@@ -151,3 +151,5 @@ tests keep their original meaning with the consent step that the follow-up added
 **Without Web Locks (Phase 4C):** `SYNOLOCKS=1 node tests/sync.js acctTwoTabs acctTabsDelayedWrite acctTabsSimultaneous acctTabsSwitchRace acctSwitchMidSync acctSimultaneousWrites acctActiveWorkout acctPhotos acctUpgrade acctCrashRecovery` runs the switching and multi-tab tests as a browser without `navigator.locks` (journal-only fallback). A simulation in Chromium, not Safari.
 
 **Real Firebase (Phase 4C):** `node tests/real-firebase.js --emulator` validates the rule checks on the emulator; `HX_TEST_CONFIG=test-config.json node tests/real-firebase.js [--app <staging for the test project>]` runs everything against a separate Firebase test project (never production; the script refuses the production project and key). See `docs/PHASE4C_REAL_DEVICE_TESTING.md`.
+
+**Locked-screen timer simulation (Phase 4C):** `node tests/timer-suspend.js` moves the clock while the app's timers are stopped (as a locked phone does), reloads during a rest, and passes the end while "locked". A desktop simulation, not a phone (checklist D7).

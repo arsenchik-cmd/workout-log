@@ -572,7 +572,7 @@ const TESTS={
   /* Phase 3B step 7 · Stats overview: period switch, estimated-max trend for one of the three most logged lifts, three totals
      and recent records match the stored workouts; switching keeps focus; tabs scroll inside their row; no data written. */
   async statsScreen(){const now=Date.now(),DAYMS=864e5,E1=(w,r)=>w>0&&r>0?Math.round(r===1?w:w*(1+r/30)):0,N=t=>parseFloat(String(t).replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace('−','-'));
-    const H=[];let id=0;for(let d=130;d>=1;d--){if(![1,3,5].includes(new Date(now-d*DAYMS).getDay()))continue;const t=now-d*DAYMS;
+    const H=[];let id=0;for(let d=130;d>=1;d--){if(![1,3,5].includes(new Date(now-d*DAYMS).getDay()))continue;const t=now-d*DAYMS+36e5;/* Phase 4C: one hour inside the day, so no workout sits exactly on a period boundary (the app computes its window a few ms after this oracle; failed on dates where the boundary day was seeded) */
       H.push({id:'s'+(id++),name:'x',start:t,end:t+50*6e4,ex:[['לחיצת חזה במוט',60+(130-d)/5,6],['סקוואט',80+(130-d)/4,5],['חתירה במוט',55+(130-d)/9,8],['מתח',0,8]].map(([n,w,r])=>({name:n,note:'',sets:[1,2,3].map(()=>({w:String(Math.round(w*2)/2),r:String(r),done:true}))}))})}
     H.sort((a,b)=>b.start-a.start);
     const oracle=days=>{const from=now-days*DAYMS,W=H.filter(w=>w.start>=from),best={},rec=new Set;let v=0;

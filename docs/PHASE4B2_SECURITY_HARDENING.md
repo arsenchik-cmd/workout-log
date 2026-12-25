@@ -236,9 +236,9 @@ Production is still gym-v73 (`main` = `a8ef147`). Everything since is on `develo
 
 | # | Blocker | Owner action / status | Source |
 |---|---|---|---|
-| 1 | Independent QA approval of Phase 4B.2 (this document, gym-v96) | Pending | — |
+| 1 | Independent QA approval of Phase 4B.2 (gym-v96) — **approved for development**; Phase 4C (gym-v98) pending | Phase 4C QA pending | `docs/PHASE4C_REAL_DEVICE_TESTING.md` |
 | 2 | Production Firestore rules not reviewed or deployed (`firestore.rules` proposed, 45/45 on the emulator) | Owner: provide current rules; deploy after test project | 4B.1 |
-| 3 | Test Firebase project: real sign-in (email, Google popup) and sync with the rules, CSP and key restrictions (C6) | Owner | 3.2, 5.1 |
+| 3 | Test Firebase project: real sign-in (email, Google popup) and sync with the rules, CSP and key restrictions (C6) | Owner: setup steps and harness ready (Phase 4C section 2–3); **not performed** | 3.2, 5.1; Phase 4C |
 | 4 | API key restrictions and authorized domains unverified (K1) | Owner: section 1.3 | 1 |
 | 5 | Email enumeration protection and password policy unverified | Owner: section 2.3 | 2 |
 | 6 | Stale gym-v73 clients: release steps and per-device check (5.1) | Owner, at release | 5; 4B.1 10.6 |
@@ -247,10 +247,12 @@ Production is still gym-v73 (`main` = `a8ef147`). Everything since is on `develo
 | 9 | Camera spotter on a real phone camera (B4), also under the CSP | Owner | `docs/AUDIT_PHASE1.md` |
 | 10 | Real-device account isolation: shared device, two accounts, storage full, legacy data (simulated only) | Owner | 4B.1; 4B.2 legacy |
 | 11 | Accounts already affected by F6 under gym-v73: manual review | Owner | 4B.1 10.6 step 6 |
+| 13 | Hidden legacy data (owner uncertain) has no in-app recovery since gym-v97; decide whether a support procedure is wanted | Owner decision (not a technical blocker for release) | Phase 4C section 4 |
 | 12 | Before release: `node tests/check-sw-version.js`, full suite, approval to merge `develop` into `main` | Process | — |
 
 Not blockers (documented decisions or limitations): `style-src 'unsafe-inline'` (C3); no `frame-ancestors` on GitHub Pages
 (C4); B5 3D arm positions; App Check (section 4, later step); sign-up still reveals existing emails (2.1, inherent);
 Web Locks fallback untested (5.3); legacy data without evidence stays hidden (4B.1 11.5).
-Resolved on `develop`: S3 (CSP, gym-v96), S4 (backup size, gym-v90), F6 (gym-v92/93), legacy ownership (gym-v94),
+Physical-device checks (rows 7–10) are listed in full in `docs/PHASE4C_DEVICE_CHECKLIST.md`; none performed.
+Resolved on `develop`: L1 legacy offer on email + hash (gym-v97), W1 Web Locks fallback sign-out race (gym-v98), S3 (CSP, gym-v96), S4 (backup size, gym-v90), F6 (gym-v92/93), legacy ownership (gym-v94),
 reset-message enumeration (gym-v95), MediaPipe usage log (C2, gym-v96).
