@@ -10,8 +10,9 @@ and simulated results are in `docs/PHASE4C_REAL_DEVICE_TESTING.md` section 8.
 ## 1. Devices
 | Device | Model | OS version | Browser and version | Small phone? | Notes |
 |---|---|---|---|---|---|
-| iPhone | — | — | — | — | not yet reported |
-| Android | — | — | — | — | not yet reported |
+| iPhone 1 | iPhone 17 Pro | iOS 27.2.1 (reported; which phone to be confirmed) | Safari (version follows iOS) | No (6.3-inch class) | Owner's device |
+| iPhone 2 | iPhone 15 Pro Max | to be confirmed | Safari | No (large) | Owner's device; second device for sync/restore tests |
+| Android | — | — | — | — | None reported yet; Android modes (aC, aP) are Blocked until an Android phone is available |
 
 ## 2. Firebase test project
 Set up by the owner in the console on 2026-12-24 (owner's local time), guided step by step; each step confirmed from the
