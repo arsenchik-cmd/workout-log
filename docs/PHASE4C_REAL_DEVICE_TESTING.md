@@ -48,7 +48,9 @@ Everything below is in a **new, separate** project. Do not change anything in th
    API**, **Cloud Firestore API** → **Application restrictions: Websites** → `https://hyperionx-staging.github.io/*`
    and `https://<id>.firebaseapp.com/*` → Save (takes up to 5 minutes).
 8. A **fictional Google account** created only for testing (not a personal account) for the Google sign-in rows.
-9. Send `test-config.json` to the developer and approve: (a) building staging for the test project
+9. Send **only** the public web configuration (`test-config.json`) to the developer. **Never send** passwords (of the
+   Google account or of test accounts), private keys, service-account JSON files or any other credential; the developer
+   does not need them and will not accept them. Then approve: (a) building staging for the test project
    (`HX_TEST_FB=test-config.json tools/build-staging.sh <commit> <dir>`; the build refuses the production project and key and
    puts "TEST FIREBASE" in the staging label and the test auth domain in the CSP), (b) running
    `HX_TEST_CONFIG=test-config.json node tests/real-firebase.js --app https://hyperionx-staging.github.io`.
@@ -128,6 +130,30 @@ installed app; all three languages and both themes on every screen; offline, wor
 locked-screen timers, service-worker updates, two tabs; camera spotter, real video playback, 3D demos and the B5 arm
 review; account isolation on a shared device; real Firebase sign-in, Google sign-in, password reset. Every row is
 **not performed**.
+
+## 6a. Checklist revision 2 (QA review of gym-v98)
+- Storage-full tests (D2, D3, D9, A4) separate saved data (finished before storage was full) from unsaved data (finished
+  while full), use the app's exact messages, and require the backup file to be found and checked for both workouts
+  **before** the app is closed, reloaded or left.
+- Storage is filled with a staging-only page, `hx-test-fill.html` (`tools/staging/`, copied by `tools/build-staging.sh`;
+  not part of the app or production). It adds filler entries (`__hxfill.*`) until the browser refuses more and removes
+  them again; it never reads or changes app data. The staging label links to it (needed for the iPhone Home Screen app,
+  which has no address bar and its own storage). Checked in Chromium (desktop, not a phone): label link, fill, the
+  app's warning and "Workout not saved yet", backup content, freeing in a second tab and "Try again", the same-tab route.
+- Version upgrade (D1, O8, O9): clean test state or a clean browser profile on the isolated staging origin, and the
+  on-screen version label (`STAGING · gym-vNN · commit`, part of the page actually running) checked at each step; the
+  sign-out text is no longer used as the version check. gym-v73 for D1 is built from `a8ef147` with the same script.
+- Every test has an ID, numbered steps and an expected result; results are recorded only in
+  `docs/PHASE4C_DEVICE_RESULTS.md`.
+
+Observations from preparing revision 2 (not changed in this phase; for the owner):
+- **N1:** the backup file is still named `tork-backup-<date>.json` (a name from before the rename to HYPERIONX).
+- **N2:** freeing storage from another page in the same tab reloads the app, which drops anything held only in memory;
+  this is why the backup must be verified first. An iPhone Home Screen app user cannot free this storage from outside the
+  app at all (it is the site's own storage limit, not the phone's free space); the app's own way out is the backup and
+  deleting data in the app. Product decision, not a test change.
+- **N3:** a small edit (marking a set done) can still be saved into a full storage; the reliable unsaved case is
+  finishing a workout. The checklist asks testers to record what the app says rather than assume.
 
 ## 7. 3D demonstrations and B5
 
