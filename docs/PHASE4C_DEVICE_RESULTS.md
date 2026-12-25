@@ -125,3 +125,31 @@ Device testing paused by the owner. Resume point:
 - Done so far: F1, F2, F5, F6, F7, F8, F9 passed; F3 failed on iPhone Safari (DEF-2). Open defects: DEF-1 (password hint says 6+), DEF-2 (Google sign-in on iPhone Safari). Observations N4–N10.
 - Test state: iPhone normal Safari tab signed out; iPhone Private tab has `hxa-test1@example.com`; S21 Chrome signed in as `hxa-test1@example.com`. Staging unchanged: gym-v98 · 8777ddc · TEST FIREBASE.
 
+### DEF-1 and DEF-2: detail (updated 2026-12-25, staging gym-v99)
+Both are still open and unfixed in gym-v99: the rebrand changed only visible branding, so neither defect was touched.
+
+**DEF-1: password hint says 6+, new accounts need 8+**
+- Severity: low (text only; the server and the app enforce 8+ correctly at sign-up, and existing 6–7 character passwords still sign in, by design).
+- Seen: F5, iPhone 17 Pro Safari, Hebrew. The same text is in English and Russian (`syPassPh`, `syFill` in `js/i18n.js` and `js/i18n-ru.js`).
+- Reproduce: Settings → signed out → look at the password field placeholder; or press Sign in with both fields empty.
+- Expected: no misleading minimum; sign-up states 8+.
+- Proposed fix: text only (placeholder "Password"; `syFill` without a number). Needs approval; version bump; staging only.
+
+**DEF-2: Google sign-in fails on iPhone Safari ("missing initial state"), intermittent**
+- Severity: high for iPhone users who rely on Google sign-in (email and password sign-in works and is the fallback).
+- Seen: F3, iPhone 17 Pro, iOS 27.2.1, Safari normal tab, gym-v98 staging, dedicated non-admin Google test account. Error page on `hyperionx-test.firebaseapp.com`: "Unable to process request due to missing initial state…" (owner's screenshot).
+- Intermittent: the failure is reported as intermittent, not on every attempt. Only one failing attempt is recorded so far, with no recorded success on the iPhone, so the failure rate is unknown. That pattern is typical of this cause: Safari's storage partitioning and tracking prevention depend on recent interaction with the auth domain, whether the popup or a redirect is used, Private mode, and the "Prevent cross-site tracking" setting. One attempt can therefore succeed and the next fail.
+- Cause (from the error text and Firebase's documentation, not yet proven on device): the app calls `signInWithPopup` with the auth domain `<project>.firebaseapp.com`, which is a different site from the app's origin. When the browser partitions or blocks third-party storage, the helper page cannot read its session state.
+- Scope: production uses the same pattern (`hyperionx.firebaseapp.com` with the app on `arsenchik-cmd.github.io`), so it is expected to be affected. Not tested against production, by rule.
+- Not yet tested: Galaxy S21 Chrome (the next test, F3 aC); the installed apps (F4: iP, aP); iPhone 15 Pro Max; and repeat attempts to measure how often it fails.
+- Measurement plan for the resumed tests: 5 attempts per mode, recording each as success or the exact error, plus Safari's "Prevent cross-site tracking" state and normal versus Private tab.
+- Fix options (each needs approval and test-project console changes first; no production change):
+  1. Serve the auth helper on the app's own origin and set it as the auth domain.
+  2. Use Google Identity Services, then `signInWithCredential`.
+  3. Use Firebase Hosting with the auth domain on the same site.
+
+## 8. Staging changed during the pause (2026-12-25)
+- Staging moved from gym-v98 · 8777ddc to **ZEUSREP gym-v99 · f3a0433 · TEST FIREBASE**, with QA approval: rebrand step 1, visible branding only (docs/REBRAND_ZEUSREP_STEP1.md). It is still connected only to `hyperionx-test`.
+- F1–F9 above were performed on gym-v98. The app logic they cover is unchanged in gym-v99 (only names, slogan and icons changed). The resumed tests run on gym-v99, and the label on each test records the version.
+- Test-user data: the Firestore data in `hyperionx-test` was not touched by the deployment. Data on the phones stays in place, because the service-worker update keeps local storage. The integration run deleted only the 2 fictional accounts it created itself.
+- The resume point in section 7 is unchanged: F3 on Galaxy S21 Chrome.

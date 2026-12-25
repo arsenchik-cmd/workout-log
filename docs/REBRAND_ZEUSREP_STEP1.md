@@ -1,7 +1,7 @@
 # Rebrand to ZEUSREP: step 1 (gym-v99)
 
 Branch `rebrand/zeusrep`; checkpoint before the change: `checkpoint/rebrand-zeusrep-start` (= `develop` 5feddce).
-Not deployed to staging or production. Phase 4C device testing is paused (see docs/PHASE4C_DEVICE_RESULTS.md section 7).
+Deployed to staging only (QA approval), not to production. Phase 4C device testing is paused (see docs/PHASE4C_DEVICE_RESULTS.md section 7).
 
 ## What changed (visible branding only)
 | Where | Before | After |
@@ -43,3 +43,15 @@ No test expectation was changed: none depended on the visible name.
 - The wordmark is set in the app's font (Archivo), not the logo's custom lettering; the bolt-shaped Z appears in the mark beside it.
 - Phones that already installed the app keep the old Home Screen name and icon until reinstalled (iOS) or until Chrome refreshes the manifest (Android).
 - Not yet checked on physical devices.
+
+## Staging deployment (2026-12-25)
+- https://hyperionx-staging.github.io · staging repo commit 526c0db · label `STAGING · gym-v99 · f3a0433 · TEST FIREBASE` · version.json firebase `test:hyperionx-test`; built config projectId/authDomain `hyperionx-test`, no production Firebase reference.
+
+| Check (live site) | Result |
+|---|---|
+| tests/staging-live.js (local build, then the live site) | all passed / 90/90 live |
+| tests/real-firebase.js --app staging (hyperionx-test, fictional accounts) | 27/27; the 2 accounts it made were deleted |
+| Branding: he, en, ru × light, dark (title, header, slogan, side menu, manifest, Home Screen title, mark; no "HYPERION" in page text) | 6/6 |
+| Backup / storage code | unchanged; the diff from 5feddce touches no storage key or backup code; baseline backup tests 52/52 (local) |
+
+- The staging label covers part of the wordmark (observation N6, staging only). Review screenshots were taken with the label hidden in the screenshot only.
