@@ -362,3 +362,4 @@ User data is not touched by a code rollback (it lives in the browser and Firebas
 | Rebrand step 1 | index.html, manifest.webmanifest, js/pwa.js, js/i18n.js, js/i18n-ru.js, js/app.js | Visible name HYPERIONX → ZEUSREP (title, Home Screen name, header, side menu, share cards, share and photo file names, media album, reminders); slogan "EVERY REP. THUNDER." replaces "WORKOUT & PERFORMANCE" |
 | Rebrand step 1 | sw.js | gym-v99 |
 | Rebrand step 1 | docs/REBRAND_ZEUSREP_STEP1.md (new), DEVELOPMENT_PROGRESS.md | Report; unchanged identifiers listed |
+| Onboarding design | docs/DESIGN_ONBOARDING_PREVIEW.md (new), DEVELOPMENT_PROGRESS.md | Design preview only; no app code changed |
