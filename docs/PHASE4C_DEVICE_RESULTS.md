@@ -89,13 +89,14 @@ Limitations and findings:
 | 2026-12-25 | F8 | iS → aC (Android OS version to be confirmed) | iPhone 17 Pro → Galaxy S21 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` (Android photo) | **Pass** | Workout finished on the iPhone; on the Android phone signed in as the same account, History shows "אימון אחד" (1 workout): Thursday December 24, 5 min, 1 set, 164 kg, Squat 41×4 (owner's photo of the Android screen). Time to appear not measured | Developer, from the owner's photo |
 | 2026-12-25 | F9 | aC → iS | Galaxy S21 (Chrome) → iPhone 17 Pro (Safari; the tab shows "Private") | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** | S21 in airplane mode with Wi-Fi off: finished the open workout "כתפיים + בטן" (Overhead press 10×5 ×2, 2 sets, 100 kg, 13 min); it showed as complete and in History while offline. Airplane mode off, about 30 s; the iPhone's History shows "2 אימונים": the offline workout once, above the Squat workout. No duplicate (owner's photos and screenshot) | Developer, from the owner's photos |
 | 2026-12-25 | F5 | iS (normal tab) | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** | Account created with the owner's real Gmail address (address not recorded here); signed out; Forgot password with the address and no password: "אם קיים חשבון עם האימייל הזה, שלחנו אליו קישור לאיפוס הסיסמה." Email "Reset your password for HYPERIONX Test" from noreply@hyperionx-test.firebaseapp.com arrived within a minute (23:45) **in the Spam folder**; the link set a new password; the new password signed in (owner's report and photos) | Developer, from the owner's report and photos |
+| 2026-12-25 | F6 | iS (normal tab) | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** | Forgot password for a plus address of the owner's Gmail that has no account: the same message as F5 ("אם קיים חשבון עם האימייל הזה, שלחנו אליו קישור לאיפוס הסיסמה."); after 2 minutes no email in the inbox or Spam (owner's report). A first try with an unrelated address showed the same message (no account exists for it in the test project, so nothing was sent) | Developer, from the owner's report and screenshot |
 
 ## 4. Summary
 (F8 counted under iS and F9 under aC; both span two devices.)
 | | iS | iP | aC | aP |
 |---|---|---|---|---|
-| Performed | 5 | 0 | 1 | 0 |
-| Passed | 5 | 0 | 1 | 0 |
+| Performed | 6 | 0 | 1 | 0 |
+| Passed | 6 | 0 | 1 | 0 |
 | Failed | 0 | 0 | 0 | 0 |
 | Blocked | 0 | 0 | 0 | 0 |
 
