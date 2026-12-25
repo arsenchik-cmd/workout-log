@@ -38,3 +38,38 @@ Design only. No app code, staging, Firebase or production change. The app still 
 
 ## Unchanged
 DEF-1 and DEF-2 stay open (docs/PHASE4C_DEVICE_RESULTS.md). The Phase 4C records and the resume point (F3 on Galaxy S21) are kept.
+
+---
+
+# Revision 2 (design only)
+
+I updated the same private canvas: version label "Revision 2 (examples)". Version history still holds revision 1. There is no app, staging, Firebase or production change.
+
+## What changed, by review point
+| # | Request | Design answer |
+|---|---|---|
+| 1 | Male and female figures | The intro shows a male and a female figure side by side with the same treatment. One orange bolt forks into both chests, then both light up together. |
+| 2 | Choose a figure or not | A new "Choose your figure" step offers Male, Female or No preference, and the step can be skipped. The note says the figure is used for the body map. |
+| 3 | Official logo throughout | The emblem and wordmark appear on the intro, welcome, every question screen (bolt next to the step label), plan card, Home header and sign-in. |
+| 4 | kg/lb, cm/ft·in | Height has a cm / ft·in switch and weight a kg / lb switch. Switching converts a value already typed; an empty field stays empty. |
+| 5 | Direct input + large controls | Each measurement has a typed number field between 50 px −/+ buttons. An out-of-range number is flagged "Check this number". |
+| 6 | Environments | Gym, Home, Outdoors and Mixed, plus optional equipment chips ("Bodyweight only" included). |
+| 7 | Skip one question | "Skip" on each question clears that answer and moves to the next question; it never jumps to the end. The plan screen has no Skip. |
+| 8 | Never invent measurements / no fake personalization | Measurement fields start empty and are never estimated. −/+ on an empty field starts from a visible value only when the person taps it. Each plan value carries a YOURS or STANDARD tag. The header reads BUILT FROM YOUR ANSWERS, PARTLY FROM YOUR ANSWERS, or STARTER PLAN · NOT PERSONALIZED. "Skip setup" opens Home with "Free workout · No plan yet", not a made-up plan. |
+| 9 | No account needed | "Get started — No account needed". The whole setup works on the phone. Home shows "On this phone" and an optional "Save to an account" card. |
+| 10 | Reuse existing plan logic | The plan uses the app's Program builder table (SPLITS and splitKey in js/app.js, copied read-only into the preview), with the app's own goal names (Strength / Muscle / General fitness) and level names. Standard values match the builder's defaults for a new user: goal Muscle, Beginner, 3 days, 60 min. There is no new algorithm. |
+| 11 | Cinematic identity, invitation to train | Fades between screens, staggered week-strip reveal, a pulsing "Start training" button on the plan and Home, and an orange flash into Home. |
+
+## Example states on the "All screens" page
+- **Hebrew dark:** every question answered. The plan shows Upper/lower, all values YOURS.
+- **English light:** every question skipped. Shows the STARTER PLAN · NOT PERSONALIZED state.
+- **Russian dark:** some questions skipped. Shows PARTLY FROM YOUR ANSWERS, with mixed YOURS and STANDARD tags.
+
+The interactive frames start with no answers. A tweak, "Example answers" (none / partial / full), switches between these states.
+
+## Open points for implementation (need approval later)
+- The app's Program builder does not use environment or equipment today. Using them means extending that builder, not adding a second one. Until then the plan card makes no equipment claim.
+- The app stores height in cm only. Weight already supports kg/lb through `st.unit`. Displaying ft·in would be new, with storage kept in cm.
+- The figure choice versus the profile's `sex` field (used today for the body map and the calorie estimate) is a data decision for the implementation phase. The design keeps them separate and does not ask for sex.
+- The figures are stylised SVG illustrations, not medical anatomy. The female figure is new in this revision.
+- Motion is visible only in the live canvas. The PDF export shows still frames.
