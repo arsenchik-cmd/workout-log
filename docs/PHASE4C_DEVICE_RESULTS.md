@@ -60,6 +60,12 @@ admin access to the project, so the deployed rules text was not read directly.
 Live staging checks on this build: `live4a` 15/15; `verify-live` 78/84; the 6 differences are the label
 (" · TEST FIREBASE" suffix) and "Firebase config disabled" in 3 languages, which that script expects only for the
 Firebase-disabled build. Expected, not defects.
+**Update (QA follow-up):** that check is now `tests/staging-live.js` in the repository and takes its expectations
+from the build's `version.json`. For the TEST FIREBASE build it expects the " · TEST FIREBASE" label, the test
+project's config (not production), a CSP frame-src with only the test auth domain, no Firebase request while signed
+out, and no request naming the production project or key. Live: **90/90** (the previous 84 plus 6 stricter checks).
+Controls: the disabled build 87/87 locally; disabled expectations against the live TEST FIREBASE site fail (9 checks);
+a production key in the config fails; a production Firebase mode is refused.
 
 Limitations and findings:
 - **RF2 (fixed in the test, not the app):** the first run did not delete the two accounts the test makes through the
