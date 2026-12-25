@@ -87,13 +87,14 @@ Limitations and findings:
 | 2026-12-25 | F2 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** (repeated) | Signed out with a workout open: message "Signed out. hxa-test1@example.com's data is kept on this device and comes back when you sign in."; while signed out no account data shown (Start workout, "No data yet"). Signed in: the open workout (Squat 41 × 4) came back; finished it (1 set, 164 kg). Signed out and in again: History shows "1 workout", Thursday December 24, 1 set, 164 kg, Squat 41×4. Owner's screenshots. Settings sync status screenshot not provided | Developer, from the owner's report and screenshots |
 | 2026-12-25 | F7 | iS | iPhone 17 Pro, iOS 27.2.1 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** | Wrong password for `hxa-test1@example.com`: "Wrong email or password." Unknown address `nobody-test9@example.com`: "Wrong email or password." Same message both times (owner's screenshots). A first try with a trailing comma in the address correctly showed "Enter a valid email." without contacting Firebase | Developer, from the owner's screenshots |
 | 2026-12-25 | F8 | iS → aC (Android OS version to be confirmed) | iPhone 17 Pro → Galaxy S21 | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` (Android photo) | **Pass** | Workout finished on the iPhone; on the Android phone signed in as the same account, History shows "אימון אחד" (1 workout): Thursday December 24, 5 min, 1 set, 164 kg, Squat 41×4 (owner's photo of the Android screen). Time to appear not measured | Developer, from the owner's photo |
+| 2026-12-25 | F9 | aC → iS | Galaxy S21 (Chrome) → iPhone 17 Pro (Safari; the tab shows "Private") | `STAGING · gym-v98 · 8777ddc · TEST FIREBASE` | **Pass** | S21 in airplane mode with Wi-Fi off: finished the open workout "כתפיים + בטן" (Overhead press 10×5 ×2, 2 sets, 100 kg, 13 min); it showed as complete and in History while offline. Airplane mode off, about 30 s; the iPhone's History shows "2 אימונים": the offline workout once, above the Squat workout. No duplicate (owner's photos and screenshot) | Developer, from the owner's photos |
 
 ## 4. Summary
-(F8 counted under iS; it spans iPhone Safari and the Android browser.)
+(F8 counted under iS and F9 under aC; both span two devices.)
 | | iS | iP | aC | aP |
 |---|---|---|---|---|
-| Performed | 4 | 0 | 0 | 0 |
-| Passed | 4 | 0 | 0 | 0 |
+| Performed | 4 | 0 | 1 | 0 |
+| Passed | 4 | 0 | 1 | 0 |
 | Failed | 0 | 0 | 0 | 0 |
 | Blocked | 0 | 0 | 0 | 0 |
 
@@ -104,3 +105,6 @@ Limitations and findings:
 | N5 | F2, iPhone 17 Pro; F8, Android | History says "1 sets" in English and "1 סטים" in Hebrew (plural used for one) |
 | N6 | F1–F2, iPhone 17 Pro | The staging label covers part of the HYPERIONX wordmark (staging overlay only; not in the app or production) |
 | N7 | F7, iPhone 17 Pro | Signed out, Settings lists every address whose data is kept on the device ("Kept on this device for: …"); here it also lists a non-test account from an earlier sign-in on the staging site (address not recorded here). Anyone holding the device can read the list. Behaviour of the Phase 4C account isolation; privacy point for the owner's review |
+| N8 | F9, Galaxy S21 | The owner entered 33 kg × 7 in a set row of Lateral raise and ticked it, but the finished workout holds only Overhead press 10×5 ×2; most likely the orange "Done set 2" dock button was pressed (it logs the current exercise's next set with its values). Not reproduced; to check in a later test before calling it a defect |
+| N9 | F9, iPhone 17 Pro | The iPhone Safari tab used for F1–F9 is a Private tab ("Private" in the address bar). Results stand, but storage in Private mode does not persist after the tab closes; D5 covers this explicitly |
+
