@@ -31,7 +31,7 @@ service-account credentials were requested or received.
 | Browser key restricted: websites `https://hyperionx-staging.github.io/*`, `https://hyperionx-test.firebaseapp.com/*`; APIs Identity Toolkit, Token Service, Cloud Firestore | Done (console shows "HTTP referrers, 3 APIs") |
 | Key restriction spot check by the developer (no account created): staging referrer reaches sign-in (wrong-password answer); no referrer, another site and an unlisted API are refused | Pass |
 | Staging built for the test project | Deployed with the owner's approval (staging commit `41ad9cd`; `version.json` firebase `test:hyperionx-test`; label `STAGING · gym-v98 · 8777ddc · TEST FIREBASE`); no file references the production project |
-| Google account for Google sign-in tests | The account that owns the test project (owner's choice); its password stays with the owner |
+| Google account for Google sign-in tests | QA asks for a dedicated non-admin Google test account (not a member of the project); requested from the owner. The project owner's account (owner's earlier choice) only as a fallback, recorded if used. Passwords stay with the owner |
 | `tests/real-firebase.js` against the test project | Run twice, 27/27 each (section 2a) |
 
 Incident: while opening the Cloud console the browser first showed the **production** project `hyperionx` (another

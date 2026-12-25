@@ -4,6 +4,17 @@
 passes only on the device and in the mode where it was actually done. This file holds the instructions; results go
 only in the results file.
 
+**The whole checklist is mandatory before any production release** (QA, Phase 4C): D1–D9, all three languages and
+both themes (L1–L11), offline/persistence/backup/timers/updates (O1–O9), camera spotter, real video playback and the
+B5 3D exercise review (M1–M8), account isolation (A1–A8) and real Firebase (F1–F9), on iPhone and Android in every
+mode listed for each test. A test that cannot be done on the available devices is recorded as Blocked with the reason,
+never as passed.
+
+**Accounts:** email tests use the owner's plus addresses (`<name>+hxa@gmail.com`, `+hxb`), which reach a real inbox.
+Google sign-in uses a **dedicated non-admin Google test account**: a separate Google account created only for testing
+and **not** added as a member of the Firebase test project. The project owner's account is used only if no such
+account can be made, and that is recorded with the result. Passwords stay with the tester.
+
 Revision 2 (QA review of gym-v98): storage-full tests now separate saved from unsaved data and require a verified backup
 before the app is closed; the version-upgrade test uses a clean browser state on the isolated staging origin and checks
 the on-screen version label; every test has an ID, numbered steps and an expected result.
